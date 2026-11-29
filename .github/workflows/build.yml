@@ -441,6 +441,137 @@ jobs:
             --row "SniShaper.app zip=build/bin/macos/SniShaper-macos-*.zip"
 
   # ------------------------------------------------------------------
+  # Android (Snishaper-Droid): smoke build of the debug APK. gomobile
+  # binds the shared Go core into an AAR on the runner's preinstalled
+  # Android SDK/NDK, the shared frontend is bundled in android mode and
+  # Gradle assembles a debug-signed APK. Release packaging/signing is
+  # owned by the release pipeline; this job only proves the chain
+  # compiles end-to-end, like every other matrix entry.
+  # ------------------------------------------------------------------
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # shortcut: tag pin, no SHA pin exists for this action yet in the repo
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # Must match toolchainVersion in android/gradle/gradle-daemon-jvm.properties
+          java-version: '25'
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version-file: gomobile/go.mod
+          cache-dependency-path: gomobile/go.sum
+
+      - name: Cache Go build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/AppData/Local/go-build
+            ~/.cache/go-build
+            ~/Library/Caches/go-build
+          key: go-build-${{ runner.os }}-android-${{ hashFiles('gomobile/go.sum') }}
+          restore-keys: |
+            go-build-${{ runner.os }}-android-
+            go-build-${{ runner.os }}-
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # The runner image ships several NDKs and its ANDROID_NDK_HOME is
+      # not guaranteed to point at the newest one; resolve the highest
+      # installed version explicitly so gomobile binds against it.
+      - name: Resolve Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$ndk" ]; then
+            echo "::error::no NDK found under $ANDROID_HOME/ndk — runner image changed?"
+            ls -la "$ANDROID_HOME" || true
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "::notice::ANDROID_NDK_HOME=$ndk"
+
+      # gomobile/gobind must match the x/mobile version pinned in
+      # gomobile/go.mod; a mismatched binary silently produces
+      # incompatible bindings.
+      - name: Install gomobile toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path gomobile/go.mod -Pattern 'golang.org/x/mobile (v\S+)').Matches[0].Groups[1].Value
+          Write-Host "::notice::x/mobile $version"
+          go install "golang.org/x/mobile/cmd/gomobile@$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go install "golang.org/x/mobile/cmd/gobind@$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build AAR (gomobile bind)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & android/scripts/build-aar.ps1
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::build-aar.ps1 failed"
+            exit $LASTEXITCODE
+          }
+
+      - name: Build frontend bundle (android mode)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & android/scripts/build-frontend.ps1 -SkipInstall
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::build-frontend.ps1 failed"
+            exit $LASTEXITCODE
+          }
+
+      - name: Assemble debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          echo "::notice::debug APK ready: $APK ($(( $(stat -c%s "$APK") / 1024 / 1024 )) MB)"
+
+      - name: Write build summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/ci/build-summary.sh
+          .github/scripts/ci/build-summary.sh record \
+            --project SniShaper \
+            --target "Android APK (debug)" \
+            --tasks "gomobile bind, frontend bundle, gradle assembleDebug" \
+            --runner ubuntu-latest \
+            --outcome "${{ job.status }}" \
+            --cache-hit "${{ steps.go.outputs.cache-hit }}" \
+            --row "snishaper-droid (debug)=android/app/build/outputs/apk/debug/app-debug.apk"
+
+  # ------------------------------------------------------------------
   # Static analysis + unit tests: go vet, go test and the frontend's
   # authoritative tsc type check, independent of the build matrix so a
   # red check fails fast (minutes) instead of after a full build.
@@ -490,7 +621,7 @@ jobs:
   # ------------------------------------------------------------------
   ci:
     name: ci
-    needs: [matrix-build, darwin, test]
+    needs: [matrix-build, darwin, android, test]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     permissions:

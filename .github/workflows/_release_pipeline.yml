@@ -1138,6 +1138,197 @@ jobs:
             --row "cli zip=snishaper-cli-darwin-*.zip"
 
   # ------------------------------------------------------------------
+  # Android APK (Snishaper-Droid): release build of the universal-ABI
+  # APK. The release version from check is injected as versionName (it
+  # also drives versionCode), the core is bound with gomobile, the
+  # shared frontend is bundled in android mode and Gradle assembles +
+  # signs the release APK. Signing uses the ANDROID_KEYSTORE_BASE64
+  # secret; without it an ephemeral keystore is generated per run
+  # (mirroring the MSIX ephemeral-cert policy) and the APK cannot
+  # upgrade over previous installs.
+  # ------------------------------------------------------------------
+  build-android:
+    name: Build Android APK (${{ inputs.channel }})
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SNISHAPER_KEYSTORE: ${{ runner.temp }}/release.keystore
+      SNISHAPER_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'snishaper' }}
+      SNISHAPER_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'snishaper' }}
+      SNISHAPER_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'snishaper' }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # shortcut: tag pin, no SHA pin exists for this action yet in the repo
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # Must match toolchainVersion in android/gradle/gradle-daemon-jvm.properties
+          java-version: '25'
+
+      - name: Setup Go
+        id: go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: gomobile/go.mod
+          cache-dependency-path: gomobile/go.sum
+
+      - name: Cache Go build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/AppData/Local/go-build
+            ~/.cache/go-build
+            ~/Library/Caches/go-build
+          key: go-build-${{ runner.os }}-android-${{ hashFiles('gomobile/go.sum') }}
+          restore-keys: |
+            go-build-${{ runner.os }}-android-
+            go-build-${{ runner.os }}-
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # The runner image ships several NDKs and its ANDROID_NDK_HOME is
+      # not guaranteed to point at the newest one; resolve the highest
+      # installed version explicitly so gomobile binds against it.
+      - name: Resolve Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$ndk" ]; then
+            echo "::error::no NDK found under $ANDROID_HOME/ndk — runner image changed?"
+            ls -la "$ANDROID_HOME" || true
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "::notice::ANDROID_NDK_HOME=$ndk"
+
+      # gomobile/gobind must match the x/mobile version pinned in
+      # gomobile/go.mod; a mismatched binary silently produces
+      # incompatible bindings.
+      - name: Install gomobile toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path gomobile/go.mod -Pattern 'golang.org/x/mobile (v\S+)').Matches[0].Groups[1].Value
+          Write-Host "::notice::x/mobile $version"
+          go install "golang.org/x/mobile/cmd/gomobile@$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go install "golang.org/x/mobile/cmd/gobind@$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Inject release version into versionName
+        shell: pwsh
+        run: |
+          # versionName also drives versionCode and the output file name
+          # (snishaper-droid-<versionName>.apk), so it must be set before
+          # any Gradle invocation.
+          $ErrorActionPreference = 'Stop'
+          $display = '${{ needs.check.outputs.display_version }}'
+          if ([string]::IsNullOrWhiteSpace($display)) {
+            Write-Host "::error::check.display_version is empty"
+            exit 1
+          }
+          $gradle = Join-Path $env:GITHUB_WORKSPACE 'android/app/build.gradle.kts'
+          $content = Get-Content -LiteralPath $gradle -Raw
+          if ($content -notmatch 'versionName\s*=\s*"') {
+            Write-Host "::error::versionName not found in $gradle"
+            exit 1
+          }
+          $updated = $content -replace 'versionName\s*=\s*"[^"]*"', ('versionName = "{0}"' -f $display)
+          [System.IO.File]::WriteAllText($gradle, $updated, (New-Object System.Text.UTF8Encoding $false))
+          Write-Host "::notice::versionName -> $display"
+
+      - name: Restore signing keystore
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ks = $env:SNISHAPER_KEYSTORE
+          $b64 = '${{ secrets.ANDROID_KEYSTORE_BASE64 }}'
+          if ($b64) {
+            [System.IO.File]::WriteAllBytes($ks, [Convert]::FromBase64String($b64))
+            Write-Host "::notice::restored release keystore from ANDROID_KEYSTORE_BASE64"
+          } else {
+            keytool -genkeypair -keystore $ks -storetype PKCS12 `
+              -storepass "$env:SNISHAPER_KEYSTORE_PASSWORD" -keypass "$env:SNISHAPER_KEY_PASSWORD" `
+              -alias "$env:SNISHAPER_KEY_ALIAS" -keyalg RSA -keysize 4096 -validity 10000 `
+              -dname 'CN=Snishaper CI'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host '::warning::ANDROID_KEYSTORE_BASE64 not set — generated an ephemeral keystore; this APK cannot upgrade over previous installs and its signature will differ between runs'
+          }
+
+      - name: Build AAR (gomobile bind)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & android/scripts/build-aar.ps1
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::build-aar.ps1 failed"
+            exit $LASTEXITCODE
+          }
+
+      - name: Build frontend bundle (android mode)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & android/scripts/build-frontend.ps1 -SkipInstall
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::build-frontend.ps1 failed"
+            exit $LASTEXITCODE
+          }
+
+      - name: Build release APK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & android/scripts/build-apk.ps1 -SkipAar -SkipFrontend
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::build-apk.ps1 failed"
+            exit $LASTEXITCODE
+          }
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-artifacts
+          # Only the APK: the publish job generates per-asset .sha256
+          # sidecars itself, and SHA256SUMS.txt would show up in the
+          # asset manifest without being uploaded.
+          path: android/build/dist/snishaper-droid-*.apk
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Write build summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/ci/build-summary.sh
+          .github/scripts/ci/build-summary.sh record \
+            --project SniShaper \
+            --target "Android APK" \
+            --tasks "gomobile bind, frontend bundle, gradle assembleRelease" \
+            --runner ubuntu-latest \
+            --outcome "${{ job.status }}" \
+            --cache-hit "${{ steps.go.outputs.cache-hit }}" \
+            --row "snishaper-droid=android/build/dist/snishaper-droid-*.apk"
+
+  # ------------------------------------------------------------------
   # Linux distribution packages (.deb / .rpm / AppImage) for each arch,
   # using the same packaging scripts as the manual linux-packages.yml
   # workflow. Uploaded to the release alongside the plain tar.gz
@@ -1299,7 +1490,7 @@ jobs:
   # ------------------------------------------------------------------
   publish:
     name: Publish Release (${{ inputs.channel }})
-    needs: [check, build-windows, build-linux, build-macos, build-linux-packages]
+    needs: [check, build-windows, build-linux, build-macos, build-android, build-linux-packages]
     if: needs.check.outputs.skip != 'true'
     runs-on: windows-2025
     permissions:
@@ -1345,6 +1536,12 @@ jobs:
           pattern: macos-artifacts-*
           path: staging
           merge-multiple: true
+
+      - name: Download Android artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-artifacts
+          path: staging
 
       - name: Download Linux package artifacts (every architecture)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1612,6 +1809,9 @@ jobs:
                     $label = if ($a -eq 'x86_64') { 'Intel' } else { 'Apple Silicon' }
                     return "macOS menu bar app ($label): SniShaper.app with SnishaperBar + headless CLI, ad-hoc signed but not notarized - first launch needs a Gatekeeper allow (see docs/macos-app.md)"
                 }
+                '^snishaper-droid-.*\.apk$' {
+                    return 'Snishaper-Droid Android APK (universal arm64-v7a/arm64-v8a/x86_64): install via "Install unknown apps" (sideload), no Play Store required'
+                }
                 '^snishaper_.*_(amd64|arm64)\.deb$' {
                     $a = $Matches[1]
                     $label = if ($a -eq 'amd64') { 'amd64' } else { 'ARM64' }
@@ -1661,6 +1861,7 @@ jobs:
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'SniShaper-macos-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
+          $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-droid-*.apk' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper_*.deb' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-*.rpm' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'SniShaper-*.AppImage' -ErrorAction SilentlyContinue | Sort-Object Name
@@ -1734,6 +1935,7 @@ jobs:
             (Join-Path $assetsDir 'snishaper-cli-*.zip'),
             (Join-Path $assetsDir 'snishaper-cli-*.tar.gz'),
             (Join-Path $assetsDir 'SniShaper-macos-*.zip'),
+            (Join-Path $assetsDir 'snishaper-droid-*.apk'),
             (Join-Path $assetsDir 'snishaper_*.deb'),
             (Join-Path $assetsDir 'snishaper-*.rpm'),
             (Join-Path $assetsDir 'SniShaper-*.AppImage'),
@@ -1952,7 +2154,7 @@ jobs:
   # ------------------------------------------------------------------
   summary:
     name: Build summary
-    needs: [check, build-windows, build-linux, build-macos, build-linux-packages, publish]
+    needs: [check, build-windows, build-linux, build-macos, build-android, build-linux-packages, publish]
     if: always() && !cancelled()
     runs-on: ubuntu-26.04
     permissions:
