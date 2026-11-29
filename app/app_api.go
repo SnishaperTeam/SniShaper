@@ -29,6 +29,7 @@ import (
 	"github.com/SnishaperTeam/snishaper-core/netiface"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"github.com/SnishaperTeam/snishaper-core/subscription"
 )
 
 func NewApp() *App {
@@ -46,6 +47,15 @@ func NewApp() *App {
 		log.Printf("[warn] Failed to load config at init: %v", err)
 	}
 
+	// Attach the subscription store only after the shipped rules are loaded:
+	// the manager snapshots them so the built-in entry can restore them.
+	subStore := subscription.NewStore(
+		common.ConfigSubscriptionPath(execDir),
+		func(msg string) { log.Print(msg) },
+		subscription.WithProductName(core.ProductName),
+	)
+	ruleManager.SetSubscriptionStore(subStore)
+
 	port := ruleManager.GetListenPort()
 	if port == "" {
 		port = "8080"
@@ -54,6 +64,7 @@ func NewApp() *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	proxyServer := proxy.NewProxyServer(net.JoinHostPort(ruleManager.GetListenAddress(), port), proxy.WithLogger(corelog.Std))
 	proxyServer.SetRuleManager(ruleManager)
+	proxyServer.SetSubscriptionDialer(subStore)
 	a := &App{
 		ctx:                    ctx,
 		cancel:                 cancel,

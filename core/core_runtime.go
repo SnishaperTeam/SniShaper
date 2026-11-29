@@ -22,7 +22,39 @@ import (
 	"github.com/SnishaperTeam/snishaper-core/singtun"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"github.com/SnishaperTeam/snishaper-core/subscription"
 )
+
+// ProductName is the user-visible product name used when the core library
+// needs a product identity (e.g. the subscription fetch User-Agent).
+const ProductName = "SniShaper"
+
+// tunDebugPrefix 是 core singtun 给 debug 级日志加的前缀。
+// 前缀必须与 snishaper-core/singtun/logger.go 的 Handle 保持一致：
+// debug 级写 "[sing-tun:debug] "，info 级写 "[sing-tun] "，warn/error 分别写
+// "[sing-tun:warn] " 和 "[sing-tun:error] "。
+const tunDebugPrefix = "[sing-tun:debug]"
+
+// tunLogDebugEnabled 控制每连接级别的 TUN 详细日志，默认关闭。
+// 这些日志在正常使用时每条 TCP 连接会打一到三行（TCP flow / CONNECT
+// request / CONNECT response），每次 DNS 查询还会再打一行（fake-ip
+// allocated），足以把有用的错误信息淹没在 5000 条环形缓冲里。
+// 通过环境变量 SNISHAPER_TUN_DEBUG=1 打开。
+//
+// 之所以在 App 层过滤而不是改 core：snishaper-core 是共享库，它的
+// logfHandler.Enabled 刻意对所有级别返回 true（logf 管道本身不过滤），
+// 所以每连接日志的抑制逻辑由 SniShaper 在自己的边界上实施。
+var tunLogDebugEnabled = os.Getenv("SNISHAPER_TUN_DEBUG") == "1"
+
+// shouldEmitTunLog 判断一条 singtun 日志是否应当进入 App 日志管道。
+// 只丢弃 debug 级（每连接）日志；info/warn/error 必须始终可见，否则隧道
+// 出问题时就无从排查。
+func shouldEmitTunLog(message string, debugEnabled bool) bool {
+	if debugEnabled {
+		return true
+	}
+	return !strings.HasPrefix(message, tunDebugPrefix)
+}
 
 // logBufPool provides reusable byte buffers for log formatting
 // to reduce memory allocation and GC pressure in high-frequency logging.
@@ -39,6 +71,7 @@ type coreRuntime struct {
 	execDir           string
 	certPath          string
 	ruleManager       *proxy.RuleManager
+	subStore          *subscription.Store
 	proxyServer       *proxy.ProxyServer
 	nativeTUN         *singtun.Manager
 	certManager       *certmanager.CertManager
@@ -72,6 +105,15 @@ func newCoreRuntime() (*coreRuntime, error) {
 		return nil, err
 	}
 
+	// The core process serves the actual traffic, so it must honour the active
+	// subscription exactly like the GUI does.
+	subStore := subscription.NewStore(
+		common.ConfigSubscriptionPath(execDir),
+		nil,
+		subscription.WithProductName(ProductName),
+	)
+	ruleManager.SetSubscriptionStore(subStore)
+
 	port := ruleManager.GetListenPort()
 	if port == "" {
 		port = "8080"
@@ -82,12 +124,16 @@ func newCoreRuntime() (*coreRuntime, error) {
 		execDir:     execDir,
 		certPath:    common.ConfigCertDir(execDir),
 		ruleManager: ruleManager,
+		subStore:    subStore,
 		proxyServer: proxy.NewProxyServer(net.JoinHostPort(ruleManager.GetListenAddress(), port), proxy.WithLogger(corelog.Std)),
 		ifaces:      netiface.NewSelector(),
 		logBuffer:   common.NewRingLogWriter(5000),
 	}
 	// Initialize nativeTUN with DoH resolver
-	r.nativeTUN = singtun.NewManager(r.proxyServer.GetDoHResolver(), r.appendLog)
+	// 日志经 appendTunLog 过滤：core 不过滤级别，每连接 debug 日志默认在这里丢弃。
+	r.nativeTUN = singtun.NewManager(r.proxyServer.GetDoHResolver(), r.appendTunLog)
+	// TUN UDP traffic must be able to use the bound subscription node.
+	r.nativeTUN.SetUDPRelay(r.proxyServer)
 	// TUN fake-ip UDP：按站点规则重写 QUIC Initial（CircumVolve QUIC rewrite）。
 	// MatchQUICStrategies 每次调用都读当前规则，规则热加载自动生效；
 	// 未命中重写策略的域名保持丢弃回退 TCP 的旧行为。
@@ -107,6 +153,7 @@ func (r *coreRuntime) start() error {
 		r.appendLog("[core] Failed to init cert manager: " + err.Error())
 	}
 	r.proxyServer.SetRuleManager(r.ruleManager)
+	r.proxyServer.SetSubscriptionDialer(r.subStore)
 	r.proxyServer.UpdateCloudflareIPPool(r.ruleManager.GetCloudflareConfig().PreferredIPs)
 	r.proxyServer.SetCertGenerator(r.certManager)
 	r.proxyServer.SetLogCallback(r.appendLog)
@@ -161,6 +208,18 @@ func (r *coreRuntime) reloadConfig() error {
 	if err := r.ruleManager.LoadConfig(); err != nil {
 		return err
 	}
+	// subscriptions.json is written by the GUI process (activate / switch /
+	// node selection). The file watcher only covers the rules file, so the
+	// subscription store must be re-read here explicitly — otherwise the core
+	// keeps routing with the stale subscription state forever.
+	if r.subStore != nil {
+		if err := r.subStore.Reload(); err != nil {
+			r.appendLog("[core] subscription store reload failed: " + err.Error())
+		}
+		// SetSubscriptionStore re-applies the active subscription's rules on
+		// the freshly loaded rule set (and releases stale WG dialers).
+		r.ruleManager.SetSubscriptionStore(r.subStore)
+	}
 	port := r.ruleManager.GetListenPort()
 	if port == "" {
 		port = "8080"
@@ -169,6 +228,7 @@ func (r *coreRuntime) reloadConfig() error {
 		return err
 	}
 	r.proxyServer.SetRuleManager(r.ruleManager)
+	r.proxyServer.SetSubscriptionDialer(r.subStore)
 	r.proxyServer.UpdateCloudflareIPPool(r.ruleManager.GetCloudflareConfig().PreferredIPs)
 	r.proxyServer.SetCertGenerator(r.certManager)
 	r.ruleManager.InitAutoRouter(r.proxyServer.GetDoHResolver())
@@ -220,6 +280,16 @@ func (r *coreRuntime) appendLog(message string) {
 
 	_, _ = r.logBuffer.Write(*buf)
 	logBufPool.Put(buf) // Return to pool
+}
+
+// appendTunLog 是注入给 singtun 的日志回调。
+// 它在 appendLog 之前做级别过滤：core 的 logf 管道对所有级别都放行，
+// 每连接 debug 日志必须由 SniShaper 自己按 SNISHAPER_TUN_DEBUG 决定去留。
+func (r *coreRuntime) appendTunLog(message string) {
+	if !shouldEmitTunLog(message, tunLogDebugEnabled) {
+		return
+	}
+	r.appendLog(message)
 }
 
 func (r *coreRuntime) isLogCaptureEnabled() bool {
