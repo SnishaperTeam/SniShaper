@@ -26,6 +26,7 @@ import {
   MeasureDownloadSources,
   GetNetworkInterfaces, SetTUNInterface, SetTUNInterfaceExclude,
   SetAppearanceMode,
+  isAndroid,
 } from '../api/bindings';
 import {
   Box, Button, TextField, Select, MenuItem, FormControl, InputLabel, Switch,
@@ -34,7 +35,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { toast } from '../lib/toast';
-import { parseLatencyMs } from '../lib/utils';
+import { parseLatencyMs, safePromise } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 import { useColorScheme } from '@mui/material';
 import { availableThemes } from '../theme';
@@ -157,7 +158,13 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
 
   const loadIfaces = useCallback(async () => {
     try {
-      const [list, cfg] = await Promise.all([GetNetworkInterfaces(), GetTUNConfig()]);
+      // Desktop-only on Android (Kotlin bridge does not dispatch it) but the
+      // TUN config must still load, so degrade the interface list instead of
+      // failing the whole Promise.all.
+      const [list, cfg] = await Promise.all([
+        safePromise(GetNetworkInterfaces(), [] as any[]),
+        GetTUNConfig(),
+      ]);
       setIfaces(Array.isArray(list) ? list : []);
       const pick = (obj: any, snake: string, pascal: string) => obj?.[snake] ?? obj?.[pascal] ?? '';
       setOutboundIface(String(pick(cfg, 'interface_name', 'InterfaceName') || ''));
@@ -652,6 +659,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                 </Stack>
               </SettingRowInline>
 
+              {/* Tray minimize is a desktop-only feature. */}
+              {!isAndroid && (
               <SettingRowInline title={t('settings.min_to_tray.title')} desc={t('settings.min_to_tray.desc')} icon={<BellRing size={18} />}>
                 <FormControlLabel
                   control={
@@ -661,6 +670,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   sx={{ gap: 1, marginLeft: 0, marginRight: 0 }}
                 />
               </SettingRowInline>
+              )}
 
               <SettingRowInline title={t('settings.tutorial.title')} desc={t('settings.tutorial.desc')} icon={<RefreshCcw size={18} />}>
                 <Button size="small" variant="outlined" color="primary" onClick={() => window.dispatchEvent(new CustomEvent('app:restart-tutorial'))}>
@@ -798,6 +808,10 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                 </Box>
               </SettingRowInline>
 
+              {/* In-app update delivery (channel/download source): desktop-only;
+                  Android ships updates as GitHub APK releases. */}
+              {!isAndroid && (
+              <>
               <SettingRowInline title={t('settings.update_channel.title')} desc={channelDesc} icon={<Download size={18} />}>
                 <Box sx={{ width: 240, flexShrink: 0 }}>
                   <FormControl fullWidth size="small">
@@ -880,8 +894,10 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                       ))}
                     </Box>
                   )}
-                </Box>
-              </SettingRowInline>
+                 </Box>
+               </SettingRowInline>
+              </>
+              )}
               <SettingRowInline title={t('settings.auto_update_rules.title')} desc={t('settings.auto_update_rules.desc')} icon={<RefreshCcw size={18} />}>
                 <FormControlLabel
                   control={<Switch checked={autoUpdateRules} onChange={(e) => handleToggleAutoUpdateRules(e.target.checked)} />}
@@ -896,6 +912,10 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
             <SectionHeader icon={<Wifi size={18} />} label={t('settings.tabs.tun')} />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              {/* Outbound interface picker/excludes: desktop-only (physical NIC
+                  selection is meaningless on Android and the Kotlin bridge does
+                  not dispatch SetTUNInterface/SetTUNInterfaceExclude). */}
+              {!isAndroid && (
               <SettingRowInline
                 title={t('settings.tun.outbound_iface.title')}
                 desc={t('settings.tun.outbound_iface.desc')}
@@ -1020,6 +1040,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   />
                 </Box>
               </SettingRowInline>
+              )}
 
               <SettingRowInline
                 title={t('settings.tun.stack.title')}
@@ -1085,6 +1106,9 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
             </Box>
           </Box>
 
+          {/* Autostart (registry/task-scheduler) is Windows-only; Android
+              starts via the system launcher / BootCompleted receiver. */}
+          {!isAndroid && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1.5 }}>
             <SectionHeader icon={<Cpu size={18} />} label={t('settings.tabs.startup')} />
 
@@ -1136,14 +1160,15 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   label={t('settings.show_main.title')}
                   sx={{ gap: 1, marginLeft: 0, marginRight: 0 }}
                 />
-              </SettingRowInline>
-            </Box>
-          </Box>
-        </Grid>
+               </SettingRowInline>
+             </Box>
+           </Box>
+          )}
+         </Grid>
 
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <SectionHeader icon={<ShieldAlert size={18} />} label={t('settings.tabs.security')} />
+         <Grid size={{ xs: 12, lg: 6 }}>
+           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+             <SectionHeader icon={<ShieldAlert size={18} />} label={t('settings.tabs.security')} />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
               <SettingRowInline title={t('settings.ca_management.reset')} desc={t('settings.ca_management.reset_hint')} icon={<RefreshCcw size={18} />}>
@@ -1366,6 +1391,9 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
           </Box>
         </Grid>
 
+        {/* Log file browser: desktop-only (Android exposes logs in-app via the
+            Logs page, not the on-disk folder). */}
+        {!isAndroid && (
         <Grid size={12}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <SectionHeader icon={<FileText size={18} />} label={t('settings.tabs.logs')}
@@ -1411,6 +1439,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
             </StackedRow>
           </Box>
         </Grid>
+        )}
 
       </Grid>
       </Box>

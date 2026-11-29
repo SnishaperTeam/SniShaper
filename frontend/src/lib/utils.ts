@@ -17,6 +17,12 @@ export function parseLatencyMs(latency: unknown) {
   return value;
 }
 
+/** Fallback-preserving promise: desktop-only APIs reject on Android (Kotlin
+ *  bridge stubs), so shared Promise.all init paths must never hard-fail. */
+export function safePromise<T>(p: Promise<T>, fallback: T): Promise<T> {
+  return p.catch(() => fallback);
+}
+
 export function extractErrorMessage(err: any): string {
   if (!err) return '';
   if (typeof err === 'string') return err;

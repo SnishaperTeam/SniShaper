@@ -5,7 +5,8 @@ import {
 import {
   ClearLogs, GetRecentLogs, IsLogCaptureEnabled,
   StartLogCapture, StopLogCapture,
-  PreviewDiagnosticsExport, ExportDiagnostics, RevealDiagnosticsExport
+  PreviewDiagnosticsExport, ExportDiagnostics, RevealDiagnosticsExport,
+  isAndroid
 } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
 import { Box, Typography, Button, TextField, InputAdornment, IconButton, Chip } from '@mui/material';
@@ -168,6 +169,9 @@ const Logs: React.FC = () => {
   const [isDiagExporting, setIsDiagExporting] = useState(false);
 
   const openDiagPreview = async () => {
+    // Android has no desktop preview backend; the sanitized zip goes straight
+    // to the system share sheet (SAF) instead of the preview dialog.
+    if (isAndroid) { await handleDiagExport(); return; }
     try {
       const preview = await PreviewDiagnosticsExport();
       setDiagPreview(preview);

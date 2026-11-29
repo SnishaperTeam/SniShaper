@@ -73,6 +73,7 @@
     "light_mode": "浅色模式",
     "dark_mode": "深色模式",
     "nav_label": "主导航",
+    "menu_aria": "打开导航菜单",
     "dark_mode_aria": "切换到深色模式",
     "light_mode_aria": "切换到浅色模式",
     "subscriptions": "订阅"

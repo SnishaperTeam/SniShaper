@@ -8,7 +8,7 @@ import {
   FolderOpen, AlertCircle
 } from '../lib/icons';
 import logoUrl from '../assets/logo.svg';
-import { GetAppVersion, GetReleaseChannel, GetPendingUpdate, CheckUpdate, OpenURL, DownloadUpdateAsset, InstallUpdateAsset, EventsOn } from '../api/bindings';
+import { GetAppVersion, GetReleaseChannel, GetPendingUpdate, CheckUpdate, OpenURL, DownloadUpdateAsset, InstallUpdateAsset, EventsOn, isAndroid } from '../api/bindings';
 import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
 
@@ -354,7 +354,9 @@ const About: React.FC = () => {
         </Grid>
 
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 6 }}>
-          {pendingUpdate ? (
+          {/* Desktop in-app updater: the Android build updates via the
+              installer/PM, the Kotlin bridge stubs these APIs. */}
+          {!isAndroid && (pendingUpdate ? (
             <Button onClick={() => handleInstall(pendingUpdate)} variant="contained" size="large" startIcon={<RefreshCw size={18} />}>
               {t('about.restart_to_update')}
             </Button>
@@ -362,7 +364,7 @@ const About: React.FC = () => {
             <Button onClick={handleCheckUpdate} variant="contained" size="large" loading={checkingUpdate} loadingPosition="start" startIcon={checkingUpdate ? undefined : <RefreshCw size={18} />}>
               {checkingUpdate ? t('about.checking') : t('about.check_update')}
             </Button>
-          )}
+          ))}
           <Button onClick={handleOpenWebsite} variant="outlined" size="large" startIcon={<Globe size={18} />}>{t('about.website')}</Button>
           <Button onClick={handleOpenGitHub} variant="outlined" size="large" startIcon={<LinkIcon size={18} />}>GitHub</Button>
           <Button onClick={handleOpenMatrix} variant="outlined" size="large" startIcon={<Users size={18} />}>{t('about.matrix')}</Button>

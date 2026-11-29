@@ -1,4 +1,78 @@
-import { Call, Events } from '@wailsio/runtime';
+import { Call, Events, setTransport } from '@wailsio/runtime';
+
+// True when running inside the Android WebView (WailsJavascriptInterface
+// exposes window.wails.invokeAsync). Desktop Wails never defines it, so this
+// is the platform discriminator for the single shared frontend build.
+export const isAndroid =
+  typeof globalThis !== 'undefined' &&
+  typeof (globalThis as any).wails !== 'undefined' &&
+  typeof (globalThis as any).wails.invokeAsync === 'function';
+
+// Android transport: forward runtime calls to the Kotlin bridge. Only
+// installed when the Android bridge is present; desktop keeps the default
+// Wails transport untouched.
+const installAndroidTransport = () => {
+  const native = () => {
+    const w = (globalThis as any).wails;
+    return w && typeof w.invokeAsync === 'function' ? w : null;
+  };
+
+  const pending = new Map<string, { resolve: (v: any) => void; reject: (e: any) => void }>();
+
+  (globalThis as any)._wailsAndroidCallback = (id: string, response: string | null, error: string | null) => {
+    const entry = pending.get(id);
+    if (!entry) return;
+    pending.delete(id);
+    if (error) {
+      entry.reject(new Error(error));
+      return;
+    }
+    try {
+      const envelope = JSON.parse(response ?? '{}');
+      if (!envelope.ok) {
+        entry.reject(new Error(envelope.error ?? 'unknown runtime call error'));
+        return;
+      }
+      entry.resolve('text' in envelope ? envelope.text : envelope.data);
+    } catch (e) {
+      entry.reject(e);
+    }
+  };
+
+  let counter = 0;
+  const nextId = () => `snishaper-${Date.now().toString(36)}-${(counter++).toString(36)}`;
+
+  setTransport({
+    call(objectID: number, method: number, windowName: string, args: any) {
+      return new Promise((resolve, reject) => {
+        const bridge = native();
+        if (!bridge) {
+          reject(new Error('Snishaper native bridge is unavailable'));
+          return;
+        }
+        const id = nextId();
+        pending.set(id, { resolve, reject });
+        try {
+          bridge.invokeAsync(
+            id,
+            JSON.stringify({
+              object: objectID,
+              method,
+              windowName,
+              args: args ?? null,
+              clientId: 'snishaper-android',
+            }),
+          );
+        } catch (e) {
+          pending.delete(id);
+          reject(e);
+        }
+      });
+    },
+  });
+};
+
+if (isAndroid) installAndroidTransport();
 
 const appCall = (name: string, ...args: any[]) => Call.ByName(`snishaper/app.App.${name}`, ...args);
 

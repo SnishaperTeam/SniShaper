@@ -73,6 +73,7 @@
     "light_mode": "Light mode",
     "dark_mode": "Dark mode",
     "nav_label": "Main navigation",
+    "menu_aria": "Open navigation menu",
     "dark_mode_aria": "Switch to dark mode",
     "light_mode_aria": "Switch to light mode",
     "subscriptions": "Subscriptions"

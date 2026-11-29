@@ -37,3 +37,12 @@
 *.syso  binary
 *.pfx   binary
 *.msix  binary
+
+# Android / Gradle additions.
+gradlew text eol=lf
+*.aar   binary
+*.jar   binary
+*.so    binary
+*.webp  binary
+*.jks   binary
+*.keystore binary

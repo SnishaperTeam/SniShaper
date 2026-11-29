@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Box, Drawer, IconButton, Tooltip, Typography, useColorScheme } from '@mui/material';
+import { Box, Drawer, IconButton, Tooltip, Typography, useColorScheme, useMediaQuery, useTheme } from '@mui/material';
 import { Sun, Moon } from '../lib/icons';
 import logoUrl from '../assets/logo.svg';
 import {
@@ -37,7 +37,7 @@ const getNavItems = (t: any) => [
   { path: '/about', label: t('sidebar.about'), icon: Info },
 ];
 
-const SidebarContent: React.FC = () => {
+const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { t } = useTranslation();
   const { mode, setMode } = useColorScheme();
   const navItems = useMemo(() => getNavItems(t), [t]);
@@ -59,7 +59,7 @@ const SidebarContent: React.FC = () => {
 
       <Box component="nav" aria-label={t('sidebar.nav_label')} sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 0.5, px: 1, py: 1, overflowY: 'auto' }}>
         {navItems.map((item) => (
-          <NavLink key={item.path} to={item.path} style={{ textDecoration: 'none', color: 'inherit' }}>
+          <NavLink key={item.path} to={item.path} style={{ textDecoration: 'none', color: 'inherit' }} onClick={onNavigate}>
             {({ isActive }) => (
               <Box
                 sx={{
@@ -142,26 +142,64 @@ const SidebarContent: React.FC = () => {
   );
 };
 
-const Sidebar: React.FC = React.memo(() => {
+export interface SidebarProps {
+  /** Temporary drawer state (narrow screens only). */
+  open?: boolean;
+  /** Fired when the user navigates; closes the temporary drawer. */
+  onNavigate?: () => void;
+}
+
+/**
+ * Adaptive sidebar.
+ *
+ * Wide screens (>= md / 900px): `variant="permanent"` — always visible, 240px,
+ * pixel-identical to the desktop build.
+ * Narrow screens (Android phones): `variant="temporary"` — an overlay drawer
+ * toggled by the ☰ button in the top toolbar.
+ */
+const Sidebar: React.FC<SidebarProps> = React.memo(({ open = false, onNavigate }) => {
+  const theme = useTheme();
+  const isWide = useMediaQuery(theme.breakpoints.up('md'));
+
+  const drawerPaperSx = {
+    width: DRAWER_WIDTH,
+    boxSizing: 'border-box' as const,
+    bgcolor: (t: any) => `color-mix(in srgb, ${t.palette.background.paper} 78%, transparent)`,
+    backdropFilter: 'blur(20px) saturate(180%)',
+    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+    borderRight: '1px solid',
+    borderColor: 'divider',
+  };
+
+  if (isWide) {
+    return (
+      <Drawer
+        variant="permanent"
+        open
+        sx={{
+          width: DRAWER_WIDTH,
+          flexShrink: 0,
+          '& .MuiDrawer-paper': drawerPaperSx,
+        }}
+      >
+        <SidebarContent />
+      </Drawer>
+    );
+  }
+
   return (
     <Drawer
-      variant="permanent"
-      open
+      variant="temporary"
+      open={open}
+      onClose={onNavigate}
+      ModalProps={{ keepMounted: true }}
       sx={{
         width: DRAWER_WIDTH,
         flexShrink: 0,
-        '& .MuiDrawer-paper': {
-          width: DRAWER_WIDTH,
-          boxSizing: 'border-box',
-          bgcolor: (theme: any) => `color-mix(in srgb, ${theme.palette.background.paper} 78%, transparent)`,
-          backdropFilter: 'blur(20px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          borderRight: '1px solid',
-          borderColor: 'divider',
-        },
+        '& .MuiDrawer-paper': drawerPaperSx,
       }}
     >
-      <SidebarContent />
+      <SidebarContent onNavigate={onNavigate} />
     </Drawer>
   );
 });

@@ -47,18 +47,21 @@
 #   build\bin\cli\Darwin\{x64,arm64}\snishaper
 #   build\bin\gui\Windows\{x64,x86,arm64}\snishaper.exe
 #   build\bin\gui\Linux\{x64,arm64}\SniShaper
+#   android\build\dist\snishaper-droid-<version>.apk   (via android/scripts)
 #
 #   Each target directory also receives the runtime seed folders config\ and
 #   rules\. The GUI is never built for Darwin; x86 exists on Windows only.
 #
-# TARGET MATRIX — 12 artifacts
+# TARGET MATRIX — 12 artifacts + 1 Android pseudo-target
 #   CLI : Windows x64/x86/arm64, Linux x64/arm64, Darwin x64/arm64  = 7
 #   GUI : Windows x64/x86/arm64, Linux x64/arm64                    = 5
+#   ANDROID: one universal-ABI APK (AAR + frontend + signed release),
+#           selected via -Type android, outside the per-arch matrix
 #
 # PARAMETERS
 #   -Platform <name>   windows|linux|darwin|all      (repeatable)
 #   -Arch <name>       x64|x86|arm64|all             (repeatable)
-#   -Type <name>       cli|gui|all                   (repeatable)
+#   -Type <name>       cli|gui|android|all           (repeatable)
 #
 #   PowerShell binds a named parameter only once and treats a "--name" token
 #   as a value, so repeated values use the array syntax:
@@ -89,8 +92,9 @@
 #
 # EXAMPLES
 #   .\build_windows.ps1                                # interactive wizard
-#   .\build_windows.ps1 -All                           # all 12 targets
+#   .\build_windows.ps1 -All                           # all 12 targets + Android
 #   .\build_windows.ps1 -Type cli -All                 # all 7 CLI targets
+#   .\build_windows.ps1 -Type android                  # Snishaper-Droid APK
 #   .\build_windows.ps1 -CI -Platform windows -Arch x64 -Type cli -Type gui
 #   .\build_windows.ps1 -CI -Platform windows -Arch arm64 -BuildMsix
 #   .\build_windows.ps1 -DryRun -All                   # plan only
@@ -162,6 +166,9 @@ function Get-NormalizedType {
         "headless" { "cli" }
         "gui"      { "gui" }
         "desktop"  { "gui" }
+        "android"  { "android" }
+        "apk"      { "android" }
+        "droid"    { "android" }
         "all"      { "all" }
         default    { $null }
     }
@@ -255,7 +262,8 @@ $messages = @{
     "EN_TypeTitle" = "Build type (comma separated, empty = all):"
     "EN_TypeOpt1" = "  1) CLI  (headless, cross-platform)"
     "EN_TypeOpt2" = "  2) GUI  (Windows + Linux desktop shell)"
-    "EN_TypeOpt3" = "  3) All"
+    "EN_TypeOpt3" = "  3) Android (Snishaper-Droid APK)"
+    "EN_TypeOpt4" = "  4) All"
     "EN_PlatformTitle" = "Platform (comma separated, empty = all):"
     "EN_PlatformOpt1" = "  1) Windows"
     "EN_PlatformOpt2" = "  2) Linux"
@@ -303,7 +311,8 @@ $messages = @{
     "CN_TypeTitle" = "请选择构建类型（逗号分隔，留空=全部）："
     "CN_TypeOpt1" = "  1) CLI（headless，跨平台）"
     "CN_TypeOpt2" = "  2) GUI（Windows + Linux 桌面端）"
-    "CN_TypeOpt3" = "  3) 全部"
+    "CN_TypeOpt3" = "  3) Android（Snishaper-Droid APK）"
+    "CN_TypeOpt4" = "  4) 全部"
     "CN_PlatformTitle" = "请选择平台（逗号分隔，留空=全部）："
     "CN_PlatformOpt1" = "  1) Windows"
     "CN_PlatformOpt2" = "  2) Linux"
@@ -351,7 +360,8 @@ $messages = @{
     "RU_TypeTitle" = "Тип сборки (через запятую, пусто = все):"
     "RU_TypeOpt1" = "  1) CLI  (headless, кроссплатформенный)"
     "RU_TypeOpt2" = "  2) GUI  (Windows + Linux)"
-    "RU_TypeOpt3" = "  3) Все"
+    "RU_TypeOpt3" = "  3) Android (Snishaper-Droid APK)"
+    "RU_TypeOpt4" = "  4) Все"
     "RU_PlatformTitle" = "Платформа (через запятую, пусто = все):"
     "RU_PlatformOpt1" = "  1) Windows"
     "RU_PlatformOpt2" = "  2) Linux"
@@ -430,6 +440,7 @@ function Get-PlatformDir {
         "windows" { "Windows" }
         "linux"   { "Linux" }
         "darwin"  { "Darwin" }
+        "android" { "Android" }
         default   { $Name }
     }
 }
@@ -677,6 +688,33 @@ function Resolve-Targets {
             }
         }
     }
+
+    # Android (Snishaper-Droid) is one universal-ABI APK outside the
+    # (type, platform, arch) matrix: selected via -Type android (or all/-All).
+    # An explicit non-"all" -Platform choice excludes it, because a Windows or
+    # Linux selection means the desktop targets; the arch filter does not apply
+    # (the single APK already carries all three ABIs).
+    $androidSelected = ($TypeSel -contains "android" -or $TypeSel -contains "all") -and
+        ($PlatformSel.Count -eq 0 -or $PlatformSel -contains "all")
+    if ($androidSelected) {
+        $state = "build"
+        $note = "AAR + frontend bundle + signed release APK (delegates to android/scripts)"
+        if (-not (Test-Path (Join-Path $ProjectRoot "android\scripts\build-apk.ps1"))) {
+            $state = "skip"
+            $note = "android/scripts/build-apk.ps1 not found"
+        }
+        $targets += [pscustomobject]@{
+            Type     = "android"
+            Platform = "android"
+            Arch     = "universal"
+            GoOs     = "android"
+            GoArch   = ""
+            State    = $state
+            Note     = $note
+            OutDir   = "android\build\dist"
+            OutFile  = "snishaper-droid-<version>.apk"
+        }
+    }
     return $targets
 }
 
@@ -724,37 +762,45 @@ if (-not $SelectionGiven -and -not $Silent) {
     Write-Host (msg -Key "TypeOpt1")
     Write-Host (msg -Key "TypeOpt2")
     Write-Host (msg -Key "TypeOpt3")
+    Write-Host (msg -Key "TypeOpt4")
     $ans = Read-Host ">"
     if ($ans -eq "1") { $TypeSel = @("cli") }
     elseif ($ans -eq "2") { $TypeSel = @("gui") }
-    else { $TypeSel = @("cli", "gui") }
+    elseif ($ans -eq "3") { $TypeSel = @("android") }
+    else { $TypeSel = @("cli", "gui", "android") }
 
-    Write-Host ""
-    Write-Host (msg -Key "PlatformTitle") -ForegroundColor Yellow
-    Write-Host (msg -Key "PlatformOpt1")
-    Write-Host (msg -Key "PlatformOpt2")
-    Write-Host (msg -Key "PlatformOpt3")
-    Write-Host (msg -Key "PlatformOpt4")
-    $ans = Read-Host ">"
-    if ($ans -eq "1") { $PlatformSel = @("windows") }
-    elseif ($ans -eq "2") { $PlatformSel = @("linux") }
-    elseif ($ans -eq "3") { $PlatformSel = @("darwin") }
-    else { $PlatformSel = @("windows", "linux", "darwin") }
+    # 平台/架构/交叉编译问题只与桌面目标（cli/gui）相关；Android APK 是单一
+    # universal 产物，选了 Android 就跳过这些提问，避免无意义的交互。
+    if ($TypeSel -contains "cli" -or $TypeSel -contains "gui") {
+        Write-Host ""
+        Write-Host (msg -Key "PlatformTitle") -ForegroundColor Yellow
+        Write-Host (msg -Key "PlatformOpt1")
+        Write-Host (msg -Key "PlatformOpt2")
+        Write-Host (msg -Key "PlatformOpt3")
+        Write-Host (msg -Key "PlatformOpt4")
+        $ans = Read-Host ">"
+        if ($ans -eq "1") { $PlatformSel = @("windows") }
+        elseif ($ans -eq "2") { $PlatformSel = @("linux") }
+        elseif ($ans -eq "3") { $PlatformSel = @("darwin") }
+        # "全部"用 all 令牌而非显式三平台列表：矩阵展开结果相同，但 all 才会把
+        # Android 伪目标带进构建计划（显式列表会被视为"只要桌面平台"）。
+        else { $PlatformSel = @("all") }
 
-    Write-Host ""
-    Write-Host (msg -Key "ArchTitle") -ForegroundColor Yellow
-    Write-Host (msg -Key "ArchOpt1")
-    Write-Host (msg -Key "ArchOpt2")
-    Write-Host (msg -Key "ArchOpt3")
-    Write-Host (msg -Key "ArchOpt4")
-    $ans = Read-Host ">"
-    if ($ans -eq "1") { $ArchSel = @("x64") }
-    elseif ($ans -eq "2") { $ArchSel = @("x86") }
-    elseif ($ans -eq "3") { $ArchSel = @("arm64") }
-    else { $ArchSel = @("x64", "x86", "arm64") }
+        Write-Host ""
+        Write-Host (msg -Key "ArchTitle") -ForegroundColor Yellow
+        Write-Host (msg -Key "ArchOpt1")
+        Write-Host (msg -Key "ArchOpt2")
+        Write-Host (msg -Key "ArchOpt3")
+        Write-Host (msg -Key "ArchOpt4")
+        $ans = Read-Host ">"
+        if ($ans -eq "1") { $ArchSel = @("x64") }
+        elseif ($ans -eq "2") { $ArchSel = @("x86") }
+        elseif ($ans -eq "3") { $ArchSel = @("arm64") }
+        else { $ArchSel = @("x64", "x86", "arm64") }
 
-    $crossInput = Read-Host (msg -Key "CrossPrompt")
-    if ($crossInput -eq "Y" -or $crossInput -eq "y") { $Cross = $true } else { $Cross = $false }
+        $crossInput = Read-Host (msg -Key "CrossPrompt")
+        if ($crossInput -eq "Y" -or $crossInput -eq "y") { $Cross = $true } else { $Cross = $false }
+    }
 
     Show-Plan -Targets (Resolve-Targets)
 
@@ -968,6 +1014,41 @@ function Invoke-WslLinuxGui {
 }
 
 # ---------------------------------------------------------------------------
+# Android build (Snishaper-Droid APK): delegates to the android/scripts chain
+# (AAR -> frontend bundle -> signed release APK). The chain is external because
+# it needs gomobile/NDK/Gradle and produces one universal-ABI APK that does not
+# fit the per-arch desktop matrix. Those scripts require PowerShell 7 (pwsh).
+# ---------------------------------------------------------------------------
+function Invoke-AndroidBuild {
+    if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
+        Write-Host "[BUILD] FAILED: pwsh (PowerShell 7) is required to build the Android APK" -ForegroundColor Red
+        return $false
+    }
+    $scripts = Join-Path $ProjectRoot "android\scripts"
+    $chain = @(
+        @{ Script = "build-aar.ps1";  Args = @() }
+    )
+    if ($BuildFrontend) {
+        # The Android frontend bundle is rebuilt on every run: build-apk.ps1
+        # only restores it when MISSING, so skipping this step would ship a
+        # stale bundle whenever frontend/ changes.
+        $chain += @{ Script = "build-frontend.ps1"; Args = @() }
+    }
+    $chain += @{ Script = "build-apk.ps1"; Args = @("-SkipAar", "-SkipFrontend") }
+    foreach ($step in $chain) {
+        $scriptPath = Join-Path $scripts $step.Script
+        Write-Host "[BUILD] ANDROID $($step.Script) $($step.Args -join ' ')" -ForegroundColor Green
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File $scriptPath @($step.Args)
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[BUILD] FAILED: android $($step.Script) (exit $LASTEXITCODE)" -ForegroundColor Red
+            return $false
+        }
+    }
+    Write-Host "[BUILD] OK: android\build\dist (snishaper-droid release APK)" -ForegroundColor Green
+    return $true
+}
+
+# ---------------------------------------------------------------------------
 # Single target build
 # ---------------------------------------------------------------------------
 function Invoke-BuildTarget {
@@ -978,6 +1059,10 @@ function Invoke-BuildTarget {
 
     Write-Host ""
     Write-Host "[BUILD] $($Target.Type.ToUpper()) $(Get-PlatformDir -Name $Target.Platform) $($Target.Arch) ($($Target.GoOs)/$($Target.GoArch)) -> $($Target.OutDir)\$($Target.OutFile)" -ForegroundColor Green
+
+    if ($Target.Type -eq "android") {
+        return (Invoke-AndroidBuild)
+    }
 
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 

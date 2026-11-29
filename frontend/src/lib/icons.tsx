@@ -47,6 +47,7 @@ import lightMode from '@iconify-icons/material-symbols/light-mode'
 import link from '@iconify-icons/material-symbols/link'
 import lock from '@iconify-icons/material-symbols/lock'
 import map from '@iconify-icons/material-symbols/map'
+import menu from '@iconify-icons/material-symbols/menu'
 import memory from '@iconify-icons/material-symbols/memory'
 import notificationsActive from '@iconify-icons/material-symbols/notifications-active'
 import openInNew from '@iconify-icons/material-symbols/open-in-new'
@@ -102,6 +103,7 @@ export const Link = m(link)
 export const Lock = m(lock)
 export const Map = m(map)
 export const Megaphone = m(campaign)
+export const Menu = m(menu)
 export const Minus = m(remove)
 export const Monitor = m(computer)
 export const Moon = m(darkMode)

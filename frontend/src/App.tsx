@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Box, CssBaseline, ThemeProvider, AppBar, Toolbar, Typography, CircularProgress, useColorScheme } from '@mui/material';
+import { Box, CssBaseline, ThemeProvider, AppBar, Toolbar, Typography, CircularProgress, IconButton, useColorScheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { keyframes } from '@emotion/react';
 import Sidebar from './components/Sidebar';
@@ -13,16 +13,21 @@ import {
   GetTUNConfig, GetTUNStatus, GetCloudflareConfig,
   GetCAInstallStatus, GetInstalledCerts, GetCloudflareIPStats,
   GetLanguage, GetTheme, SetTheme, GetIPv6Available, GetTutorialDone, GetAppearanceMode, EventsOn,
-  GetNetworkRecoveryReport
+  GetNetworkRecoveryReport, isAndroid
 } from './api/bindings';
 import { I18nProvider, useTranslation } from './i18n/I18nContext';
 import { toast } from './lib/toast';
 import logoUrl from './assets/logo.svg';
+import { Menu } from './lib/icons';
 
 const Welcome = lazy(() => import('./pages/Welcome'));
 const Tutorial = lazy(() => import('./components/Tutorial'));
 
 const fadeIn = keyframes`from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); }`;
+
+/** Fallback-preserving promise: desktop-only APIs reject on Android (stubbed
+ *  in the Kotlin bridge), so never let them break the shared Promise.all. */
+const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback);
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Proxies = lazy(() => import('./pages/Proxies'));
@@ -113,8 +118,12 @@ const App: React.FC = () => {
       try {
         const [language, port, address, closeToTray, autoStart, autoStartMethod,
           showMainOnAutoStart, autoEnableProxyOnAutoStart, autoEnableSysProxyOnAutoStart, autoUpdateRules, cfConfig, ipv6Available, savedThemeId] = await Promise.all([
-          GetLanguage(), GetListenPort(), GetListenAddress(), GetCloseToTray(), GetAutoStart(), GetAutoStartMethod(),
-          GetShowMainWindowOnAutoStart(), GetAutoEnableProxyOnAutoStart(), GetAutoEnableSysProxyOnAutoStart(), GetAutoUpdateRules(), GetCloudflareConfig(), GetIPv6Available(), GetTheme()
+          GetLanguage(), GetListenPort(), GetListenAddress(),
+          // Desktop-only settings: safe() falls back on Android where the
+          // Kotlin bridge rejects these calls (see EngineBridge stubs).
+          safe(GetCloseToTray(), false), safe(GetAutoStart(), false), safe(GetAutoStartMethod(), ''),
+          safe(GetShowMainWindowOnAutoStart(), true), safe(GetAutoEnableProxyOnAutoStart(), false), safe(GetAutoEnableSysProxyOnAutoStart(), true),
+          GetAutoUpdateRules(), GetCloudflareConfig(), GetIPv6Available(), GetTheme()
         ]);
         if (language) {
           localStorage.setItem('language', language as string);
@@ -267,6 +276,26 @@ const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: 
   const [glowPos, setGlowPos] = useState({ x: 0.5, y: 0.3 });
   const glowRef = useRef<HTMLDivElement>(null);
 
+// Sidebar visibility on narrow screens (Android WebView build): the adaptive
+// Sidebar collapses into a temporary drawer below the md breakpoint and is
+// toggled by the ☰ button in the top toolbar. Persisted in localStorage.
+const DRAWER_OPEN_KEY = 'sidebar-open';
+const [drawerOpen, setDrawerOpen] = useState<boolean>(() => {
+  try {
+    return localStorage.getItem(DRAWER_OPEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+});
+
+useEffect(() => {
+  try {
+    localStorage.setItem(DRAWER_OPEN_KEY, drawerOpen ? 'true' : 'false');
+  } catch {
+    /* storage may be unavailable */
+  }
+}, [drawerOpen]);
+
   const handleGlowMove = useCallback((e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
     requestAnimationFrame(() => {
@@ -330,7 +359,7 @@ const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: 
     <Router>
       <Box sx={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', position: 'relative', userSelect: 'none' }}>
         <ToastProvider />
-        <Sidebar />
+        <Sidebar open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
         <Box
           ref={glowRef}
           onMouseMove={handleGlowMove}
@@ -359,6 +388,14 @@ const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: 
             boxShadow: '0 1px 0 rgba(127,127,127,0.12)',
           }}>
             <Toolbar variant="dense" sx={{ '--wails-draggable': 'drag', gap: 1.5 }}>
+              <IconButton
+                size="small"
+                aria-label={t('sidebar.menu_aria')}
+                onClick={() => setDrawerOpen((v) => !v)}
+                sx={{ color: 'text.primary', display: { xs: 'inline-flex', md: 'none' }, ml: -0.5 }}
+              >
+                <Menu size={20} />
+              </IconButton>
               <Box
                 component="img"
                 src={logoUrl}
@@ -379,10 +416,10 @@ const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: 
                 SniShaper
               </Typography>
               <Box sx={{ flexGrow: 1 }} />
-              <WindowControls />
+              {!isAndroid && <WindowControls />}
             </Toolbar>
           </AppBar>
-          <Box component="main" sx={{ flexGrow: 1, pt: 3, px: 3, pb: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
+          <Box component="main" sx={{ flexGrow: 1, pt: { xs: 2, md: 3 }, px: { xs: 2, md: 3 }, pb: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
             <Toolbar sx={{ visibility: 'hidden' }} />
             <AppRoutes
               settingsCache={settingsCache}

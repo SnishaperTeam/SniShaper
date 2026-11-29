@@ -34,12 +34,13 @@ import {
   OpenCAFile,
   InstallCA,
   GetLastMigrationReport,
-  EventsOn
+  EventsOn,
+  isAndroid
 } from '../api/bindings';
 import Modal from '../components/Modal';
 import NoticeCenter from '../components/NoticeCenter';
 import { toast } from '../lib/toast';
-import { formatSpeed, extractErrorMessage } from '../lib/utils';
+import { formatSpeed, extractErrorMessage, safePromise } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 import {
   Box,
@@ -88,7 +89,8 @@ const Dashboard: React.FC = () => {
     try {
       const [running, sysStatus, m, p, addr, ca, tunCfg, tunState] = await Promise.all([
         IsProxyRunning(),
-        GetSystemProxyStatus(),
+        // Desktop-only (registry system proxy); Android stub rejects -> keep false.
+        safePromise(GetSystemProxyStatus(), { Enabled: false }),
         GetProxyMode(),
         GetListenPort(),
         GetListenAddress(),
@@ -128,6 +130,9 @@ const Dashboard: React.FC = () => {
   };
 
   const loadInterfaces = async () => {
+    // Interface picker is desktop-only (SetTUNInterface/GetNetworkInterfaces
+    // are not dispatched by the Kotlin bridge).
+    if (isAndroid) return;
     try {
       const list = await GetNetworkInterfaces();
       setInterfaces(Array.isArray(list) ? list : []);
@@ -240,7 +245,7 @@ const Dashboard: React.FC = () => {
     } catch (err) {
       const msg = extractErrorMessage(err);
       console.error("[UI] Failed to toggle proxy:", err);
-      if (!proxyRunning && /Only one usage|address already in use|occupied|forbidden by its access permissions|permission denied|access denied/i.test(msg)) {
+      if (!isAndroid && !proxyRunning && /Only one usage|address already in use|occupied|forbidden by its access permissions|permission denied|access denied/i.test(msg)) {
         try {
           const occupant = await GetPortOccupant(port);
           if (occupant) {
@@ -377,17 +382,20 @@ const Dashboard: React.FC = () => {
           >
             {!isOperating && (proxyRunning ? t('dashboard.proxy_stop') : t('dashboard.proxy_start'))}
           </Button>
-          <Button
-            data-tut="sys-proxy"
-            onClick={handleToggleSysProxy}
-            loading={isOperating}
-            variant={sysProxyEnabled ? 'contained' : 'outlined'}
-            color={sysProxyEnabled ? 'success' : undefined}
-            size="small"
-            startIcon={!isOperating && <Globe size={14} />}
-          >
-            {t('dashboard.sys_proxy')}: {sysProxyEnabled ? t('common.on') : t('common.off')}
-          </Button>
+          {/* System proxy is a Windows registry feature; Android routes via VpnService instead. */}
+          {!isAndroid && (
+            <Button
+              data-tut="sys-proxy"
+              onClick={handleToggleSysProxy}
+              loading={isOperating}
+              variant={sysProxyEnabled ? 'contained' : 'outlined'}
+              color={sysProxyEnabled ? 'success' : undefined}
+              size="small"
+              startIcon={!isOperating && <Globe size={14} />}
+            >
+              {t('dashboard.sys_proxy')}: {sysProxyEnabled ? t('common.on') : t('common.off')}
+            </Button>
+          )}
           <Button
             onClick={handleToggleTUN}
             loading={isTUNBusy}
@@ -399,6 +407,9 @@ const Dashboard: React.FC = () => {
           >
             {t('dashboard.tun_status')}: {tunStatus.running ? t('common.on') : t('common.off')}
           </Button>
+          {/* Outbound interface picker: desktop-only (Android has no
+              user-selectable physical interface for TUN). */}
+          {!isAndroid && (
           <Tooltip title={t('dashboard.outbound_interface_hint')} arrow placement="bottom">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <FormControl size="small" sx={{ minWidth: 240, maxWidth: 340 }}>
@@ -468,6 +479,7 @@ const Dashboard: React.FC = () => {
               {ifaceBusy && <CircularProgress size={16} />}
             </Box>
           </Tooltip>
+          )}
         </Box>
       </Box>
 
@@ -566,6 +578,7 @@ const Dashboard: React.FC = () => {
                 <Typography noWrap sx={{ maxWidth: 140, opacity: 0.6, fontSize: '0.625rem', py: 0.25, outline: '1px solid transparent' }} title={caStatus.CertPath}>
                   {caStatus.CertPath || t('dashboard.path_pending')}
                 </Typography>
+                {!isAndroid && (
                 <Button
                   variant="text"
                   size="small"
@@ -575,6 +588,7 @@ const Dashboard: React.FC = () => {
                 >
                   {t('common.view')}
                 </Button>
+                )}
               </Box>
             </Box>
           </Box>
