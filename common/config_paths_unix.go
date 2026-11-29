@@ -32,6 +32,13 @@ func ConfigRulesPath(execDir string) string {
 	return p
 }
 
+// ConfigSubscriptionPath resolves the subscription store path. It sits next to
+// the rules file so both live in the same user config directory.
+func ConfigSubscriptionPath(execDir string) string {
+	p, _ := EnsureUserConfig(execDir, filepath.Join("rules", "subscriptions.json"))
+	return p
+}
+
 // ConfigCertDir resolves the certificate directory for the current platform.
 // 证书保留在用户配置目录（对齐 Windows 的"配置便携、证书在用户目录"模式）。
 func ConfigCertDir(_ string) string {
