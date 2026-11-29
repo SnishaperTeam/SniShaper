@@ -17,10 +17,11 @@ interface TutorialStep {
 const STEPS: TutorialStep[] = [
   { route: '/dashboard', selector: '[data-tut="proxy-toggle"]', titleKey: 'tutorial.s1.title', textKey: 'tutorial.s1.text' },
   { route: '/dashboard', selector: '[data-tut="sys-proxy"]', titleKey: 'tutorial.s2.title', textKey: 'tutorial.s2.text' },
-  { route: '/rules', selector: '[data-tut="rules-title"]', titleKey: 'tutorial.s3.title', textKey: 'tutorial.s3.text' },
-  { route: '/settings', selector: '[data-tut="cert-section"]', titleKey: 'tutorial.s4.title', textKey: 'tutorial.s4.text' },
-  { route: '/settings', selector: '[data-tut="tun-section"]', titleKey: 'tutorial.s5.title', textKey: 'tutorial.s5.text' },
-  { route: null, titleKey: 'tutorial.s6.title', textKey: 'tutorial.s6.text' },
+  { route: '/subscriptions', selector: '[data-tut="sub-input"]', titleKey: 'tutorial.s3.title', textKey: 'tutorial.s3.text' },
+  { route: '/rules', selector: '[data-tut="rules-title"]', titleKey: 'tutorial.s4.title', textKey: 'tutorial.s4.text' },
+  { route: '/settings', selector: '[data-tut="cert-section"]', titleKey: 'tutorial.s5.title', textKey: 'tutorial.s5.text' },
+  { route: '/settings', selector: '[data-tut="tun-section"]', titleKey: 'tutorial.s6.title', textKey: 'tutorial.s6.text' },
+  { route: null, titleKey: 'tutorial.s7.title', textKey: 'tutorial.s7.text' },
 ];
 
 interface TutorialProps {

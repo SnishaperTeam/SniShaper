@@ -41,6 +41,7 @@
     "off": "关",
     "success": "成功",
     "failed": "失败",
+    "timeout": "超时",
     "saving": "保存中...",
     "status": "状态",
     "view": "查看",
@@ -73,7 +74,8 @@
     "dark_mode": "深色模式",
     "nav_label": "主导航",
     "dark_mode_aria": "切换到深色模式",
-    "light_mode_aria": "切换到浅色模式"
+    "light_mode_aria": "切换到浅色模式",
+    "subscriptions": "订阅"
   },
   "welcome": {
     "title": "欢迎使用 SniShaper",
@@ -87,12 +89,34 @@
     "next": "下一步",
     "done": "完成",
     "open_wiki": "打开 Wiki",
-    "s1": { "title": "启动代理", "text": "点击高亮的「开启代理」按钮启动本地代理，流量即可经过 SniShaper 处理。" },
-    "s2": { "title": "系统代理", "text": "再点击「系统代理」按钮打开系统代理，浏览器流量就会自动走代理。" },
-    "s3": { "title": "使用规则", "text": "「规则」页内置官方规则，按站点分组应用 MITM、TLS 分片、QUIC 等模式，也可以新建自己的分组；未命中规则的域名由 GFWList 自动分流。" },
-    "s4": { "title": "安装证书", "text": "MITM、QUIC 等模式需要根证书。未安装时主页会自动弹出安装提示；这里可以查看和管理已安装的证书。" },
-    "s5": { "title": "TUN 模式", "text": "想让所有应用无需配置直接走代理时，在「设置 → TUN」开启 TUN 模式（需管理员权限）。" },
-    "s6": { "title": "学习更多", "text": "恭喜完成基础引导！高级功能（CLI、DNS、Cloudflare IP 优选、进化模式等）请查看 GitHub Wiki，遇到问题可先阅读 FAQ。" }
+    "s1": {
+      "title": "启动代理",
+      "text": "点击高亮的「开启代理」按钮启动本地代理，流量即可经过 SniShaper 处理。"
+    },
+    "s2": {
+      "title": "系统代理",
+      "text": "再点击「系统代理」按钮打开系统代理，浏览器流量就会自动走代理。"
+    },
+    "s3": {
+      "title": "导入订阅",
+      "text": "在「订阅」页把 Clash 订阅链接粘贴到高亮的输入框并导入，SniShaper 会自动加载节点与分流规则。"
+    },
+    "s4": {
+      "title": "使用规则",
+      "text": "「规则」页内置官方规则，按站点分组应用 MITM、TLS 分片、QUIC 等模式，也可以新建自己的分组；未命中规则的域名由 GFWList 自动分流。"
+    },
+    "s5": {
+      "title": "安装证书",
+      "text": "MITM、QUIC 等模式需要根证书。未安装时主页会自动弹出安装提示；这里可以查看和管理已安装的证书。"
+    },
+    "s6": {
+      "title": "TUN 模式",
+      "text": "想让所有应用无需配置直接走代理时，在「设置 → TUN」开启 TUN 模式（需管理员权限）。"
+    },
+    "s7": {
+      "title": "学习更多",
+      "text": "恭喜完成基础引导！高级功能（CLI、DNS、Cloudflare IP 优选、进化模式等）请查看 GitHub Wiki，遇到问题可先阅读 FAQ。"
+    }
   },
   "notices": {
     "title": "公告中心",
@@ -423,7 +447,8 @@
     "update_latest_detail": "远端更新于 {date} · {hash}",
     "update_applied_detail": "本地 {local} → 远程 {remote} · 远端更新于 {date}",
     "update_applied": "规则已更新：新增 {added} 条，修改 {changed} 条，移除 {removed} 条",
-    "update_failed": "规则更新失败"
+    "update_failed": "规则更新失败",
+    "subscription_source": "当前规则来自订阅 {name}，内置规则已隐藏。"
   },
   "connections": {
     "title": "实时连接",
@@ -855,5 +880,56 @@
   },
   "toast": {
     "close_notification": "关闭提示"
+  },
+  "subscriptions": {
+    "title": "订阅",
+    "add": "添加订阅",
+    "add_hint": "粘贴 Clash 格式的订阅地址，导入后可在下方选择节点。",
+    "name": "名称",
+    "name_placeholder": "可留空",
+    "url": "订阅地址",
+    "import": "导入",
+    "importing": "导入中...",
+    "url_required": "请输入订阅地址",
+    "add_success": "订阅导入成功",
+    "update_success": "订阅已更新",
+    "update_aria": "更新订阅 {name}",
+    "delete_aria": "删除订阅 {name}",
+    "delete_confirm": "确定删除订阅 {name} 吗？",
+    "my_subscriptions": "我的订阅",
+    "no_subscriptions": "暂无订阅",
+    "builtin_badge": "内置规则",
+    "node_count": "{count} 个节点",
+    "remaining": "剩余流量",
+    "used": "已用 {used}",
+    "expires": "到期 {date}",
+    "activate": "启用此订阅",
+    "activate_success": "已启用订阅 {name}",
+    "node_selection": "节点选择",
+    "search_placeholder": "搜索节点",
+    "current_selection": "当前选择：{name}",
+    "not_selected": "未选择",
+    "node_selected": "已选择节点 {name}",
+    "no_nodes": "该订阅暂无可用节点",
+    "check": "检测",
+    "testing": "测速中",
+    "default_rules_active": "当前使用内置规则",
+    "default_rules_desc": "内置规则不提供节点选择，规则配置保持不变。",
+    "unsupported": "不支持",
+    "mode_aria": "规则模式",
+    "mode_default": "默认规则",
+    "mode_subscription": "订阅规则",
+    "mode_switching": "切换中...",
+    "switch_default_success": "已切换回默认规则",
+    "switch_sub_success": "已应用订阅 {name}",
+    "switch_failed": "规则模式切换失败",
+    "rules_source_default": "当前生效：默认规则",
+    "rules_source_sub": "当前生效：{name}",
+    "activate_default": "启用默认规则",
+    "test_group": "测试本组",
+    "test_all": "测试全部",
+    "test_progress": "已测试 {done}/{total}",
+    "stop_test": "停止",
+    "node_test_failed": "节点 {name} 测速失败"
   }
 }

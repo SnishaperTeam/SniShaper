@@ -14,7 +14,7 @@ import {
 
 // 配置文件管理页：命名快照（settings + rules）的创建 / 重命名 / 复制 /
 // 切换 / 导入 / 导出。切换会停止代理并断开活动连接，由确认对话框明确告知。
-// 页面布局参照 FlowWeaver Subscription 页：图标页头 + 描述 + 卡片网格。
+// 页面布局：图标页头 + 描述 + 卡片网格。
 const Profiles: React.FC = () => {
   const { t } = useTranslation();
   const [profiles, setProfiles] = useState<any[]>([]);

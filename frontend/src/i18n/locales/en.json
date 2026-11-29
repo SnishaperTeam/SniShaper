@@ -41,6 +41,7 @@
     "off": "OFF",
     "success": "Success",
     "failed": "Failed",
+    "timeout": "Timeout",
     "saving": "Saving...",
     "status": "Status",
     "view": "View",
@@ -73,7 +74,8 @@
     "dark_mode": "Dark mode",
     "nav_label": "Main navigation",
     "dark_mode_aria": "Switch to dark mode",
-    "light_mode_aria": "Switch to light mode"
+    "light_mode_aria": "Switch to light mode",
+    "subscriptions": "Subscriptions"
   },
   "welcome": {
     "title": "Welcome to SniShaper",
@@ -87,12 +89,34 @@
     "next": "Next",
     "done": "Finish",
     "open_wiki": "Open Wiki",
-    "s1": { "title": "Start the Proxy", "text": "Click the highlighted \"Start Proxy\" button to launch the local proxy." },
-    "s2": { "title": "System Proxy", "text": "Now click \"System Proxy\" so browser traffic is automatically routed through the proxy." },
-    "s3": { "title": "Use Rules", "text": "The Rules page ships with official rules applying MITM, TLS fragmentation, QUIC and more per site group. Create your own groups here; domains outside the rules are routed automatically via the GFWList." },
-    "s4": { "title": "Install the Certificate", "text": "MITM, QUIC and other modes need the root certificate. When it is not installed, the Dashboard offers a one-click install prompt; this section shows and manages installed certificates." },
-    "s5": { "title": "TUN Mode", "text": "Enable TUN under \"Settings → TUN\" (admin rights required) when every app should use the proxy without extra configuration." },
-    "s6": { "title": "Learn More", "text": "Congrats on finishing the basics! For advanced features (CLI, DNS, Cloudflare IP selection, Evolution mode, etc.) visit the GitHub Wiki, and check the FAQ first when you run into problems." }
+    "s1": {
+      "title": "Start the Proxy",
+      "text": "Click the highlighted \"Start Proxy\" button to launch the local proxy."
+    },
+    "s2": {
+      "title": "System Proxy",
+      "text": "Now click \"System Proxy\" so browser traffic is automatically routed through the proxy."
+    },
+    "s3": {
+      "title": "Import a Subscription",
+      "text": "Paste a Clash subscription link into the highlighted input on the \"Subscriptions\" page and import it — SniShaper loads the nodes and routing rules automatically."
+    },
+    "s4": {
+      "title": "Use Rules",
+      "text": "The Rules page ships with official rules applying MITM, TLS fragmentation, QUIC and more per site group. Create your own groups here; domains outside the rules are routed automatically via the GFWList."
+    },
+    "s5": {
+      "title": "Install the Certificate",
+      "text": "MITM, QUIC and other modes need the root certificate. When it is not installed, the Dashboard offers a one-click install prompt; this section shows and manages installed certificates."
+    },
+    "s6": {
+      "title": "TUN Mode",
+      "text": "Enable TUN under \"Settings → TUN\" (admin rights required) when every app should use the proxy without extra configuration."
+    },
+    "s7": {
+      "title": "Learn More",
+      "text": "Congrats on finishing the basics! For advanced features (CLI, DNS, Cloudflare IP selection, Evolution mode, etc.) visit the GitHub Wiki, and check the FAQ first when you run into problems."
+    }
   },
   "notices": {
     "title": "Announcements",
@@ -423,7 +447,8 @@
     "update_latest_detail": "Remote updated {date} · {hash}",
     "update_applied_detail": "Local {local} → remote {remote} · remote updated {date}",
     "update_applied": "Rules updated: {added} added, {changed} changed, {removed} removed",
-    "update_failed": "Rules update failed"
+    "update_failed": "Rules update failed",
+    "subscription_source": "Rules are provided by subscription {name}. Built-in rules are hidden."
   },
   "connections": {
     "title": "Live Connections",
@@ -855,5 +880,56 @@
   },
   "toast": {
     "close_notification": "Dismiss notification"
+  },
+  "subscriptions": {
+    "title": "Subscriptions",
+    "add": "Add Subscription",
+    "add_hint": "Paste a Clash-format subscription URL, then pick a node below.",
+    "name": "Name",
+    "name_placeholder": "Optional",
+    "url": "Subscription URL",
+    "import": "Import",
+    "importing": "Importing...",
+    "url_required": "Subscription URL is required",
+    "add_success": "Subscription imported",
+    "update_success": "Subscription updated",
+    "update_aria": "Update subscription {name}",
+    "delete_aria": "Delete subscription {name}",
+    "delete_confirm": "Delete subscription {name}?",
+    "my_subscriptions": "My Subscriptions",
+    "no_subscriptions": "No subscriptions yet",
+    "builtin_badge": "Built-in rules",
+    "node_count": "{count} nodes",
+    "remaining": "Data Remaining",
+    "used": "Used {used}",
+    "expires": "Expires {date}",
+    "activate": "Activate",
+    "activate_success": "Activated {name}",
+    "node_selection": "Node Selection",
+    "search_placeholder": "Search nodes",
+    "current_selection": "Selected: {name}",
+    "not_selected": "Not selected",
+    "node_selected": "Node {name} selected",
+    "no_nodes": "This subscription has no usable nodes",
+    "check": "Test",
+    "testing": "Testing",
+    "default_rules_active": "Built-in rules are active",
+    "default_rules_desc": "The built-in rules offer no node selection and stay unchanged.",
+    "unsupported": "unsupported",
+    "mode_aria": "Rule mode",
+    "mode_default": "Default rules",
+    "mode_subscription": "Subscription rules",
+    "mode_switching": "Switching...",
+    "switch_default_success": "Switched back to default rules",
+    "switch_sub_success": "Applied subscription {name}",
+    "switch_failed": "Failed to switch rule mode",
+    "rules_source_default": "Active: default rules",
+    "rules_source_sub": "Active: {name}",
+    "activate_default": "Use default rules",
+    "test_group": "Test group",
+    "test_all": "Test all",
+    "test_progress": "Tested {done}/{total}",
+    "stop_test": "Stop",
+    "node_test_failed": "Node {name} test failed"
   }
 }

@@ -198,5 +198,19 @@ export const TestMigration = (server: string) => appCall('TestMigration', server
 // Config migration report (startup config load; unrelated to the migration proxy mode)
 export const GetLastMigrationReport = () => appCall('GetLastMigrationReport');
 
+// Subscription API
+export const GetSubscriptions = () => appCall('GetSubscriptions');
+export const AddSubscription = (name: string, url: string) => appCall('AddSubscription', name, url);
+export const UpdateSubscription = (id: string) => appCall('UpdateSubscription', id);
+export const DeleteSubscription = (id: string) => appCall('DeleteSubscription', id);
+export const ActivateSubscription = (id: string) => appCall('ActivateSubscription', id);
+export const SelectSubscriptionNode = (subscriptionID: string, group: string, node: string) =>
+  appCall('SelectSubscriptionNode', subscriptionID, group, node);
+export const GetActiveSubscriptionID = () => appCall('GetActiveSubscriptionID');
+export const TestSubscriptionNodeByID = (subscriptionID: string, nodeName: string) =>
+  appCall('TestSubscriptionNodeByID', subscriptionID, nodeName) as Promise<number>;
+export const TestServiceLatency = (serviceURL: string) =>
+  appCall('TestServiceLatency', serviceURL) as Promise<number>;
+
 export const GetNotices = (force: boolean) => appCall('GetNotices', force);
 

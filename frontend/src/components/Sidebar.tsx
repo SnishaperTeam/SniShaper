@@ -15,6 +15,7 @@ import {
   Antenna,
   Info,
   Bolt,
+  Share,
 } from '../lib/icons';
 import { useTranslation } from '../i18n/I18nContext';
 import { SetAppearanceMode } from '../api/bindings';
@@ -24,6 +25,7 @@ const DRAWER_WIDTH = 240;
 const getNavItems = (t: any) => [
   { path: '/dashboard', label: t('sidebar.dashboard'), icon: Activity },
   { path: '/proxies', label: t('sidebar.proxies'), icon: Globe },
+  { path: '/subscriptions', label: t('sidebar.subscriptions'), icon: Share },
   { path: '/rules', label: t('sidebar.rules'), icon: Shield },
   { path: '/routing', label: t('sidebar.routing'), icon: RefreshCcw },
   { path: '/dns', label: t('sidebar.dns'), icon: Antenna },
