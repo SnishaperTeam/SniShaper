@@ -38,7 +38,7 @@ var cliVerbs = map[string]bool{
 	"cf": true, "route": true, "stats": true, "ipv6": true,
 	"update": true, "mode": true, "port": true, "socks5": true,
 	"migration": true, "evolution": true, "autostart": true,
-	"diag": true, "selfcheck": true,
+	"diag": true, "selfcheck": true, "sub": true, "subscription": true,
 	"version": true, "-v": true, "--version": true,
 	"help": true, "-h": true, "--help": true,
 }
@@ -90,6 +90,12 @@ func Run(args []string, headless bool) int {
 		}
 		runTUI()
 		return 0
+	}
+
+	// The panel accepts Chinese verbs; the shell resolves the same aliases so
+	// a command copied from the TUI works verbatim here.
+	if alias, ok := commandAliases[args[0]]; ok {
+		args[0] = alias
 	}
 
 	// Process lifecycle verbs stay at the entry: they either take over the
@@ -161,6 +167,8 @@ func dispatchCommand(args []string, out cmdOut) int {
 		return opDisableSysProxy(out)
 	case "tun":
 		return opTunCommand(args[1:], out)
+	case "sub", "subscription":
+		return opSubscriptionCommand(args[1:], out)
 	case "config":
 		return opConfig(args[1:], out)
 	case "ca":

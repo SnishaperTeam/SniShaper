@@ -258,6 +258,7 @@ var commandAliases = map[string]string{
 	"状态": "status", "证书": "ca", "配置": "config", "版本": "version",
 	"规则": "sites", "站点": "sites", "上游": "upstreams", "节点": "dns",
 	"路由": "route", "统计": "stats", "更新": "update", "日志": "logs",
+	"订阅": "sub", "订阅列表": "sub",
 }
 
 func (t *tuiApp) openCatalog() {

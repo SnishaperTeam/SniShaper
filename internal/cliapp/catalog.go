@@ -81,9 +81,23 @@ func commandCatalog() []commandGroup {
 				{"nat64 list|add|update|delete|test", "NAT64 配置"},
 				{"cf status|config|refresh|fetch|prune|health", "Cloudflare IP 池与配置"},
 				{"evolution status|start|stop|apply", "规则进化测试（start 会等到测试结束）"},
-				{"route get|set|status", "自动路由配置"},
-			},
+			{"route get|set|status", "自动路由配置"},
 		},
+	},
+	{
+		Title: "订阅",
+		Items: []commandEntry{
+			{"sub list", "查看订阅列表（当前生效项标 *）"},
+			{"sub add <地址> [名称]", "导入 Clash 订阅（名称缺省从地址推断）"},
+			{"sub delete <名称|ID>", "删除订阅"},
+			{"sub update [名称|ID]", "更新订阅（不带参数则更新当前订阅）"},
+			{"sub use <名称|ID>", "启用订阅并加载其规则"},
+			{"sub current", "查看当前订阅与各组选中的节点"},
+			{"sub nodes [名称|ID]", "列出订阅的代理组与节点"},
+			{"sub select <组> <节点>", "为某个代理组选择节点"},
+			{"sub test [名称|ID]", "逐个测试订阅节点的连通性"},
+		},
+	},
 		{
 			Title: "更新",
 			Items: []commandEntry{
