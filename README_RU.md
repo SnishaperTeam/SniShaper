@@ -10,34 +10,16 @@
 
 ---
 
-## Смежный проект: FlowWeaver
+## Позиционирование
 
-[**FlowWeaver**](https://github.com/SnishaperTeam/FlowWeaver) — полнофункциональная ветка этого проекта, которую ведёт тот же мейнтейнер. Оба проекта **активно поддерживаются**:
+**SniShaper** — единый клиент и сервер: программа работает как лёгкий прокси-сервер и одновременно включает полные клиентские возможности — **импорт Clash-подписок**, **выбор узлов разных протоколов** и **TUN-шлюз**.
 
-|                 | SniShaper (этот репозиторий)                    | [FlowWeaver](https://github.com/SnishaperTeam/FlowWeaver)    |
-| --------------- | ----------------------------------------------- | ------------------------------------------------------------ |
-| Направленность  | Лёгкий прокси-сервер                            | Полнофункциональный клиент / шлюз                            |
-| Сильные стороны | Инъекция ECH, фрагментация TLS, миграция сессий | Подписки Clash, мультипротокольные узлы, WireGuard, TUN-шлюз |
-
-Проекты используют разные кодовые базы и развиваются независимо. Форматы файлов подписок и правил совместимы. Если вам нужны **импорт подписок, выбор узлов разных протоколов или туннели WireGuard**, используйте FlowWeaver.
-
-Оба проекта используют прокси-движок из отдельной библиотеки **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)**: прокси-сервер, движок правил, DoH-резолвер, менеджер сертификатов и плоскость данных TUN находятся в ней, а в этом репозитории остаётся только прикладной слой (GUI, CLI, системная интеграция и данные правил).
+Прокси-движок взят из отдельной библиотеки **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)**: прокси-сервер, движок правил, DoH-резолвер, менеджер сертификатов и плоскость данных TUN находятся в ней, а в этом репозитории остаётся только прикладной слой (GUI, CLI, системная интеграция и данные правил).
 
 <div align="center">
-<table>
-<tr>
-<td width="50%">
-
-[![FlowWeaver](https://githubcard.com/SnishaperTeam/FlowWeaver.svg)](https://githubcard.com/SnishaperTeam/FlowWeaver/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="50%">
 
 [![snishaper-core](https://githubcard.com/SnishaperTeam/snishaper-core.svg)](https://githubcard.com/SnishaperTeam/snishaper-core/card?utm_source=github&utm_medium=readme)
 
-</td>
-</tr>
-</table>
 </div>
 
 ---
@@ -75,7 +57,7 @@
 
 ## Сообщество
 
-Присоединяйтесь к группе Matrix **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)**, чтобы напрямую общаться с пользователями и разработчиками SniShaper и FlowWeaver, сообщать о проблемах и предлагать идеи.
+Присоединяйтесь к группе Matrix **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)**, чтобы напрямую общаться с пользователями и разработчиками, сообщать о проблемах и предлагать идеи.
 
 ---
 

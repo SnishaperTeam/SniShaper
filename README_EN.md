@@ -10,34 +10,16 @@ This project provides cross-platform support. See **[Platform_EN.md](docs/Platfo
 
 ---
 
-## Sister project: FlowWeaver
+## Positioning
 
-[**FlowWeaver**](https://github.com/SnishaperTeam/FlowWeaver) is the full-featured branch of this project, led by the same maintainer. Both are **actively maintained**:
+**SniShaper** is designed as a unified client and server: it runs as a lightweight proxy server and also ships full client capabilities, including **Clash subscription import**, **multi-protocol node selection** and a **TUN gateway**.
 
-|                | SniShaper (this repository)                         | [FlowWeaver](https://github.com/SnishaperTeam/FlowWeaver)         |
-| -------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| Focus          | Lightweight proxy server                            | Full-featured client / gateway                                    |
-| Core strengths | ECH injection, TLS fragmentation, session migration | Clash subscriptions, multi-protocol nodes, WireGuard, TUN gateway |
-
-They keep separate codebases and evolve independently. Subscription and rule files are format-compatible. If you need **subscription import, multi-protocol node selection or WireGuard tunnels**, use FlowWeaver.
-
-Both projects take their proxy engine from the standalone **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)** library: the proxy server, rule engine, DoH resolver, certificate manager and TUN data plane live there, while this repository keeps only the application layer (GUI, CLI, system integration and rule data).
+The proxy engine comes from the standalone **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)** library: the proxy server, rule engine, DoH resolver, certificate manager and TUN data plane live there, while this repository keeps only the application layer (GUI, CLI, system integration and rule data).
 
 <div align="center">
-<table>
-<tr>
-<td width="50%">
-
-[![FlowWeaver](https://githubcard.com/SnishaperTeam/FlowWeaver.svg)](https://githubcard.com/SnishaperTeam/FlowWeaver/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="50%">
 
 [![snishaper-core](https://githubcard.com/SnishaperTeam/snishaper-core.svg)](https://githubcard.com/SnishaperTeam/snishaper-core/card?utm_source=github&utm_medium=readme)
 
-</td>
-</tr>
-</table>
 </div>
 
 ---
@@ -75,7 +57,7 @@ Companion projects around SniShaper, covering more platforms and scenarios. Amon
 
 ## Community
 
-Join the Matrix group **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)** to talk directly with SniShaper and FlowWeaver users and developers, report issues and send suggestions.
+Join the Matrix group **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)** to talk directly with users and developers, report issues and send suggestions.
 
 ---
 

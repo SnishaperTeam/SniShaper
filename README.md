@@ -10,34 +10,16 @@
 
 ---
 
-## 姊妹项目：FlowWeaver
+## 定位
 
-[**FlowWeaver**](https://github.com/SnishaperTeam/FlowWeaver) 是本项目的全功能分支，由原作者主导开发，两者**并行维护**：
+**SniShaper** 采用一体化设计，同时覆盖服务端与客户端场景：既可作为轻量代理服务端运行，也内置 **Clash 订阅导入**、**多协议节点选择** 与 **TUN 网关** 等完整客户端能力。
 
-|          | SniShaper（本仓库）          | [FlowWeaver](https://github.com/SnishaperTeam/FlowWeaver) |
-| -------- | ---------------------------- | --------------------------------------------------------- |
-| 定位     | 轻量级代理服务端             | 功能全面的客户端 / 网关                                   |
-| 核心能力 | ECH 注入、TLS 分片、会话迁移 | Clash 订阅适配、全协议节点、WireGuard、TUN 网关           |
-
-两者代码库独立，可各自演进；订阅与规则文件格式兼容。如果你需要**机场订阅导入、多协议节点选择或 WireGuard 隧道**，请使用 FlowWeaver。
-
-两者的代理引擎均来自独立库 **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)**：代理服务、规则引擎、DoH 解析、证书管理与 TUN 数据面由该库提供，本仓库只保留应用层（GUI、CLI、系统集成与规则数据）。
+代理引擎来自独立库 **[snishaper-core](https://github.com/SnishaperTeam/snishaper-core)**：代理服务、规则引擎、DoH 解析、证书管理与 TUN 数据面由该库提供，本仓库只保留应用层（GUI、CLI、系统集成与规则数据）。
 
 <div align="center">
-<table>
-<tr>
-<td width="50%">
-
-[![FlowWeaver](https://githubcard.com/SnishaperTeam/FlowWeaver.svg)](https://githubcard.com/SnishaperTeam/FlowWeaver/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="50%">
 
 [![snishaper-core](https://githubcard.com/SnishaperTeam/snishaper-core.svg)](https://githubcard.com/SnishaperTeam/snishaper-core/card?utm_source=github&utm_medium=readme)
 
-</td>
-</tr>
-</table>
 </div>
 
 ---
@@ -75,7 +57,7 @@
 
 ## 交流群组
 
-欢迎加入 Matrix 群 **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)**，与 SniShaper 与 FlowWeaver 的用户和开发者直接交流、反馈问题与提交建议。
+欢迎加入 Matrix 群 **[Snishaper and FlowWeaver building](https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org)**，与用户和开发者直接交流、反馈问题与提交建议。
 
 ---
 
