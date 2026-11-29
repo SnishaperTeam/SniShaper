@@ -26,22 +26,17 @@
 
 ## Экосистема
 
-Сопутствующие проекты SniShaper, охватывающие больше платформ и сценариев. Среди них **[Snishaper-Droid](https://github.com/SnishaperTeam/Snishaper-Droid)** — Android-клиент SniShaper, переиспользующий фронтенд десктопа и движок snishaper-core:
+Сопутствующие проекты SniShaper, охватывающие больше платформ и сценариев. Android-клиент SniShaper (Snishaper-Droid) теперь входит в этот репозиторий (каталог `android/`), переиспользуя фронтенд десктопа и движок snishaper-core:
 
 <div align="center">
 <table>
 <tr>
-<td width="33%">
-
-[![Snishaper-Droid](https://githubcard.com/SnishaperTeam/Snishaper-Droid.svg)](https://githubcard.com/SnishaperTeam/Snishaper-Droid/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-harmonyos](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos.svg)](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos/card?utm_source=github&utm_medium=readme)
 
 </td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-android](https://githubcard.com/SnishaperTeam/lumine-for-android.svg)](https://githubcard.com/SnishaperTeam/lumine-for-android/card?utm_source=github&utm_medium=readme)
 

@@ -26,22 +26,17 @@
 
 ## 生态项目
 
-围绕 SniShaper 的配套项目矩阵，覆盖更多平台与场景。其中 **[Snishaper-Droid](https://github.com/SnishaperTeam/Snishaper-Droid)** 是 SniShaper 的 Android 客户端，复用桌面端前端与 snishaper-core 引擎：
+围绕 SniShaper 的配套项目矩阵，覆盖更多平台与场景。SniShaper 的 Android 客户端（Snishaper-Droid）已并入本仓库（`android/` 目录），复用桌面端前端与 snishaper-core 引擎：
 
 <div align="center">
 <table>
 <tr>
-<td width="33%">
-
-[![Snishaper-Droid](https://githubcard.com/SnishaperTeam/Snishaper-Droid.svg)](https://githubcard.com/SnishaperTeam/Snishaper-Droid/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-harmonyos](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos.svg)](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos/card?utm_source=github&utm_medium=readme)
 
 </td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-android](https://githubcard.com/SnishaperTeam/lumine-for-android.svg)](https://githubcard.com/SnishaperTeam/lumine-for-android/card?utm_source=github&utm_medium=readme)
 

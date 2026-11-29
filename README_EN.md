@@ -26,22 +26,17 @@ The proxy engine comes from the standalone **[snishaper-core](https://github.com
 
 ## Ecosystem
 
-Companion projects around SniShaper, covering more platforms and scenarios. Among them, **[Snishaper-Droid](https://github.com/SnishaperTeam/Snishaper-Droid)** is the Android client of SniShaper, reusing the desktop frontend and the snishaper-core engine:
+Companion projects around SniShaper, covering more platforms and scenarios. The Android client of SniShaper (Snishaper-Droid) now lives in this repository (under `android/`), reusing the desktop frontend and the snishaper-core engine:
 
 <div align="center">
 <table>
 <tr>
-<td width="33%">
-
-[![Snishaper-Droid](https://githubcard.com/SnishaperTeam/Snishaper-Droid.svg)](https://githubcard.com/SnishaperTeam/Snishaper-Droid/card?utm_source=github&utm_medium=readme)
-
-</td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-harmonyos](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos.svg)](https://githubcard.com/SnishaperTeam/lumine-for-harmonyos/card?utm_source=github&utm_medium=readme)
 
 </td>
-<td width="33%">
+<td width="50%">
 
 [![lumine-for-android](https://githubcard.com/SnishaperTeam/lumine-for-android.svg)](https://githubcard.com/SnishaperTeam/lumine-for-android/card?utm_source=github&utm_medium=readme)
 
