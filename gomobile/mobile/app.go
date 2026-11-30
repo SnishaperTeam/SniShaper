@@ -724,13 +724,13 @@ func (a *App) statusPayload() statusPayload {
 		payload.ProxyMode = a.server.GetMode()
 		payload.ListenAddr = a.server.GetListenAddr()
 		if _, port, err := net.SplitHostPort(payload.ListenAddr); err == nil {
-			if value, convErr := strconv.Atoi(port); convErr == nil {
+			if value, convErr := strconv.Atoi(port); convErr == nil && value >= 1 && value <= 65535 {
 				payload.ListenPort = int32(value)
 			}
 		}
 	}
 	if a.rules != nil {
-		if value, err := strconv.Atoi(strings.TrimSpace(a.rules.GetListenPort())); err == nil {
+		if value, err := strconv.Atoi(strings.TrimSpace(a.rules.GetListenPort())); err == nil && value >= 1 && value <= 65535 {
 			payload.ListenPort = int32(value)
 		}
 		if payload.ListenAddr == "" {

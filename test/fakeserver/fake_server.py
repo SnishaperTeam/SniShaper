@@ -129,10 +129,13 @@ def read_socks_addr(sock):
 
 
 def evp_bytes_to_key(password, key_len):
+    # EVP_BytesToKey with MD5 is mandated by the Shadowsocks protocol; this
+    # fake server must match the real proxy's KDF byte-for-byte for interop
+    # tests. Never used for password storage.
     out = b""
     prev = b""
     while len(out) < key_len:
-        prev = hashlib.md5(prev + password).digest()
+        prev = hashlib.md5(prev + password).digest()  # codeql[py/weak-sensitive-data-hashing]
         out += prev
     return out[:key_len]
 
