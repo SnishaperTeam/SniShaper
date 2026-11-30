@@ -441,11 +441,12 @@ jobs:
             --row "SniShaper.app zip=build/bin/macos/SniShaper-macos-*.zip"
 
   # ------------------------------------------------------------------
-  # Android (Snishaper-Droid): smoke build of the debug APK. gomobile
+  # Android (Snishaper-Android): smoke build of the debug APK. gomobile
   # binds the shared Go core into an AAR on the runner's preinstalled
   # Android SDK/NDK, the shared frontend is bundled in android mode and
-  # Gradle assembles a debug-signed APK. Release packaging/signing is
-  # owned by the release pipeline; this job only proves the chain
+  # Gradle assembles a debug-signed APK. Everything runs through the
+  # unified ./build.sh --type android pipeline. Release packaging/signing
+  # is owned by the release pipeline; this job only proves the chain
   # compiles end-to-end, like every other matrix entry.
   # ------------------------------------------------------------------
   android:
@@ -520,40 +521,18 @@ jobs:
           go install "golang.org/x/mobile/cmd/gobind@$version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build AAR (gomobile bind)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & android/scripts/build-aar.ps1
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::build-aar.ps1 failed"
-            exit $LASTEXITCODE
-          }
-
-      - name: Build frontend bundle (android mode)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & android/scripts/build-frontend.ps1 -SkipInstall
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::build-frontend.ps1 failed"
-            exit $LASTEXITCODE
-          }
-
-      - name: Assemble debug APK
+      - name: Build debug APK (AAR + frontend bundle + gradle)
         shell: bash
         run: |
           set -euo pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          chmod +x build.sh
+          ./build.sh --type android --android-build-type debug
 
       - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$APK"
+          APK="$(ls build/bin/android/apk/*/debug/Snishaper-Android-*.apk)"
           echo "::notice::debug APK ready: $APK ($(( $(stat -c%s "$APK") / 1024 / 1024 )) MB)"
 
       - name: Write build summary
@@ -569,7 +548,7 @@ jobs:
             --runner ubuntu-latest \
             --outcome "${{ job.status }}" \
             --cache-hit "${{ steps.go.outputs.cache-hit }}" \
-            --row "snishaper-droid (debug)=android/app/build/outputs/apk/debug/app-debug.apk"
+            --row "Snishaper-Android (debug)=build/bin/android/apk/*/debug/Snishaper-Android-*.apk"
 
   # ------------------------------------------------------------------
   # Static analysis + unit tests: go vet, go test and the frontend's

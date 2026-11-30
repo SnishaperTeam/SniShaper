@@ -34,6 +34,14 @@
 
     [switch]$Wails,
 
+    # ---- Android build options ----
+    [ValidateSet("release", "debug")]
+    [string]$AndroidBuildType = "release",
+
+    [string]$AndroidDebugAbi = "arm64-v8a",
+
+    [switch]$AndroidBundle,
+
     [switch]$Help
 )
 
@@ -47,7 +55,9 @@
 #   build\bin\cli\Darwin\{x64,arm64}\snishaper
 #   build\bin\gui\Windows\{x64,x86,arm64}\snishaper.exe
 #   build\bin\gui\Linux\{x64,arm64}\SniShaper
-#   android\build\dist\snishaper-droid-<version>.apk   (via android/scripts)
+#   build\bin\android\<apk|aab>\<arch>\<buildType>\Snishaper-Android-<version>.<apk|aab>
+#       <arch> is universal for release, the single -AndroidDebugAbi for
+#       debug; each output directory also receives SHA256SUMS.txt
 #
 #   Each target directory also receives the runtime seed folders config\ and
 #   rules\. The GUI is never built for Darwin; x86 exists on Windows only.
@@ -55,7 +65,7 @@
 # TARGET MATRIX — 12 artifacts + 1 Android pseudo-target
 #   CLI : Windows x64/x86/arm64, Linux x64/arm64, Darwin x64/arm64  = 7
 #   GUI : Windows x64/x86/arm64, Linux x64/arm64                    = 5
-#   ANDROID: one universal-ABI APK (AAR + frontend + signed release),
+#   ANDROID: one universal-ABI APK (AAR + frontend bundle + signed APK),
 #           selected via -Type android, outside the per-arch matrix
 #
 # PARAMETERS
@@ -78,6 +88,10 @@
 #   -Cross             local development: allow the Linux GUI to be produced
 #                      through WSL with a cross toolchain. Refused under -CI.
 #   -Wails             build the GUI through the Wails CLI instead of go build
+#   -AndroidBuildType  release (default) or debug Android build type
+#   -AndroidDebugAbi   single ABI packed into debug builds (default
+#                      arm64-v8a); release builds are universal
+#   -AndroidBundle     also build the AAB under build\bin\android\aab\...
 #   -Silent            never prompt
 #   -InstallDeps       run npm install before the frontend build
 #   -BuildMsix         package every built Windows GUI architecture into
@@ -94,7 +108,8 @@
 #   .\build_windows.ps1                                # interactive wizard
 #   .\build_windows.ps1 -All                           # all 12 targets + Android
 #   .\build_windows.ps1 -Type cli -All                 # all 7 CLI targets
-#   .\build_windows.ps1 -Type android                  # Snishaper-Droid APK
+#   .\build_windows.ps1 -Type android                  # Snishaper-Android APK
+#   .\build_windows.ps1 -Type android -AndroidBuildType debug
 #   .\build_windows.ps1 -CI -Platform windows -Arch x64 -Type cli -Type gui
 #   .\build_windows.ps1 -CI -Platform windows -Arch arm64 -BuildMsix
 #   .\build_windows.ps1 -DryRun -All                   # plan only
@@ -199,6 +214,9 @@ if (-not $isAdmin) {
     if ($CI)          { $params += "-CI" }
     if ($Cross)       { $params += "-Cross" }
     if ($Wails)       { $params += "-Wails" }
+    if ($AndroidBuildType) { $params += "-AndroidBuildType"; $params += $AndroidBuildType }
+    if ($AndroidDebugAbi)  { $params += "-AndroidDebugAbi";  $params += $AndroidDebugAbi }
+    if ($AndroidBundle)    { $params += "-AndroidBundle" }
     $paramStr = $params -join ' '
     Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" $paramStr"
     exit
@@ -262,7 +280,7 @@ $messages = @{
     "EN_TypeTitle" = "Build type (comma separated, empty = all):"
     "EN_TypeOpt1" = "  1) CLI  (headless, cross-platform)"
     "EN_TypeOpt2" = "  2) GUI  (Windows + Linux desktop shell)"
-    "EN_TypeOpt3" = "  3) Android (Snishaper-Droid APK)"
+    "EN_TypeOpt3" = "  3) Android (Snishaper-Android APK)"
     "EN_TypeOpt4" = "  4) All"
     "EN_PlatformTitle" = "Platform (comma separated, empty = all):"
     "EN_PlatformOpt1" = "  1) Windows"
@@ -311,7 +329,7 @@ $messages = @{
     "CN_TypeTitle" = "请选择构建类型（逗号分隔，留空=全部）："
     "CN_TypeOpt1" = "  1) CLI（headless，跨平台）"
     "CN_TypeOpt2" = "  2) GUI（Windows + Linux 桌面端）"
-    "CN_TypeOpt3" = "  3) Android（Snishaper-Droid APK）"
+    "CN_TypeOpt3" = "  3) Android（Snishaper-Android APK）"
     "CN_TypeOpt4" = "  4) 全部"
     "CN_PlatformTitle" = "请选择平台（逗号分隔，留空=全部）："
     "CN_PlatformOpt1" = "  1) Windows"
@@ -360,7 +378,7 @@ $messages = @{
     "RU_TypeTitle" = "Тип сборки (через запятую, пусто = все):"
     "RU_TypeOpt1" = "  1) CLI  (headless, кроссплатформенный)"
     "RU_TypeOpt2" = "  2) GUI  (Windows + Linux)"
-    "RU_TypeOpt3" = "  3) Android (Snishaper-Droid APK)"
+    "RU_TypeOpt3" = "  3) Android (Snishaper-Android APK)"
     "RU_TypeOpt4" = "  4) Все"
     "RU_PlatformTitle" = "Платформа (через запятую, пусто = все):"
     "RU_PlatformOpt1" = "  1) Windows"
@@ -689,30 +707,33 @@ function Resolve-Targets {
         }
     }
 
-    # Android (Snishaper-Droid) is one universal-ABI APK outside the
+    # Android (Snishaper-Android) is one universal-ABI APK outside the
     # (type, platform, arch) matrix: selected via -Type android (or all/-All).
     # An explicit non-"all" -Platform choice excludes it, because a Windows or
     # Linux selection means the desktop targets; the arch filter does not apply
-    # (the single APK already carries all three ABIs).
+    # (the release APK already carries all ABIs).
     $androidSelected = ($TypeSel -contains "android" -or $TypeSel -contains "all") -and
         ($PlatformSel.Count -eq 0 -or $PlatformSel -contains "all")
     if ($androidSelected) {
         $state = "build"
-        $note = "AAR + frontend bundle + signed release APK (delegates to android/scripts)"
-        if (-not (Test-Path (Join-Path $ProjectRoot "android\scripts\build-apk.ps1"))) {
+        $note = "AAR + frontend bundle + signed APK (inline android pipeline)"
+        if (-not (Test-Path (Join-Path $ProjectRoot "android\app\build.gradle.kts"))) {
             $state = "skip"
-            $note = "android/scripts/build-apk.ps1 not found"
+            $note = "android/app/build.gradle.kts not found"
         }
+        # Release builds pack every ABI; debug builds keep only the single
+        # -AndroidDebugAbi (gradle abiFilters) so the debug APK stays small.
+        $archSlug = if ($AndroidBuildType -eq "release") { "universal" } else { $AndroidDebugAbi }
         $targets += [pscustomobject]@{
             Type     = "android"
             Platform = "android"
-            Arch     = "universal"
+            Arch     = $archSlug
             GoOs     = "android"
             GoArch   = ""
             State    = $state
             Note     = $note
-            OutDir   = "android\build\dist"
-            OutFile  = "snishaper-droid-<version>.apk"
+            OutDir   = "build\bin\android\apk\$archSlug\$AndroidBuildType"
+            OutFile  = "Snishaper-Android-<version>.apk"
         }
     }
     return $targets
@@ -1014,38 +1035,202 @@ function Invoke-WslLinuxGui {
 }
 
 # ---------------------------------------------------------------------------
-# Android build (Snishaper-Droid APK): delegates to the android/scripts chain
-# (AAR -> frontend bundle -> signed release APK). The chain is external because
-# it needs gomobile/NDK/Gradle and produces one universal-ABI APK that does not
-# fit the per-arch desktop matrix. Those scripts require PowerShell 7 (pwsh).
+# Android build (Snishaper-Android): inline pipeline — gomobile AAR, Android
+# frontend bundle, then Gradle assemble/bundle + apksigner verification. The
+# output lands in build\bin\android\<apk|aab>\<arch>\<buildType>\ with a
+# SHA256SUMS.txt per directory. The gomobile/NDK environment is snapshotted
+# and restored so it never leaks into sibling targets of the same run.
 # ---------------------------------------------------------------------------
 function Invoke-AndroidBuild {
-    if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
-        Write-Host "[BUILD] FAILED: pwsh (PowerShell 7) is required to build the Android APK" -ForegroundColor Red
-        return $false
+    $androidDir = Join-Path $ProjectRoot "android"
+    $gomobileDir = Join-Path $ProjectRoot "gomobile"
+    $aarPath = Join-Path $androidDir "app\libs\snishaper-core.aar"
+    $assetsDir = Join-Path $androidDir "app\src\main\assets\frontend"
+
+    # Respect values already present in the environment (CI runners provide
+    # their own JDK/SDK/NDK); the hardcoded defaults only apply to a fresh
+    # local shell.
+    $envSnapshot = @{}
+    foreach ($name in @("JAVA_HOME", "ANDROID_HOME", "ANDROID_NDK_HOME", "GOFLAGS", "CGO_ENABLED")) {
+        $envSnapshot[$name] = [System.Environment]::GetEnvironmentVariable($name)
     }
-    $scripts = Join-Path $ProjectRoot "android\scripts"
-    $chain = @(
-        @{ Script = "build-aar.ps1";  Args = @() }
-    )
-    if ($BuildFrontend) {
-        # The Android frontend bundle is rebuilt on every run: build-apk.ps1
-        # only restores it when MISSING, so skipping this step would ship a
-        # stale bundle whenever frontend/ changes.
-        $chain += @{ Script = "build-frontend.ps1"; Args = @() }
-    }
-    $chain += @{ Script = "build-apk.ps1"; Args = @("-SkipAar", "-SkipFrontend") }
-    foreach ($step in $chain) {
-        $scriptPath = Join-Path $scripts $step.Script
-        Write-Host "[BUILD] ANDROID $($step.Script) $($step.Args -join ' ')" -ForegroundColor Green
-        & pwsh -NoProfile -ExecutionPolicy Bypass -File $scriptPath @($step.Args)
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "[BUILD] FAILED: android $($step.Script) (exit $LASTEXITCODE)" -ForegroundColor Red
+    $pathSnapshot = $env:PATH
+    if (-not $env:JAVA_HOME)        { $env:JAVA_HOME = "D:\Jetbrains IDES\Android Studio\jbr" }
+    if (-not $env:ANDROID_HOME)     { $env:ANDROID_HOME = "D:\AndroidSDKs" }
+    if (-not $env:ANDROID_NDK_HOME) { $env:ANDROID_NDK_HOME = "D:\AndroidSDKs\ndk\30.0.16248370" }  # NOT the stale 27.2 path
+    # gomobile invokes javac directly, which needs JAVA_HOME/bin on PATH.
+    $env:PATH = "$(Join-Path $env:JAVA_HOME 'bin')$([System.IO.Path]::PathSeparator)$env:PATH"
+
+    try {
+        # --- 1) preconditions --------------------------------------------------
+        foreach ($tool in @("go", "gomobile", "gobind")) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+                Write-Host "[BUILD] FAILED: $tool was not found in PATH" -ForegroundColor Red
+                return $false
+            }
+        }
+        if (-not (Test-Path $env:ANDROID_NDK_HOME)) {
+            Write-Host "[BUILD] FAILED: ANDROID_NDK_HOME does not exist: $env:ANDROID_NDK_HOME" -ForegroundColor Red
             return $false
         }
+        if (-not (Test-Path (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
+            Write-Host "[BUILD] FAILED: javac.exe not found under JAVA_HOME: $env:JAVA_HOME" -ForegroundColor Red
+            return $false
+        }
+        if (-not (Test-Path (Join-Path $gomobileDir "go.mod"))) {
+            Write-Host "[BUILD] FAILED: gomobile wrapper module not found at $gomobileDir" -ForegroundColor Red
+            return $false
+        }
+
+        # --- 2) gomobile AAR ----------------------------------------------------
+        # -trimpath + "-ldflags=-s -w" keep the AAR under GitHub's 100 MB file
+        # limit (the unstripped 3-ABI build was ~134 MB) while preserving the
+        # same exported Java surface.
+        Write-Host "[BUILD] ANDROID gomobile bind (three ABIs; expect a few minutes)" -ForegroundColor Green
+        Push-Location $gomobileDir
+        try {
+            Remove-Item Env:GOOS, Env:GOARCH -ErrorAction SilentlyContinue
+            & go build ./mobile
+            if ($LASTEXITCODE -ne 0) { throw "host go build ./mobile failed" }
+            & go test ./mobile
+            if ($LASTEXITCODE -ne 0) { throw "go test ./mobile failed" }
+            # CA check: certmanager must stay in the mobile import graph.
+            $deps = & go list -deps ./mobile
+            if ($LASTEXITCODE -ne 0) { throw "go list -deps failed" }
+            if (-not (@($deps | Select-String -SimpleMatch "snishaper-core/certmanager"))) {
+                throw "certmanager is missing from the mobile import graph (CA support was removed?)"
+            }
+            $env:CGO_ENABLED = "1"
+            $env:GOFLAGS = "-mod=mod"
+            & gomobile bind `
+                "-target=android/arm64,android/arm,android/amd64" `
+                "-androidapi=24" `
+                "-tags=with_gvisor" `
+                "-javapkg=com.snishaper.core" `
+                "-trimpath" `
+                "-ldflags=-s -w" `
+                "-o=$aarPath" `
+                "./mobile"
+            if ($LASTEXITCODE -ne 0) { throw "gomobile bind failed with exit code $LASTEXITCODE" }
+        } finally {
+            Pop-Location
+        }
+        if (-not (Test-Path $aarPath)) {
+            throw "gomobile reported success but the AAR does not exist: $aarPath"
+        }
+
+        # --- 3) Android frontend bundle ------------------------------------------
+        # frontend/src is the single source shared with the desktop (Wails)
+        # build; `vite build --mode android` switches base to './' (file://
+        # relative paths) and the output directory into the APK assets.
+        if ($BuildFrontend) {
+            Write-Host "[BUILD] ANDROID frontend bundle (vite --mode android)" -ForegroundColor Green
+            Push-Location (Join-Path $ProjectRoot "frontend")
+            try {
+                if ($InstallDeps -or -not (Test-Path "node_modules")) {
+                    & npm install --no-audit --no-fund
+                    if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+                }
+                & npx vite build --mode android
+                if ($LASTEXITCODE -ne 0) { throw "vite build failed" }
+            } finally {
+                Pop-Location
+            }
+        }
+        $indexHtml = Join-Path $assetsDir "index.html"
+        if (-not (Test-Path $indexHtml)) {
+            throw "frontend bundle is missing: $indexHtml (pass -Build <system>,frontend or build it first)"
+        }
+        # The WebView loads the page over file://, so every asset URL must be
+        # relative; and the sources must never leak into the APK assets
+        # (node_modules in particular would bloat it by hundreds of MB).
+        $html = Get-Content -LiteralPath $indexHtml -Raw
+        if ($html -match 'src="/' -or $html -match 'href="/') {
+            throw "index.html references absolute paths; vite base must be './' for file:// loading"
+        }
+        $leaked = Get-ChildItem -LiteralPath $assetsDir -Recurse -Directory |
+            Where-Object { $_.Name -in @('node_modules', 'src') }
+        if ($leaked) {
+            throw "frontend sources leaked into the APK assets: $(($leaked | ForEach-Object { $_.FullName }) -join ', ')"
+        }
+
+        # --- 4) Gradle assemble / bundle ------------------------------------------
+        $gradleKts = Join-Path $androidDir "app\build.gradle.kts"
+        $versionName = (Select-String -Path $gradleKts -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+        $buildTypeCap = $AndroidBuildType.Substring(0, 1).ToUpper() + $AndroidBuildType.Substring(1)
+        Write-Host "[BUILD] ANDROID gradle :app:assemble$buildTypeCap (version $versionName)" -ForegroundColor Green
+        $gradleTasks = @(":app:assemble$buildTypeCap")
+        if ($AndroidBundle) { $gradleTasks += ":app:bundle$buildTypeCap" }
+        Push-Location $androidDir
+        try {
+            & .\gradlew.bat --no-daemon --stacktrace "-PdebugAbi=$AndroidDebugAbi" @gradleTasks
+            if ($LASTEXITCODE -ne 0) { throw "gradle build failed with exit code $LASTEXITCODE" }
+        } finally {
+            Pop-Location
+        }
+
+        # --- 5) verify + stage the artifacts ---------------------------------------
+        $appDir = Join-Path $androidDir "app"
+        $buildTools = Get-ChildItem -Path (Join-Path $env:ANDROID_HOME "build-tools") -Directory |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        $apksigner = Join-Path $buildTools.FullName "apksigner.bat"
+        if (-not (Test-Path $apksigner)) { throw "apksigner.bat not found under $($buildTools.FullName)" }
+
+        $artifacts = @()
+        $apk = Get-ChildItem -Path (Join-Path $appDir "build\outputs\apk\$AndroidBuildType") -Filter "*.apk" |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $apk) { throw "no APK produced under app\build\outputs\apk\$AndroidBuildType" }
+        if ($AndroidBuildType -eq "release" -and $apk.Name -match "unsigned") {
+            throw "release APK is unsigned; create keystore.properties with android\scripts\init-keystore.ps1"
+        }
+        & $apksigner verify --verbose --print-certs $apk.FullName
+        if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed: the APK is not correctly signed" }
+        $archSlug = if ($AndroidBuildType -eq "release") { "universal" } else { $AndroidDebugAbi }
+        $apkDir = Join-Path $ProjectRoot "build\bin\android\apk\$archSlug\$AndroidBuildType"
+        New-Item -ItemType Directory -Force -Path $apkDir | Out-Null
+        $apkTarget = Join-Path $apkDir ("Snishaper-Android-{0}.apk" -f $versionName)
+        Copy-Item -LiteralPath $apk.FullName -Destination $apkTarget -Force
+        $artifacts += $apkTarget
+
+        if ($AndroidBundle) {
+            $aab = Get-ChildItem -Path (Join-Path $appDir "build\outputs\bundle\$AndroidBuildType") -Filter "*.aab" |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if (-not $aab) { throw "no AAB produced under app\build\outputs\bundle\$AndroidBuildType" }
+            $aabDir = Join-Path $ProjectRoot "build\bin\android\aab\$archSlug\$AndroidBuildType"
+            New-Item -ItemType Directory -Force -Path $aabDir | Out-Null
+            $aabTarget = Join-Path $aabDir ("Snishaper-Android-{0}.aab" -f $versionName)
+            Copy-Item -LiteralPath $aab.FullName -Destination $aabTarget -Force
+            $artifacts += $aabTarget
+        }
+
+        # One SHA256SUMS.txt per output directory, covering every staged
+        # artifact (idempotent across rebuilds of the same version).
+        foreach ($dir in @($artifacts | ForEach-Object { Split-Path -Parent $_ } | Select-Object -Unique)) {
+            $sums = foreach ($file in (Get-ChildItem -Path $dir -File -Filter "Snishaper-Android-*")) {
+                "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash.ToLowerInvariant(), $file.Name
+            }
+            $sums | Set-Content -LiteralPath (Join-Path $dir "SHA256SUMS.txt") -Encoding utf8
+        }
+
+        Write-Host ""
+        Write-Host "[BUILD] OK: Android artifacts" -ForegroundColor Green
+        foreach ($file in $artifacts) {
+            Write-Host ("[BUILD]   {0}  {1:N1} MB" -f $file, ((Get-Item $file).Length / 1MB))
+        }
+        return $true
+    } catch {
+        Write-Host "[BUILD] FAILED: android - $_" -ForegroundColor Red
+        return $false
+    } finally {
+        foreach ($name in @("JAVA_HOME", "ANDROID_HOME", "ANDROID_NDK_HOME", "GOFLAGS", "CGO_ENABLED")) {
+            if ($null -ne $envSnapshot[$name]) {
+                Set-Item -Path "Env:$name" -Value $envSnapshot[$name]
+            } else {
+                Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+            }
+        }
+        $env:PATH = $pathSnapshot
     }
-    Write-Host "[BUILD] OK: android\build\dist (snishaper-droid release APK)" -ForegroundColor Green
-    return $true
 }
 
 # ---------------------------------------------------------------------------

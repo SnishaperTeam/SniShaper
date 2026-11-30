@@ -1138,14 +1138,15 @@ jobs:
             --row "cli zip=snishaper-cli-darwin-*.zip"
 
   # ------------------------------------------------------------------
-  # Android APK (Snishaper-Droid): release build of the universal-ABI
-  # APK. The release version from check is injected as versionName (it
-  # also drives versionCode), the core is bound with gomobile, the
-  # shared frontend is bundled in android mode and Gradle assembles +
-  # signs the release APK. Signing uses the ANDROID_KEYSTORE_BASE64
-  # secret; without it an ephemeral keystore is generated per run
-  # (mirroring the MSIX ephemeral-cert policy) and the APK cannot
-  # upgrade over previous installs.
+  # Android APK (Snishaper-Android): release build of the universal-ABI
+  # APK through the unified ./build.sh --type android pipeline. The
+  # release version from check is injected as versionName (it also drives
+  # versionCode), the core is bound with gomobile, the shared frontend is
+  # bundled in android mode and Gradle assembles + signs the release APK.
+  # Signing uses the ANDROID_KEYSTORE_BASE64 secret; without it an
+  # ephemeral keystore is generated per run (mirroring the MSIX
+  # ephemeral-cert policy) and the APK cannot upgrade over previous
+  # installs.
   # ------------------------------------------------------------------
   build-android:
     name: Build Android APK (${{ inputs.channel }})
@@ -1236,8 +1237,8 @@ jobs:
         shell: pwsh
         run: |
           # versionName also drives versionCode and the output file name
-          # (snishaper-droid-<versionName>.apk), so it must be set before
-          # any Gradle invocation.
+          # (build/bin/android/apk/universal/release/Snishaper-Android-<versionName>.apk),
+          # so it must be set before any Gradle invocation.
           $ErrorActionPreference = 'Stop'
           $display = '${{ needs.check.outputs.display_version }}'
           if ([string]::IsNullOrWhiteSpace($display)) {
@@ -1272,35 +1273,12 @@ jobs:
             Write-Host '::warning::ANDROID_KEYSTORE_BASE64 not set — generated an ephemeral keystore; this APK cannot upgrade over previous installs and its signature will differ between runs'
           }
 
-      - name: Build AAR (gomobile bind)
-        shell: pwsh
+      - name: Build release APK (AAR + frontend bundle + gradle)
+        shell: bash
         run: |
-          $ErrorActionPreference = 'Stop'
-          & android/scripts/build-aar.ps1
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::build-aar.ps1 failed"
-            exit $LASTEXITCODE
-          }
-
-      - name: Build frontend bundle (android mode)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & android/scripts/build-frontend.ps1 -SkipInstall
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::build-frontend.ps1 failed"
-            exit $LASTEXITCODE
-          }
-
-      - name: Build release APK
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & android/scripts/build-apk.ps1 -SkipAar -SkipFrontend
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::build-apk.ps1 failed"
-            exit $LASTEXITCODE
-          }
+          set -euo pipefail
+          chmod +x build.sh
+          ./build.sh --type android
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1309,7 +1287,7 @@ jobs:
           # Only the APK: the publish job generates per-asset .sha256
           # sidecars itself, and SHA256SUMS.txt would show up in the
           # asset manifest without being uploaded.
-          path: android/build/dist/snishaper-droid-*.apk
+          path: build/bin/android/apk/universal/release/Snishaper-Android-*.apk
           retention-days: 3
           if-no-files-found: error
 
@@ -1326,7 +1304,7 @@ jobs:
             --runner ubuntu-latest \
             --outcome "${{ job.status }}" \
             --cache-hit "${{ steps.go.outputs.cache-hit }}" \
-            --row "snishaper-droid=android/build/dist/snishaper-droid-*.apk"
+            --row "Snishaper-Android=build/bin/android/apk/universal/release/Snishaper-Android-*.apk"
 
   # ------------------------------------------------------------------
   # Linux distribution packages (.deb / .rpm / AppImage) for each arch,
@@ -1809,8 +1787,8 @@ jobs:
                     $label = if ($a -eq 'x86_64') { 'Intel' } else { 'Apple Silicon' }
                     return "macOS menu bar app ($label): SniShaper.app with SnishaperBar + headless CLI, ad-hoc signed but not notarized - first launch needs a Gatekeeper allow (see docs/macos-app.md)"
                 }
-                '^snishaper-droid-.*\.apk$' {
-                    return 'Snishaper-Droid Android APK (universal arm64-v7a/arm64-v8a/x86_64): install via "Install unknown apps" (sideload), no Play Store required'
+                '^Snishaper-Android-.*\.apk$' {
+                    return 'Snishaper-Android APK (universal armeabi-v7a/arm64-v8a/x86_64): install via "Install unknown apps" (sideload), no Play Store required'
                 }
                 '^snishaper_.*_(amd64|arm64)\.deb$' {
                     $a = $Matches[1]
@@ -1861,7 +1839,7 @@ jobs:
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'SniShaper-macos-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
-          $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-droid-*.apk' -ErrorAction SilentlyContinue | Sort-Object Name
+          $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'Snishaper-Android-*.apk' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper_*.deb' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-*.rpm' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'SniShaper-*.AppImage' -ErrorAction SilentlyContinue | Sort-Object Name
@@ -1935,7 +1913,7 @@ jobs:
             (Join-Path $assetsDir 'snishaper-cli-*.zip'),
             (Join-Path $assetsDir 'snishaper-cli-*.tar.gz'),
             (Join-Path $assetsDir 'SniShaper-macos-*.zip'),
-            (Join-Path $assetsDir 'snishaper-droid-*.apk'),
+            (Join-Path $assetsDir 'Snishaper-Android-*.apk'),
             (Join-Path $assetsDir 'snishaper_*.deb'),
             (Join-Path $assetsDir 'snishaper-*.rpm'),
             (Join-Path $assetsDir 'SniShaper-*.AppImage'),

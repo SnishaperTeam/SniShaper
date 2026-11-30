@@ -4,10 +4,11 @@ import path from 'path'
 import { wailsMockPlugin } from './mock/wails-mock'
 
 export default defineConfig(({ mode }) => {
-  // `vite build --mode android` (android/scripts/build-frontend.ps1) emits the
-  // shared bundle into the APK assets with relative URLs so the WebView can
-  // load it via file:///android_asset/frontend/index.html. Default (desktop
-  // Wails) behavior is unchanged.
+  // `vite build --mode android` (build_windows.ps1 -Type android /
+  // build.sh --type android) emits the shared bundle into the APK assets with
+  // relative URLs so the WebView can load it via
+  // file:///android_asset/frontend/index.html. Default (desktop Wails)
+  // behavior is unchanged.
   const isAndroid = mode === 'android'
   return {
     // SNISHAPER_MOCK=1 npm run dev -> serve /wails/runtime from mock/wails-mock.ts,

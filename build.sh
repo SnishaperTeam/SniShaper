@@ -11,16 +11,20 @@
 #   build/bin/cli/Darwin/{x64,arm64}/snishaper
 #   build/bin/gui/Windows/{x64,x86,arm64}/snishaper.exe
 #   build/bin/gui/Linux/{x64,arm64}/SniShaper
+#   build/bin/android/<apk|aab>/<arch>/<buildType>/Snishaper-Android-<version>.<apk|aab>
 #
 #   Every target directory also receives the runtime seed folders config/ and
 #   rules/. The GUI is never built for Darwin (Wails desktop shell supports
-#   Windows and Linux only); x86 exists on Windows only.
+#   Windows and Linux only); x86 exists on Windows only. Android releases are
+#   universal (all ABIs); <arch> is the single debug ABI for debug builds.
 #
 # ---------------------------------------------------------------------------
-# TARGET MATRIX — 12 artifacts
+# TARGET MATRIX — 12 artifacts + 1 Android pseudo-target
 # ---------------------------------------------------------------------------
 #   CLI : Windows x64/x86/arm64, Linux x64/arm64, Darwin x64/arm64  = 7
 #   GUI : Windows x64/x86/arm64, Linux x64/arm64                    = 5
+#   ANDROID: one universal-ABI APK (AAR + frontend bundle + signed APK),
+#           selected via --type android, outside the per-arch matrix
 #
 # ---------------------------------------------------------------------------
 # USAGE
@@ -29,6 +33,8 @@
 #   ./build.sh --help                             this help
 #   ./build.sh --all                              all 12 targets
 #   ./build.sh --type cli --all                   all 7 CLI targets
+#   ./build.sh --type android                     Snishaper-Android APK
+#   ./build.sh --type android --android-build-type debug
 #   ./build.sh --platform linux --arch arm64 --type cli --type gui
 #   ./build.sh --ci --platform linux --arch arm64 --type cli --type gui
 #   ./build.sh --dry-run --all                    resolve + print, build nothing
@@ -36,8 +42,12 @@
 # PARAMETERS
 #   -p, --platform <name>   windows|linux|darwin|all   (repeatable)
 #   -a, --arch <name>       x64|x86|arm64|all          (repeatable)
-#   -t, --type <name>       cli|gui|all                (repeatable)
+#   -t, --type <name>       cli|gui|android|all            (repeatable)
 #       --all               every valid combination (highest priority)
+#       --android-build-type <t>  release (default) or debug Android build
+#       --android-debug-abi <abi> single ABI packed into debug builds
+#                                 (default arm64-v8a; release is universal)
+#       --android-bundle    also build the AAB (build/bin/android/aab/...)
 #       --dry-run           resolve the target list and exit without building
 #       --ci                CI mode. Native compilation only: never export a
 #                           cross CC/CXX, never prompt. GUI ARM64 must run on
@@ -107,7 +117,8 @@ msg_en() {
         TypeTitle)      printf '%s' 'Build type (comma separated, empty = all):' ;;
         TypeOpt1)       printf '%s' '  1) CLI  (headless, cross-platform)' ;;
         TypeOpt2)       printf '%s' '  2) GUI  (Windows + Linux desktop shell)' ;;
-        TypeOpt3)       printf '%s' '  3) All' ;;
+        TypeOpt3)       printf '%s' '  3) Android (Snishaper-Android APK)' ;;
+        TypeOpt4)       printf '%s' '  4) All' ;;
         PlatformTitle)  printf '%s' 'Platform (comma separated, empty = all):' ;;
         PlatformOpt1)   printf '%s' '  1) Windows' ;;
         PlatformOpt2)   printf '%s' '  2) Linux' ;;
@@ -159,7 +170,8 @@ msg_cn() {
         TypeTitle)      printf '%s' '请选择构建类型（逗号分隔，留空=全部）：' ;;
         TypeOpt1)       printf '%s' '  1) CLI（headless，跨平台）' ;;
         TypeOpt2)       printf '%s' '  2) GUI（Windows + Linux 桌面端）' ;;
-        TypeOpt3)       printf '%s' '  3) 全部' ;;
+        TypeOpt3)       printf '%s' '  3) Android（Snishaper-Android APK）' ;;
+        TypeOpt4)       printf '%s' '  4) 全部' ;;
         PlatformTitle)  printf '%s' '请选择平台（逗号分隔，留空=全部）：' ;;
         PlatformOpt1)   printf '%s' '  1) Windows' ;;
         PlatformOpt2)   printf '%s' '  2) Linux' ;;
@@ -211,7 +223,8 @@ msg_ru() {
         TypeTitle)      printf '%s' 'Тип сборки (через запятую, пусто = все):' ;;
         TypeOpt1)       printf '%s' '  1) CLI  (headless, кроссплатформенный)' ;;
         TypeOpt2)       printf '%s' '  2) GUI  (Windows + Linux)' ;;
-        TypeOpt3)       printf '%s' '  3) Все' ;;
+        TypeOpt3)       printf '%s' '  3) Android (Snishaper-Android APK)' ;;
+        TypeOpt4)       printf '%s' '  4) Все' ;;
         PlatformTitle)  printf '%s' 'Платформа (через запятую, пусто = все):' ;;
         PlatformOpt1)   printf '%s' '  1) Windows' ;;
         PlatformOpt2)   printf '%s' '  2) Linux' ;;
@@ -361,6 +374,9 @@ INSTALL_DEPS=0
 GTK3=0
 SILENT=0
 WAILS_MODE=0
+ANDROID_BUILD_TYPE="release"
+ANDROID_DEBUG_ABI="arm64-v8a"
+ANDROID_BUNDLE=0
 BUILD_FRONTEND=1
 BUILD_BACKEND=1
 SELECTION_GIVEN=0
@@ -409,9 +425,10 @@ normalize_arch() {
 
 normalize_type() {
     case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
-        cli|headless) printf '%s' "cli" ;;
-        gui|desktop)  printf '%s' "gui" ;;
-        all)          printf '%s' "all" ;;
+        cli|headless)     printf '%s' "cli" ;;
+        gui|desktop)      printf '%s' "gui" ;;
+        android|apk|droid) printf '%s' "android" ;;
+        all)              printf '%s' "all" ;;
     esac
 }
 
@@ -455,6 +472,20 @@ while [ "$#" -gt 0 ]; do
         --install-deps)  INSTALL_DEPS=1; shift ;;
         --gtk3)          GTK3=1; shift ;;
         --wails)         WAILS_MODE=1; shift ;;
+        --android-build-type)
+            [ "$#" -ge 2 ] || die "--android-build-type requires a value (release|debug)"
+            case "$2" in
+                release|debug) ANDROID_BUILD_TYPE="$2" ;;
+                *) die "--android-build-type must be release or debug" ;;
+            esac
+            shift 2
+            ;;
+        --android-debug-abi)
+            [ "$#" -ge 2 ] || die "--android-debug-abi requires a value (e.g. arm64-v8a)"
+            ANDROID_DEBUG_ABI="$2"
+            shift 2
+            ;;
+        --android-bundle) ANDROID_BUNDLE=1; shift ;;
         --silent)        SILENT=1; shift ;;
         --lang)
             [ "$#" -ge 2 ] || die "--lang requires a value (en|cn|ru)"
@@ -652,6 +683,30 @@ resolve_targets() {
             done
         done
     done
+    # Android (Snishaper-Android) is one universal-ABI APK outside the
+    # (type, platform, arch) matrix: selected via --type android (or all).
+    # An explicit non-"all" --platform choice excludes it, because a desktop
+    # platform selection means the desktop targets.
+    _android_sel=0
+    case " $TYPE_SEL " in
+        *" android "*|*" all "*) _android_sel=1 ;;
+    esac
+    if [ -n "$PLATFORM_SEL" ]; then
+        case " $PLATFORM_SEL " in
+            *" all "*) ;;
+            *) _android_sel=0 ;;
+        esac
+    fi
+    if [ "$_android_sel" = "1" ]; then
+        _st="build"
+        _note="AAR + frontend bundle + signed APK (inline android pipeline)"
+        if [ ! -f android/app/build.gradle.kts ]; then
+            _st="skip"
+            _note="android/app/build.gradle.kts not found"
+        fi
+        RESOLVED="${RESOLVED}android|android|universal|${_st}|${_note}
+"
+    fi
     printf '%s' "$RESOLVED"
 }
 
@@ -699,34 +754,41 @@ interactive_wizard() {
         esac
     fi
 
-    _ans="$(pick_from "$(m TypeTitle)" "$(m TypeOpt1)" "$(m TypeOpt2)" "$(m TypeOpt3)")"
+    _ans="$(pick_from "$(m TypeTitle)" "$(m TypeOpt1)" "$(m TypeOpt2)" "$(m TypeOpt3)" "$(m TypeOpt4)")"
     case "$_ans" in
         1) TYPE_SEL="cli" ;;
         2) TYPE_SEL="gui" ;;
-        *) TYPE_SEL="cli gui" ;;
+        3) TYPE_SEL="android" ;;
+        *) TYPE_SEL="cli gui android" ;;
     esac
 
-    _ans="$(pick_from "$(m PlatformTitle)" "$(m PlatformOpt1)" "$(m PlatformOpt2)" "$(m PlatformOpt3)" "$(m PlatformOpt4)")"
-    case "$_ans" in
-        1) PLATFORM_SEL="windows" ;;
-        2) PLATFORM_SEL="linux" ;;
-        3) PLATFORM_SEL="darwin" ;;
-        *) PLATFORM_SEL="windows linux darwin" ;;
-    esac
+    # 平台/架构/交叉编译问题只与桌面目标（cli/gui）相关；Android APK 是单一
+    # 产物，选了 Android 就跳过这些提问，避免无意义的交互。
+    case "$TYPE_SEL" in
+    *cli*|*gui*)
+        _ans="$(pick_from "$(m PlatformTitle)" "$(m PlatformOpt1)" "$(m PlatformOpt2)" "$(m PlatformOpt3)" "$(m PlatformOpt4)")"
+        case "$_ans" in
+            1) PLATFORM_SEL="windows" ;;
+            2) PLATFORM_SEL="linux" ;;
+            3) PLATFORM_SEL="darwin" ;;
+            *) PLATFORM_SEL="windows linux darwin" ;;
+        esac
 
-    _ans="$(pick_from "$(m ArchTitle)" "$(m ArchOpt1)" "$(m ArchOpt2)" "$(m ArchOpt3)" "$(m ArchOpt4)")"
-    case "$_ans" in
-        1) ARCH_SEL="x64" ;;
-        2) ARCH_SEL="x86" ;;
-        3) ARCH_SEL="arm64" ;;
-        *) ARCH_SEL="x64 x86 arm64" ;;
-    esac
+        _ans="$(pick_from "$(m ArchTitle)" "$(m ArchOpt1)" "$(m ArchOpt2)" "$(m ArchOpt3)" "$(m ArchOpt4)")"
+        case "$_ans" in
+            1) ARCH_SEL="x64" ;;
+            2) ARCH_SEL="x86" ;;
+            3) ARCH_SEL="arm64" ;;
+            *) ARCH_SEL="x64 x86 arm64" ;;
+        esac
 
-    printf '%s ' "$(m CrossPrompt)"
-    read -r _c || true
-    case "$_c" in
-        Y|y) CROSS_GUI=1 ;;
-        *)   CROSS_GUI=0 ;;
+        printf '%s ' "$(m CrossPrompt)"
+        read -r _c || true
+        case "$_c" in
+            Y|y) CROSS_GUI=1 ;;
+            *)   CROSS_GUI=0 ;;
+        esac
+        ;;
     esac
 
     print_plan "$(resolve_targets)"
@@ -794,8 +856,175 @@ copy_seed_folders() {
     fi
 }
 
+# ===========================================================================
+# Android build (Snishaper-Android): inline pipeline — gomobile AAR, Android
+# frontend bundle, then Gradle assemble/bundle + apksigner verification. The
+# output lands in build/bin/android/<apk|aab>/<arch>/<buildType>/ with a
+# SHA256SUMS.txt per directory. JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME
+# must already point at a JDK / Android SDK / NDK (CI provides them).
+# ===========================================================================
+build_android() {
+    _aar="android/app/libs/snishaper-core.aar"
+    _assets="android/app/src/main/assets/frontend"
+
+    # ---- 0) preconditions ---------------------------------------------------
+    for _tool in go gomobile gobind; do
+        command -v "$_tool" >/dev/null 2>&1 || { warn "[BUILD] FAILED: $_tool was not found in PATH"; return 1; }
+    done
+    [ -n "${JAVA_HOME:-}" ] || { warn "[BUILD] FAILED: JAVA_HOME is not set"; return 1; }
+    [ -n "${ANDROID_HOME:-}" ] || { warn "[BUILD] FAILED: ANDROID_HOME is not set"; return 1; }
+    [ -d "${ANDROID_NDK_HOME:-}" ] || { warn "[BUILD] FAILED: ANDROID_NDK_HOME does not exist: ${ANDROID_NDK_HOME:-<unset>}"; return 1; }
+    [ -x "$JAVA_HOME/bin/javac" ] || { warn "[BUILD] FAILED: javac not found under JAVA_HOME: $JAVA_HOME"; return 1; }
+    [ -f gomobile/go.mod ] || { warn "[BUILD] FAILED: gomobile wrapper module not found"; return 1; }
+
+    # ---- 1) gomobile AAR ------------------------------------------------------
+    # -trimpath + "-ldflags=-s -w" keep the AAR under GitHub's 100 MB file
+    # limit (the unstripped 3-ABI build was ~134 MB) while preserving the
+    # same exported Java surface.
+    mkdir -p android/app/libs
+    log "[BUILD] ANDROID gomobile bind (three ABIs; expect a few minutes)"
+    (
+        cd gomobile
+        export PATH="$JAVA_HOME/bin:$PATH"
+        unset GOOS GOARCH || true
+        export CGO_ENABLED=1 GOFLAGS=-mod=mod
+        go build ./mobile || exit 1
+        go test ./mobile || exit 1
+        # CA check: certmanager must stay in the mobile import graph.
+        go list -deps ./mobile | grep -q 'snishaper-core/certmanager' || {
+            echo '[build] certmanager is missing from the mobile import graph (CA support was removed?)' >&2
+            exit 1
+        }
+        gomobile bind \
+            -target=android/arm64,android/arm,android/amd64 \
+            -androidapi=24 \
+            -tags=with_gvisor \
+            -javapkg=com.snishaper.core \
+            -trimpath \
+            -ldflags='-s -w' \
+            -o="../$_aar" \
+            ./mobile
+    ) || { warn "[BUILD] FAILED: android gomobile AAR"; return 1; }
+    [ -f "$_aar" ] || { warn "[BUILD] FAILED: AAR missing after gomobile bind: $_aar"; return 1; }
+
+    # ---- 2) Android frontend bundle --------------------------------------------
+    # frontend/ is the single source shared with the desktop build; `vite
+    # build --mode android` switches base to './' (file:// relative paths)
+    # and the output directory into the APK assets.
+    if [ "$BUILD_FRONTEND" = "1" ]; then
+        log "[BUILD] ANDROID frontend bundle (vite --mode android)"
+        (
+            cd frontend
+            if [ "$INSTALL_DEPS" = "1" ] || [ ! -d node_modules ]; then
+                npm install --no-audit --no-fund || exit 1
+            fi
+            npx vite build --mode android || exit 1
+        ) || { warn "[BUILD] FAILED: android frontend bundle"; return 1; }
+    fi
+    [ -f "$_assets/index.html" ] || { warn "[BUILD] FAILED: frontend bundle is missing: $_assets/index.html"; return 1; }
+    # The WebView loads the page over file://, so every asset URL must be
+    # relative; and the sources must never leak into the APK assets
+    # (node_modules in particular would bloat it by hundreds of MB).
+    if grep -q 'src="/' "$_assets/index.html" || grep -q 'href="/' "$_assets/index.html"; then
+        warn "[BUILD] FAILED: index.html references absolute paths; vite base must be './' for file:// loading"
+        return 1
+    fi
+    if [ -d "$_assets/node_modules" ] || [ -d "$_assets/src" ]; then
+        warn "[BUILD] FAILED: frontend sources leaked into the APK assets"
+        return 1
+    fi
+
+    # ---- 3) Gradle assemble / bundle ---------------------------------------------
+    _version="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -1)"
+    [ -n "$_version" ] || { warn "[BUILD] FAILED: versionName not found in android/app/build.gradle.kts"; return 1; }
+    case "$ANDROID_BUILD_TYPE" in
+        release) _cap="Release" ;;
+        debug)   _cap="Debug" ;;
+    esac
+    _gradle_tasks=":app:assemble$_cap"
+    if [ "$ANDROID_BUNDLE" = "1" ]; then
+        _gradle_tasks="$_gradle_tasks :app:bundle$_cap"
+    fi
+    log "[BUILD] ANDROID gradle $_gradle_tasks (version $_version)"
+    (
+        cd android
+        export PATH="$JAVA_HOME/bin:$PATH"
+        chmod +x gradlew 2>/dev/null || true
+        ./gradlew --no-daemon --stacktrace -PdebugAbi="$ANDROID_DEBUG_ABI" $_gradle_tasks
+    ) || { warn "[BUILD] FAILED: android gradle build"; return 1; }
+
+    # ---- 4) verify + stage the artifacts --------------------------------------------
+    # Release builds pack every ABI; debug builds keep only the single
+    # --android-debug-abi (gradle abiFilters) so the debug APK stays small.
+    if [ "$ANDROID_BUILD_TYPE" = "release" ]; then
+        _arch_slug="universal"
+    else
+        _arch_slug="$ANDROID_DEBUG_ABI"
+    fi
+    # gradle emits exactly one APK per buildType; a plain glob avoids the
+    # ls|head pipefail trap under `set -o pipefail`.
+    set -- android/app/build/outputs/apk/"$ANDROID_BUILD_TYPE"/*.apk
+    if [ ! -e "$1" ]; then
+        warn "[BUILD] FAILED: no APK produced under android/app/build/outputs/apk/$ANDROID_BUILD_TYPE"
+        return 1
+    fi
+    _apk="$1"
+    if [ "$ANDROID_BUILD_TYPE" = "release" ]; then
+        case "$(basename "$_apk")" in
+            *unsigned*)
+                warn "[BUILD] FAILED: release APK is unsigned; create keystore.properties (android/scripts/init-keystore.ps1) or set the SNISHAPER_KEYSTORE* env vars"
+                return 1
+                ;;
+        esac
+    fi
+    _build_tools="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)"
+    [ -n "$_build_tools" ] || { warn "[BUILD] FAILED: no build-tools found under $ANDROID_HOME"; return 1; }
+    "$_build_tools/apksigner" verify --verbose --print-certs "$_apk" || {
+        warn "[BUILD] FAILED: apksigner verify failed: the APK is not correctly signed"
+        return 1
+    }
+
+    _apk_dir="build/bin/android/apk/$_arch_slug/$ANDROID_BUILD_TYPE"
+    mkdir -p "$_apk_dir"
+    _apk_out="$_apk_dir/Snishaper-Android-$_version.apk"
+    cp "$_apk" "$_apk_out"
+    _artifacts="$_apk_out"
+
+    _aab_dir=""
+    if [ "$ANDROID_BUNDLE" = "1" ]; then
+        set -- android/app/build/outputs/bundle/"$ANDROID_BUILD_TYPE"/*.aab
+        if [ ! -e "$1" ]; then
+            warn "[BUILD] FAILED: no AAB produced under android/app/build/outputs/bundle/$ANDROID_BUILD_TYPE"
+            return 1
+        fi
+        _aab="$1"
+        _aab_dir="build/bin/android/aab/$_arch_slug/$ANDROID_BUILD_TYPE"
+        mkdir -p "$_aab_dir"
+        _aab_out="$_aab_dir/Snishaper-Android-$_version.aab"
+        cp "$_aab" "$_aab_out"
+        _artifacts="$_artifacts $_aab_out"
+    fi
+
+    # One SHA256SUMS.txt per output directory, covering every staged
+    # artifact (idempotent across rebuilds of the same version).
+    for _dir in "$_apk_dir" ${_aab_dir:-}; do
+        [ -n "$_dir" ] || continue
+        ( cd "$_dir" && sha256sum Snishaper-Android-* > SHA256SUMS.txt )
+    done
+
+    log "[BUILD] OK: Android artifacts"
+    for _f in $_artifacts; do
+        log "[BUILD]   $_f"
+    done
+    return 0
+}
+
 build_target() {
     _type="$1"; _plat="$2"; _arch="$3"
+    if [ "$_type" = "android" ]; then
+        build_android
+        return $?
+    fi
     _goos="$_plat"
     _goarch="$(goarch_of "$_arch")"
     _dir="build/bin/${_type}/$(platform_dir "$_plat")/${_arch}"
