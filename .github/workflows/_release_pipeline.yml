@@ -1166,7 +1166,7 @@ jobs:
           fetch-depth: 0
 
       # shortcut: tag pin, no SHA pin exists for this action yet in the repo
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           # Must match toolchainVersion in android/gradle/gradle-daemon-jvm.properties
