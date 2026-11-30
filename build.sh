@@ -891,10 +891,17 @@ build_android() {
         go build ./mobile || exit 1
         go test ./mobile || exit 1
         # CA check: certmanager must stay in the mobile import graph.
-        go list -deps ./mobile | grep -q 'snishaper-core/certmanager' || {
-            echo '[build] certmanager is missing from the mobile import graph (CA support was removed?)' >&2
-            exit 1
-        }
+        # grep -q exits on first match; piping go list into it makes go
+        # list die on SIGPIPE, and pipefail then fails a passing check
+        # (observed ~70% of CI runs). Capture the list first.
+        _ca_deps="$(go list -deps ./mobile)" || exit 1
+        case "$_ca_deps" in
+            *snishaper-core/certmanager*) ;;
+            *)
+                echo '[build] certmanager is missing from the mobile import graph (CA support was removed?)' >&2
+                exit 1
+                ;;
+        esac
         gomobile bind \
             -target=android/arm64,android/arm,android/amd64 \
             -androidapi=24 \

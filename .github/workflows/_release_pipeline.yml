@@ -1156,7 +1156,6 @@ jobs:
     permissions:
       contents: read
     env:
-      SNISHAPER_KEYSTORE: ${{ runner.temp }}/release.keystore
       SNISHAPER_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'snishaper' }}
       SNISHAPER_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'snishaper' }}
       SNISHAPER_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || 'snishaper' }}
@@ -1259,7 +1258,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $ks = $env:SNISHAPER_KEYSTORE
+          # runner context is not allowed in job-level env; resolve the
+          # keystore path here and export it for build.sh below.
+          $ks = Join-Path $env:RUNNER_TEMP 'release.keystore'
+          Add-Content $env:GITHUB_ENV "SNISHAPER_KEYSTORE=$ks"
           $b64 = '${{ secrets.ANDROID_KEYSTORE_BASE64 }}'
           if ($b64) {
             [System.IO.File]::WriteAllBytes($ks, [Convert]::FromBase64String($b64))
