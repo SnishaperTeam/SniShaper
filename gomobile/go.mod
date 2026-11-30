@@ -1,6 +1,6 @@
 module snishaper/gomobile
 
-go 1.27.0
+go 1.27.4
 
 require (
 	github.com/SnishaperTeam/snishaper-core v0.8.14
