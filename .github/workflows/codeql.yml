@@ -139,6 +139,14 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:compileDebugKotlin
 
+      # main.go embeds all:frontend/dist; the traced go build compiles the
+      # main package, which needs the pattern to match at least one file
+      # (contents unused). Same workaround as build.yml's test job.
+      - name: Create frontend/dist placeholder for embed
+        if: matrix.language == 'go'
+        shell: bash
+        run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html
+
       - name: Build Go (traced)
         if: matrix.language == 'go'
         run: go build -tags with_gvisor ./...
