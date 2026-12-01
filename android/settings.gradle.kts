@@ -11,6 +11,12 @@ pluginManagement {
     }
 }
 
+plugins {
+    // Gradle 9 起工具链下载仓库必须显式配置；updateDaemonJvm 与 daemon JVM
+    // 自动装配依赖 foojay（官方标准约定插件）。
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
