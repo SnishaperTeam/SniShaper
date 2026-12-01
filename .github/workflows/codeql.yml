@@ -1,0 +1,149 @@
+name: "CodeQL"
+
+# Advanced-setup code scanning for all three languages, replacing default
+# setup (which cannot scan Kotlin here: the Kotlin app compiles against the
+# gomobile-generated AAR, so build-mode none finds nothing to extract).
+#   java-kotlin        manual   gomobile AAR + gradle :app:compileDebugKotlin
+#   go                 manual   go build -tags with_gvisor ./...
+#   javascript-typescript none  no build
+# NOTE: default setup and this workflow are mutually exclusive — default
+# setup must stay disabled in Settings → Code security, otherwise this
+# workflow is ignored.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    permissions:
+      # required for all workflows
+      security-events: write
+      # required to fetch internal or private CodeQL packs
+      packages: read
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: go
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Kotlin sources import com.snishaper.core.mobile.* which only exists
+      # in the gomobile-generated AAR, and Gradle's daemon JVM criteria
+      # (android/gradle/gradle-daemon-jvm.properties) requires a JDK 27
+      # toolchain — same setup as the android job in build.yml.
+      - name: Set up JDK 27
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "27"
+
+      - name: Set up Go
+        if: matrix.language != 'javascript-typescript'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # go job builds the root module; java-kotlin job binds the
+          # gomobile wrapper module.
+          go-version-file: ${{ matrix.language == 'go' && 'go.mod' || 'gomobile/go.mod' }}
+          cache-dependency-path: ${{ matrix.language == 'go' && 'go.sum' || 'gomobile/go.sum' }}
+
+      # The runner image ships several NDKs and its ANDROID_NDK_HOME is
+      # not guaranteed to point at the newest one; gomobile bind needs an
+      # explicit one (same resolution as build.yml's android job).
+      - name: Resolve Android NDK
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$ndk" ]; then
+            echo "::error::no NDK found under $ANDROID_HOME/ndk — runner image changed?"
+            ls -la "$ANDROID_HOME" || true
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "::notice::ANDROID_NDK_HOME=$ndk"
+
+      # gomobile/gobind must match the x/mobile version pinned in
+      # gomobile/go.mod; a mismatched binary silently produces
+      # incompatible bindings.
+      - name: Install gomobile toolchain
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*golang.org\/x\/mobile \(v\S\+\).*/\1/p' gomobile/go.mod | head -1)"
+          [ -n "$version" ] || { echo "::error::x/mobile version not found in gomobile/go.mod"; exit 1; }
+          echo "::notice::x/mobile $version"
+          go install "golang.org/x/mobile/cmd/gomobile@$version"
+          go install "golang.org/x/mobile/cmd/gobind@$version"
+
+      # Produce the AAR the Kotlin app compiles against. Single arm64 ABI:
+      # compilation only needs the Java surface, the .so never runs in CI.
+      - name: Build gomobile AAR
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs
+          cd gomobile
+          export PATH="$JAVA_HOME/bin:$PATH"
+          unset GOOS GOARCH || true
+          export CGO_ENABLED=1 GOFLAGS=-mod=mod
+          gomobile bind \
+            -target=android/arm64 \
+            -androidapi=24 \
+            -tags=with_gvisor \
+            -javapkg=com.snishaper.core \
+            -trimpath \
+            -ldflags='-s -w' \
+            -o=../android/app/libs/snishaper-core.aar \
+            ./mobile
+          [ -f ../android/app/libs/snishaper-core.aar ] || { echo "::error::AAR missing after gomobile bind"; exit 1; }
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # Traced builds (manual build mode). compileDebugKotlin is enough for
+      # extraction: assets/frontend is gitignored and not needed to compile
+      # Kotlin, so the full build.sh android pipeline is not run here.
+      - name: Build Kotlin (traced)
+        if: matrix.language == 'java-kotlin'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:compileDebugKotlin
+
+      - name: Build Go (traced)
+        if: matrix.language == 'go'
+        run: go build -tags with_gvisor ./...
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
