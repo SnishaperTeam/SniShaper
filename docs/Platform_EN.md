@@ -48,7 +48,7 @@ Don't need a GUI, or working in a server / SSH environment? This repository incl
 
 For build instructions, see **[build_EN.md — Artifact Matrix](build_EN.md#artifact-matrix-12-targets)**. Artifacts are organized under `build/bin/cli/<Platform>/<Arch>/` — just run the binary to enter the TUI.
 
-> **Darwin / macOS CLI Notice:** The Darwin CLI currently does not have a dedicated macOS test machine for continuous real-world testing, so unexpected or currently unknown issues may occur. If you encounter any problems on Darwin / macOS, please report them promptly by opening an [Issue](https://github.com/SnishaperTeam/SniShaper/issues) or a [Pull Request](https://github.com/SnishaperTeam/SniShaper/pulls), so we can investigate and fix them.
+> **Darwin / macOS CLI and GUI Notice:** The Darwin CLI currently does not have a dedicated macOS test machine for continuous real-world testing, so unexpected or currently unknown issues may occur. If you encounter any problems on Darwin / macOS, please report them promptly by opening an [Issue](https://github.com/SnishaperTeam/SniShaper/issues) or a [Pull Request](https://github.com/SnishaperTeam/SniShaper/pulls), so we can investigate and fix them.
 
 ### Certificate Re-install
 
@@ -58,11 +58,3 @@ In the main UI click **Certificate Management → Reset Root Certificate**. For 
 
 The software includes a rich set of built-in rules. You can also customize rules in the **Rule Panel**, then click **Start Proxy**.
 
----
-
-## Mobile
-
-Need a mobile client? SniShaper has two companion versions built on the same routing concepts:
-
-- **[Lumine for Android](https://github.com/Snishaper/lumine-for-android)** — a native Kotlin + Jetpack Compose (Material Design 3) UI with the Go (enimul) core bound via gomobile into a single AAR and no embedded WebView. It supports subscription management, rule editing, real-time logs and background keep-alive, and is also available on F-Droid (`com.moi.lumine`).
-- **[Lumine for HarmonyOS](https://github.com/SnishaperTeam/lumine-for-harmonyos)** — a native ArkTS + ArkUI interface (light & dark themes), a portable C++17 core accessed via NAPI as a single `liblumine_napi.so` with no embedded WebView; supporting VpnExtensionAbility (TUN) tunneling, local proxy listening (SOCKS5 / HTTP loopback inbound), subscription management, rule editing, real-time logs and running status notifications.
