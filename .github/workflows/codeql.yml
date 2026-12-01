@@ -59,6 +59,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
+          # Gradle dependency cache (AGP/Kotlin tooling) for the traced build.
+          cache: gradle
 
       - name: Set up Go
         if: matrix.language != 'javascript-typescript'
@@ -68,6 +70,20 @@ jobs:
           # gomobile wrapper module.
           go-version-file: ${{ matrix.language == 'go' && 'go.mod' || 'gomobile/go.mod' }}
           cache-dependency-path: ${{ matrix.language == 'go' && 'go.sum' || 'gomobile/go.sum' }}
+
+      # setup-go caches the module cache only; the compiler's own object
+      # cache is what makes the gomobile bind / traced go build cheap.
+      # Runners are ubuntu-only here, so a single path suffices.
+      - name: Cache Go build cache
+        if: matrix.language != 'javascript-typescript'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-${{ runner.os }}-codeql-${{ matrix.language }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            go-build-${{ runner.os }}-codeql-${{ matrix.language }}-
+            go-build-${{ runner.os }}-codeql-
+            go-build-${{ runner.os }}-
 
       # The runner image ships several NDKs and its ANDROID_NDK_HOME is
       # not guaranteed to point at the newest one; gomobile bind needs an
