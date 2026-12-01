@@ -91,7 +91,10 @@ WinDivert*.sys
 third_party/windivert-cache/
 wiki_repo/
 
-snishaper
+# Root-anchored: a bare "snishaper" also ignored the whole Android package
+# dir (android/app/src/main/java/com/snishaper/), silently excluding every
+# Kotlin source from the repo.
+/snishaper
 build_output/
 
 sniproxy-tls-rf/

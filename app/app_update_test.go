@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -149,6 +151,39 @@ func assetNames(assets []ReleaseAsset) []string {
 		names[i] = asset.Name
 	}
 	return names
+}
+
+func TestGetDownloadSourceDefaultsToSmart(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+
+	// Never manually chosen: no download_source key must resolve to smart
+	// (not snishaper-core's down.mxw.qzz.io fallback).
+	a := &App{settingsPath: settings}
+	if got := a.GetDownloadSource(); got != "smart" {
+		t.Fatalf("unset download_source = %q, want smart", got)
+	}
+	if got := a.rawSettingString("download_source"); got != "" {
+		t.Fatalf("rawSettingString on missing key = %q, want empty", got)
+	}
+
+	for _, tc := range []struct {
+		doc  string
+		want string
+	}{
+		{`{"download_source":"gh-proxy.org"}`, "gh-proxy.org"},
+		{`{"download_source":" down.mxw.qzz.io "}`, "down.mxw.qzz.io"},
+		{`{"download_source":"bogus"}`, "smart"},
+		{`{"download_source":""}`, "smart"},
+		{`not json`, "smart"},
+	} {
+		if err := os.WriteFile(settings, []byte(tc.doc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := (&App{settingsPath: settings}).GetDownloadSource(); got != tc.want {
+			t.Errorf("GetDownloadSource(%s) = %q, want %q", tc.doc, got, tc.want)
+		}
+	}
 }
 
 func TestFilterUpdateAssetsExcludesUpdaterArtifacts(t *testing.T) {

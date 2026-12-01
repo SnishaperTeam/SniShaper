@@ -144,7 +144,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const [isIpv6Checking, setIsIpv6Checking] = useState(false);
   const ipv6Available = cache.ipv6Available !== false;
   const [updateChannel, setUpdateChannel] = useState<string>(cache.updateChannel || 'stable');
-  const [downloadSource, setDownloadSource] = useState<string>(cache.downloadSource || 'down.mxw.qzz.io');
+  // 与后端 defaultDownloadSource 一致：未选择过下载源时默认 smart。
+  const [downloadSource, setDownloadSource] = useState<string>(cache.downloadSource || 'smart');
   const [customSource, setCustomSource] = useState<string>(cache.customDownloadSource || '');
   const [sourceResults, setSourceResults] = useState<any[]>([]);
   const [measuring, setMeasuring] = useState<boolean>(false);
@@ -808,10 +809,9 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                 </Box>
               </SettingRowInline>
 
-              {/* In-app update delivery (channel/download source): desktop-only;
-                  Android ships updates as GitHub APK releases. */}
+              {/* Update channel: desktop-only; Android ships the stable
+                  GitHub APK release (no channel picker). */}
               {!isAndroid && (
-              <>
               <SettingRowInline title={t('settings.update_channel.title')} desc={channelDesc} icon={<Download size={18} />}>
                 <Box sx={{ width: 240, flexShrink: 0 }}>
                   <FormControl fullWidth size="small">
@@ -835,7 +835,11 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   </FormControl>
                 </Box>
               </SettingRowInline>
+              )}
 
+              {/* Download source: shared — the Android in-app updater
+                  downloads the release APK through it too. Measure is
+                  desktop-only (the Kotlin bridge does not dispatch it). */}
               <SettingRowInline title={t('settings.download_source.title')} desc={t('settings.download_source.desc')} icon={<Globe size={18} />}>
                 <Box sx={{ width: 320, flexShrink: 0 }}>
                   <FormControl fullWidth size="small">
@@ -874,30 +878,32 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                       onBlur={handleCustomSourceSave}
                     />
                   )}
-                  <Button size="small" sx={{ mt: 1 }} startIcon={<Activity size={14} />} onClick={measureSources} disabled={measuring}>
-                    {measuring ? t('settings.download_source.measuring') : t('settings.download_source.measure')}
-                  </Button>
-                  {sourceResults.length > 0 && (
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
-                      {sourceResults.map((r) => (
-                        <Box
-                          key={r.name}
-                          component="span"
-                          sx={{
-                            px: 0.75, py: 0.25, borderRadius: '999px', fontSize: '0.6875rem',
-                            bgcolor: (theme) => alpha(theme.palette[r.ok ? 'success' : 'error'].main, 0.12),
-                            color: r.ok ? 'success.main' : 'error.main',
-                          }}
-                        >
-                          {r.name} {r.ok ? `${r.latency_ms}ms` : t('settings.download_source.unreachable')}
+                  {!isAndroid && (
+                    <>
+                      <Button size="small" sx={{ mt: 1 }} startIcon={<Activity size={14} />} onClick={measureSources} disabled={measuring}>
+                        {measuring ? t('settings.download_source.measuring') : t('settings.download_source.measure')}
+                      </Button>
+                      {sourceResults.length > 0 && (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
+                          {sourceResults.map((r) => (
+                            <Box
+                              key={r.name}
+                              component="span"
+                              sx={{
+                                px: 0.75, py: 0.25, borderRadius: '999px', fontSize: '0.6875rem',
+                                bgcolor: (theme) => alpha(theme.palette[r.ok ? 'success' : 'error'].main, 0.12),
+                                color: r.ok ? 'success.main' : 'error.main',
+                              }}
+                            >
+                              {r.name} {r.ok ? `${r.latency_ms}ms` : t('settings.download_source.unreachable')}
+                            </Box>
+                          ))}
                         </Box>
-                      ))}
-                    </Box>
+                      )}
+                    </>
                   )}
                  </Box>
                </SettingRowInline>
-              </>
-              )}
               <SettingRowInline title={t('settings.auto_update_rules.title')} desc={t('settings.auto_update_rules.desc')} icon={<RefreshCcw size={18} />}>
                 <FormControlLabel
                   control={<Switch checked={autoUpdateRules} onChange={(e) => handleToggleAutoUpdateRules(e.target.checked)} />}

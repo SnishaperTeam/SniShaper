@@ -237,6 +237,8 @@ export const GetCustomDownloadSource = () => appCall('GetCustomDownloadSource');
 export const SetCustomDownloadSource = (prefix: string) => appCall('SetCustomDownloadSource', prefix);
 export const MeasureDownloadSources = () => appCall('MeasureDownloadSources');
 export const GetPendingUpdate = () => appCall('GetPendingUpdate');
+// Previous app version when this launch is the first after an update ("" otherwise)
+export const GetPostUpdateVersion = () => appCall('GetPostUpdateVersion');
 export const DownloadUpdateAsset = (url: string) => appCall('DownloadUpdateAsset', url);
 export const InstallUpdateAsset = (localPath: string) => appCall('InstallUpdateAsset', localPath);
 export const OpenURL = (url: string) => appCall('OpenURL', url);

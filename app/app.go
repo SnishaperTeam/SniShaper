@@ -71,6 +71,10 @@ type App struct {
 	launchedAtStartup   bool
 	autoProxyAtStartup  bool
 	recoveryReport      LeftoverSystemProxyReport
+	// postUpdatePrevVersion 非空表示本次启动紧跟一次版本更新（.last_version
+	// 标记与当前版本不同），由 GetPostUpdateVersion 暴露给前端提示用户
+	// 从应用内手动更新规则。
+	postUpdatePrevVersion string
 	// startupMigrationReport 是启动加载配置时产生的迁移/校验报告，
 	// 由 GetLastMigrationReport 暴露给前端展示（无内容时各列表为空）。
 	startupMigrationReport proxy.MigrationReport
@@ -317,6 +321,10 @@ func (a *App) startupV3() {
 	// (system proxy still pointing at a dead listener). Runs before the
 	// auto-enable logic so a re-enable lands on top of a clean state.
 	a.recoveryReport = a.recoverLeftoverSystemProxy()
+
+	// Detect "first launch after an update" so the UI can prompt the user to
+	// refresh rules from inside the app (updates never touch rules/settings).
+	a.detectVersionChange()
 
 	if a.ShouldAutoEnableProxyOnAutoStart() {
 		a.appendLog("[startup] AutoStart: Auto-enabling proxy as configured")

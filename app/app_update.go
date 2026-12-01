@@ -52,7 +52,7 @@ var downloadSources = map[string]string{
 	"custom":               "",
 }
 
-const defaultDownloadSource = "down.mxw.qzz.io"
+const defaultDownloadSource = "smart"
 
 const smartSourceCacheTTL = 10 * time.Minute
 
@@ -105,11 +105,39 @@ func (a *App) SetUpdateChannel(channel string) error {
 }
 
 func (a *App) GetDownloadSource() string {
-	src := a.ruleManager.GetDownloadSource()
+	// 直读 settings.json 的原始键，而不是 ruleManager.GetDownloadSource()：
+	// snishaper-core 对未设置状态兜底返回 down.mxw.qzz.io，会把"从未手动
+	// 选择过下载源"和"明确选择了 down.mxw.qzz.io"混在一起。这里未设置时
+	// 默认 smart。
+	src := strings.ToLower(strings.TrimSpace(a.rawSettingString("download_source")))
+	if src == "" {
+		return defaultDownloadSource
+	}
 	if _, ok := downloadSources[src]; !ok {
 		return defaultDownloadSource
 	}
 	return src
+}
+
+// rawSettingString 读取 settings.json 的一个顶层字符串键；文件缺失、损坏
+// 或键不存在时返回 ""。
+func (a *App) rawSettingString(key string) string {
+	if a.settingsPath == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(a.settingsPath)
+	if err != nil {
+		return ""
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return ""
+	}
+	var value string
+	if err := json.Unmarshal(doc[key], &value); err != nil {
+		return ""
+	}
+	return value
 }
 
 func (a *App) SetDownloadSource(src string) error {

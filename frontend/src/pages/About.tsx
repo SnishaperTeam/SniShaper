@@ -176,6 +176,7 @@ const About: React.FC = () => {
         dir_not_writable: t('about.dir_not_writable'),
         extract_failed: t('about.extract_failed'),
         bad_archive: t('about.bad_archive'),
+        install_unknown_sources: t('about.install_unknown_sources'),
       };
       toast.error(t('about.install_failed'), keyMap[msg] || msg);
     }
@@ -354,17 +355,18 @@ const About: React.FC = () => {
         </Grid>
 
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 6 }}>
-          {/* Desktop in-app updater: the Android build updates via the
-              installer/PM, the Kotlin bridge stubs these APIs. */}
-          {!isAndroid && (pendingUpdate ? (
+          {/* In-app updater. Desktop: extract & restart; Android: the bridge
+              downloads the release APK into the cache and hands it to the
+              system package installer (ApkUpdater.kt). */}
+          {pendingUpdate ? (
             <Button onClick={() => handleInstall(pendingUpdate)} variant="contained" size="large" startIcon={<RefreshCw size={18} />}>
-              {t('about.restart_to_update')}
+              {isAndroid ? t('about.install_pending_update') : t('about.restart_to_update')}
             </Button>
           ) : (
             <Button onClick={handleCheckUpdate} variant="contained" size="large" loading={checkingUpdate} loadingPosition="start" startIcon={checkingUpdate ? undefined : <RefreshCw size={18} />}>
               {checkingUpdate ? t('about.checking') : t('about.check_update')}
             </Button>
-          ))}
+          )}
           <Button onClick={handleOpenWebsite} variant="outlined" size="large" startIcon={<Globe size={18} />}>{t('about.website')}</Button>
           <Button onClick={handleOpenGitHub} variant="outlined" size="large" startIcon={<LinkIcon size={18} />}>GitHub</Button>
           <Button onClick={handleOpenMatrix} variant="outlined" size="large" startIcon={<Users size={18} />}>{t('about.matrix')}</Button>
@@ -400,7 +402,10 @@ const About: React.FC = () => {
                   </Typography>
                   {updateInfo.assets.map((asset) => {
                     const isArchive = asset.kind === 'zip' || asset.kind === '7z';
-                    const archiveLabel = asset.kind === 'zip' ? 'about.asset_zip' : asset.kind === '7z' ? 'about.asset_7z' : 'about.asset_exe';
+                    const archiveLabel =
+                      asset.kind === 'zip' ? 'about.asset_zip' :
+                        asset.kind === '7z' ? 'about.asset_7z' :
+                          asset.kind === 'apk' ? 'about.asset_apk' : 'about.asset_exe';
                     const isDownloading = downloadingRef.current === asset.name;
                     return (
                       <Box key={asset.name} sx={{ p: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.default' }}>

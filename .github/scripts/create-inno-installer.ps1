@@ -114,7 +114,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "__BINDIR__\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion overwritereadonly restartreplace
-Source: "__BINDIR__\*"; DestDir: "{app}"; Flags: ignoreversion overwritereadonly restartreplace recursesubdirs createallsubdirs
+; User-managed files: seed only on a fresh install, never overwrite on update
+; (the catch-all below excludes them by filename). Settings and rules are
+; maintained from inside the app.
+Source: "__BINDIR__\config\settings.json"; DestDir: "{app}\config"; Flags: onlyifdoesntexist skipifsourcedoesntexist
+Source: "__BINDIR__\rules\config.json"; DestDir: "{app}\rules"; Flags: onlyifdoesntexist skipifsourcedoesntexist
+Source: "__BINDIR__\*"; DestDir: "{app}"; Excludes: "settings.json,config.json"; Flags: ignoreversion overwritereadonly restartreplace recursesubdirs createallsubdirs
 
 [Registry]
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue

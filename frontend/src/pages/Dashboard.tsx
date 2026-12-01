@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useContext } from 'react';
 import {
   Play,
   Square,
@@ -34,9 +34,11 @@ import {
   OpenCAFile,
   InstallCA,
   GetLastMigrationReport,
+  GetPostUpdateVersion,
   EventsOn,
   isAndroid
 } from '../api/bindings';
+import { SettingsCtx } from '../App';
 import Modal from '../components/Modal';
 import NoticeCenter from '../components/NoticeCenter';
 import { toast } from '../lib/toast';
@@ -84,6 +86,9 @@ const Dashboard: React.FC = () => {
   const [showKillDialog, setShowKillDialog] = useState(false);
   const [migrationReport, setMigrationReport] = useState<any | null>(null);
   const [migrationDismissed, setMigrationDismissed] = useState(false);
+  const { cache } = useContext(SettingsCtx);
+  const [postUpdateVersion, setPostUpdateVersion] = useState('');
+  const [postUpdateDismissed, setPostUpdateDismissed] = useState(false);
 
   const refresh = async () => {
     try {
@@ -201,6 +206,11 @@ const Dashboard: React.FC = () => {
     // One-shot: surface the startup config-migration report (if anything happened).
     GetLastMigrationReport()
       .then((report: any) => setMigrationReport(report || null))
+      .catch(() => {});
+    // One-shot: updates never overwrite rules/config.json — when this launch
+    // follows an update and rules auto-update is off, prompt a manual refresh.
+    GetPostUpdateVersion()
+      .then((v: any) => { if (typeof v === 'string' && v) setPostUpdateVersion(v); })
       .catch(() => {});
     const getInterval = () => {
       if (!isPageVisible) return 60000;
@@ -517,6 +527,13 @@ const Dashboard: React.FC = () => {
               {t('dashboard.migration_report.backups')}: {migrationReport.backup_paths.join(' · ')}
             </Typography>
           )}
+        </Alert>
+      )}
+
+      {postUpdateVersion && !postUpdateDismissed && !cache.autoUpdateRules && (
+        <Alert severity="info" onClose={() => setPostUpdateDismissed(true)} sx={{ mx: 3, mb: 2 }}>
+          <AlertTitle>{t('dashboard.post_update.title')}</AlertTitle>
+          {t('dashboard.post_update.body')}
         </Alert>
       )}
 

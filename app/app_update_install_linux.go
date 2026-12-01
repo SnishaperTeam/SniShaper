@@ -31,7 +31,8 @@ func (a *App) installUpdateAsset(localPath, expectedSHA string) error {
 // .tar.gz release bundle. The archive may contain a top-level directory
 // (e.g. SniShaper/); the binary and payload are located inside and copied
 // over the install directory. User data under ~/.config/snishaper is never
-// touched.
+// touched; the in-place config/settings.json and rules/config.json are
+// preserved as well (the applier excludes them).
 //
 // The copy and relaunch run in a detached shell, not in this process: the
 // binary cannot be replaced while the process holds it, and anything still
@@ -120,7 +121,12 @@ while kill -0 ` + fmt.Sprintf("%d", pid) + ` 2>/dev/null; do
     fi
 done
 echo "[apply-update] applying update"
-cp -a '` + shQuote(stageRoot) + `'/. '` + shQuote(execDir) + `'/ || exit 2
+# User-managed config/rules are never overwritten by an update: they are
+# maintained from inside the app. Seed files in the bundle are skipped so the
+# existing local versions survive; missing files are simply not created.
+tar -cf '` + shQuote(base) + `'/payload.tar' --exclude='./config/settings.json' --exclude='./rules/config.json' -C '` + shQuote(stageRoot) + `' . || exit 2
+tar -xf '` + shQuote(base) + `'/payload.tar' -C '` + shQuote(execDir) + `' || exit 2
+rm -f '` + shQuote(base) + `'/payload.tar'
 echo "[apply-update] relaunching SniShaper"
 sleep 1
 '` + shQuote(execPath) + `' --startup >/dev/null 2>&1 &

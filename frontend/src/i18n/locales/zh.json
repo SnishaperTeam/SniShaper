@@ -143,6 +143,10 @@
       "errors": "错误",
       "backups": "原配置备份"
     },
+    "post_update": {
+      "title": "应用已更新",
+      "body": "更新不会覆盖设置和规则文件。请前往「规则」页面手动更新规则，或在设置中开启规则的自动更新。"
+    },
     "proxy_start": "开启代理",
     "proxy_stop": "停止代理",
     "sys_proxy": "系统代理",
@@ -846,6 +850,7 @@
     "asset_exe": "安装程序（.exe）",
     "asset_zip": "便携版压缩包（.zip）",
     "asset_7z": "便携版压缩包（.7z，旧版）",
+    "asset_apk": "安卓安装包（.apk）",
     "asset_size": "大小",
     "download": "下载",
     "downloading": "下载中",
@@ -862,6 +867,8 @@
     "dir_not_writable": "应用目录不可写，无法覆盖更新。请改用 .exe 安装程序。",
     "extract_failed": "解压更新包失败，请重新下载后重试。",
     "bad_archive": "更新包内容无效，请重新下载后重试。",
+    "install_unknown_sources": "需要先在系统设置中允许本应用安装未知应用，允许后请重试。",
+    "install_pending_update": "安装更新",
     "channel_alpha": "Alpha",
     "channel_beta": "Beta",
     "channel_rc": "RC",
