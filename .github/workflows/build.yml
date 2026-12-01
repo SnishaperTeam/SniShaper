@@ -333,6 +333,15 @@ jobs:
             Write-Host "::notice::CLI PE machine matches ${{ matrix.arch }}"
           }
 
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            build/bin/gui/**
+            build/bin/cli/**
+          if-no-files-found: error
+
   # ------------------------------------------------------------------
   # CLI: Windows + Linux targets are built natively by the matrix jobs
   # above (one target per matrix entry, same job as the GUI). Darwin is
@@ -423,6 +432,15 @@ jobs:
           test -f "$APP/Contents/Info.plist"
           test -f "build/bin/macos/SniShaper-macos-$(uname -m).zip"
           echo "::notice::bundled SniShaper.app ($(uname -m))"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-darwin-${{ matrix.arch }}
+          path: |
+            build/bin/cli/Darwin/${{ matrix.arch }}/snishaper
+            build/bin/macos/*.zip
+          if-no-files-found: error
 
       - name: Write build summary
         if: always()
@@ -534,6 +552,13 @@ jobs:
           set -euo pipefail
           APK="$(ls build/bin/android/apk/*/debug/Snishaper-Android-*.apk)"
           echo "::notice::debug APK ready: $APK ($(( $(stat -c%s "$APK") / 1024 / 1024 )) MB)"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-android-debug-apk
+          path: build/bin/android/apk/*/debug/Snishaper-Android-*.apk
+          if-no-files-found: error
 
       - name: Write build summary
         if: always()
