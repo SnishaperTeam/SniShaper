@@ -139,6 +139,15 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:compileDebugKotlin
 
+      # Wails v3's Linux GUI stack: the traced go build compiles the wails
+      # runtime against GTK4/WebKitGTK via cgo/pkg-config. libgtk-4-dev and
+      # libwebkitgtk-6.0-dev pull in glib/gobject/libsoup transitively.
+      - name: Install GTK4/WebKitGTK dev packages
+        if: matrix.language == 'go'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
       # main.go embeds all:frontend/dist; the traced go build compiles the
       # main package, which needs the pattern to match at least one file
       # (contents unused). Same workaround as build.yml's test job.
