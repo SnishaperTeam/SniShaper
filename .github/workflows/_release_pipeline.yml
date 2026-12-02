@@ -1478,9 +1478,10 @@ jobs:
     env:
       LLM_CONFIGURED: ${{ secrets.LLM_API_KEY != '' }}
       RELEASE_BOT_READY: ${{ secrets.RELEASE_BOT_APP_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != '' }}
-      ANNOUNCEMENT_READY: ${{ secrets.ANNOUNCEMENT_ADMIN_EMAIL != '' && secrets.ANNOUNCEMENT_ADMIN_PASSWORD != '' }}
-      ANNOUNCEMENT_ADMIN_EMAIL: ${{ secrets.ANNOUNCEMENT_ADMIN_EMAIL }}
-      ANNOUNCEMENT_ADMIN_PASSWORD: ${{ secrets.ANNOUNCEMENT_ADMIN_PASSWORD }}
+      # Cloudflare challenges /api/admin/session for datacenter IPs, so the
+      # announcement authenticates with a static token on /api/notices instead
+      # of the admin login (see docs/portable-updater.md §8.2).
+      ANNOUNCEMENT_READY: ${{ secrets.NOTICE_ADMIN_TOKEN != '' }}
     steps:
       - name: Generate release bot token
         id: bot
@@ -2063,6 +2064,8 @@ jobs:
         if: env.ANNOUNCEMENT_READY == 'true'
         continue-on-error: true
         shell: pwsh
+        env:
+          NOTICE_ADMIN_TOKEN: ${{ secrets.NOTICE_ADMIN_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
           $base = 'https://jetcpp.ccwu.cc'
@@ -2105,9 +2108,6 @@ jobs:
             $body_ru = "Что нового в этом выпуске:`n$changes`n`nПолные примечания и файлы выпуска: $link"
           }
           $level = if ($prerelease -eq 'true') { 'info' } else { 'important' }
-          $loginJson = @{ email = $env:ANNOUNCEMENT_ADMIN_EMAIL; password = $env:ANNOUNCEMENT_ADMIN_PASSWORD } | ConvertTo-Json -Compress
-          $login = Invoke-RestMethod -Method Post -Uri "$base/api/admin/session" -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($loginJson)) -TimeoutSec 30
-          if (-not $login.admin -or -not $login.token) { throw 'admin login failed' }
           $notice = [ordered]@{
             id = "release-$tag"
             title = "SniShaper v$displayVersion 发布"
@@ -2123,7 +2123,10 @@ jobs:
             pinned = $false
           }
           $noticeJson = $notice | ConvertTo-Json -Depth 6
-          $response = Invoke-RestMethod -Method Post -Uri "$base/api/notices?product=snishaper" -Headers @{ Authorization = "Bearer $($login.token)" } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($noticeJson)) -TimeoutSec 30
+          # Static-token auth (X-Admin-Token): the /api/admin/session login is
+          # blocked by a Cloudflare managed challenge on datacenter IPs, while
+          # /api/notices itself is reachable (the app fetches it directly).
+          $response = Invoke-RestMethod -Method Post -Uri "$base/api/notices?product=snishaper" -Headers @{ 'X-Admin-Token' = $env:NOTICE_ADMIN_TOKEN } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($noticeJson)) -TimeoutSec 30
           if (-not $response.ok) { throw 'announcement publish failed' }
           Write-Host "::notice::announcement published for $tag (id release-$tag, link $link)"
 
