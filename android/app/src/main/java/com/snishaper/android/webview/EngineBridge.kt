@@ -7,6 +7,7 @@ import com.snishaper.core.mobile.App
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Serves the desktop frontend's `Call.ByName("snishaper/app.App.<Name>")` calls
@@ -24,6 +25,10 @@ import org.json.JSONObject
  *  * The reply is `window._wailsAndroidCallback(id, "<envelope json>", null)`
  *    where the envelope is `{"ok":true,"data":<value>}` — transported as a
  *    *string* because the runtime calls `JSON.parse` on it.
+ *  * Replies and events are never spliced into the executed script: a constant
+ *    delivery script pulls each payload by numeric ticket through the
+ *    `wails.takeMsg(ticket)` data channel, so page-supplied strings (call ids,
+ *    method names, error messages) cannot become code.
  *
  * ## Why JSON passthrough
  * The desktop app binds Go structs directly (`proxy.SiteGroup`, `proxy.TUNConfig`,
@@ -56,7 +61,30 @@ internal class EngineBridge(private val webView: WebView) {
         // Long network calls (release check, APK download): they run on their
         // own worker so a slow mirror cannot stall the shared bridge thread.
         val UPDATER_METHODS = setOf("CheckUpdate", "DownloadUpdateAsset")
+
+        // Cap for undelivered payloads: the delivery script normally consumes
+        // each ticket immediately; the cap only bounds the leak when the page
+        // is not running JavaScript (paused timers, crashed renderer).
+        const val MAX_PENDING_MESSAGES = 256
+
+        // Executed verbatim except for the numeric ticket. Pulls the payload
+        // through the wails.takeMsg data channel and dispatches it; the guards
+        // mirror the previous inline scripts (page not ready -> not delivered).
+        const val DELIVERY_SCRIPT_HEAD =
+            "(function(){var w=window.wails;if(!w||!w.takeMsg){return;}" +
+                "var p;try{p=JSON.parse(w.takeMsg("
+        const val DELIVERY_SCRIPT_TAIL =
+            "))}catch(x){return;}" +
+                "if(!p){return;}" +
+                "if(p.k==='r'){if(window._wailsAndroidCallback){window._wailsAndroidCallback(p.i,p.e,p.m);}return;}" +
+                "if(p.k==='v'){var d={name:p.n,data:p.d};" +
+                "try{if(window._wails&&typeof window._wails.dispatchWailsEvent==='function'){window._wails.dispatchWailsEvent(d);}}catch(x){}" +
+                "try{window.dispatchEvent(new CustomEvent('wails:event',{detail:d}));}catch(x){}}})();"
     }
+
+    /** Ticket -> pending payload, consumed by the delivery script. */
+    private val pendingMessages = LinkedHashMap<Int, String>()
+    private val messageTicket = AtomicInteger()
 
     // ------------------------------------------------------------------
     // Entry point (called from the @JavascriptInterface on the JS thread)
@@ -128,22 +156,53 @@ internal class EngineBridge(private val webView: WebView) {
     // ------------------------------------------------------------------
 
     private fun reply(callId: String, value: Any? = null, error: String? = null) {
-        val script = if (error != null) {
-            JsonBridge.errorCallback(callId, error)
-        } else {
-            JsonBridge.successCallback(callId, value)
+        val envelope =
+            if (error != null) JsonBridge.errorEnvelope(error) else JsonBridge.successEnvelope(value)
+        postMessage(JsonBridge.replyPayload(callId, envelope, error))
+    }
+
+    /** Called by the `wails.takeMsg(ticket)` bridge method on the JS thread. */
+    fun takeMessage(ticket: Int): String? = synchronized(pendingMessages) {
+        pendingMessages.remove(ticket)
+    }
+
+    private fun storeMessage(payload: String): Int = synchronized(pendingMessages) {
+        val ticket = messageTicket.incrementAndGet()
+        pendingMessages[ticket] = payload
+        while (pendingMessages.size > MAX_PENDING_MESSAGES) {
+            val eldest = pendingMessages.keys.iterator()
+            if (!eldest.hasNext()) break
+            eldest.next()
+            eldest.remove()
         }
-        postScript(script)
+        ticket
     }
 
-    /** Runs a JS expression on the UI thread. */
-    fun postScript(script: String) {
-        webView.post { runCatching { webView.evaluateJavascript(script, null) } }
+    /**
+     * Delivers one payload (JSON text) to the page.
+     *
+     * Only this constant script plus a numeric ticket is executed; the payload
+     * itself travels as the `wails.takeMsg` return value, i.e. as data. No
+     * page-supplied string (call id, method name, error message) can become
+     * executable code.
+     */
+    private fun postMessage(payload: String) {
+        val ticket = storeMessage(payload)
+        webView.post {
+            runCatching {
+                webView.evaluateJavascript(DELIVERY_SCRIPT_HEAD + ticket + DELIVERY_SCRIPT_TAIL, null)
+            }.onFailure { takeMessage(ticket) }
+        }
     }
 
-    /** Dispatches a Wails event to the page (data is serialized JSON). */
+    /** Dispatches a Wails event to the page (dataJson must be serialized JSON). */
     fun emit(name: String, dataJson: String) {
-        postScript(JsonBridge.eventScript(name, dataJson))
+        val payload = JsonBridge.eventPayload(name, dataJson)
+        if (payload == null) {
+            Log.w(TAG, "bridge: dropped non-JSON payload for event $name")
+            return
+        }
+        postMessage(payload)
     }
 
     // ------------------------------------------------------------------

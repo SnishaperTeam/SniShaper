@@ -2,20 +2,17 @@ package com.snishaper.android.webview
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /**
  * Small helpers around `org.json` (bundled with Android, no extra dependency).
  *
- * They build the two payloads the Wails runtime expects:
- *
- *  * **Responses** — `window._wailsAndroidCallback(id, response, error)` where
- *    `response` is a JSON *string* holding the envelope
- *    `{"ok":true,"data":<value>}` (or `{"ok":false,"error":"<message>"}`).
- *    The runtime does `JSON.parse(response)`, therefore the envelope has to be
- *    transported as a string, not as an object literal.
- *
- *  * **Events** — `window._wails.dispatchWailsEvent({name, data})` where `data`
- *    is a real JSON value (an object literal, *not* a JSON string).
+ * Replies and events are **not** string-built into JavaScript anymore: the
+ * payload is stored Kotlin-side and pulled by the page through the
+ * `wails.takeMsg(ticket)` data channel (see `EngineBridge.postMessage`).
+ * Only a constant script with a numeric ticket is ever executed, so no
+ * page-supplied value can become code (code-scanning XSS / error-exposure
+ * hardening).
  */
 internal object JsonBridge {
 
@@ -44,45 +41,32 @@ internal object JsonBridge {
     fun errorEnvelope(message: String): String = "{\"ok\":false,\"error\":" + quote(message) + "}"
 
     /**
-     * The JavaScript expression that resolves a pending Wails call.
-     *
-     * The second argument is the *string* form of the envelope (the runtime
-     * parses it), the third one is `null` on success.
+     * The reply payload the page pulls through `wails.takeMsg`:
+     * `{"k":"r","i":callId,"e":envelope,"m":error}` where `e` is the envelope
+     * *string* the runtime `JSON.parse`s (transport contract of
+     * `window._wailsAndroidCallback(id, response, error)`) and `m` is the human
+     * readable error (JSON null on success).
      */
-    fun successCallback(callId: String, value: Any?): String {
-        val envelope = successEnvelope(value)
-        return "window._wailsAndroidCallback(${quote(callId)}, ${quote(envelope)}, null)"
-    }
+    fun replyPayload(callId: String, envelope: String, error: String?): String =
+        JSONObject()
+            .put("k", "r")
+            .put("i", callId)
+            .put("e", envelope)
+            .put("m", error ?: JSONObject.NULL)
+            .toString()
 
     /**
-     * The JavaScript expression that rejects a pending Wails call.
-     *
-     * The envelope carries the machine readable error, the third argument is
-     * the human readable message (the runtime rejects with `new Error(error)`).
+     * The event payload: `{"k":"v","n":name,"d":<data>}`. [dataJson] must be
+     * valid JSON — it is parsed here, so an invalid payload is dropped instead
+     * of being spliced into a script. Returns null when it is not valid JSON.
      */
-    fun errorCallback(callId: String, message: String): String {
-        val envelope = errorEnvelope(message)
-        return "window._wailsAndroidCallback(${quote(callId)}, ${quote(envelope)}, ${quote(message)})"
-    }
-
-    /**
-     * The JavaScript expression that dispatches an event to the frontend.
-     *
-     * Two channels are used so that both possible frontend transports work:
-     *  * `window._wails.dispatchWailsEvent({name, data})` — the Wails runtime
-     *    API (used when the bundle still imports `@wailsio/runtime`).
-     *  * `window.dispatchEvent(new CustomEvent('wails:event', {detail}))` —
-     *    the native Android transport used by the ported frontend.
-     */
-    fun eventScript(name: String, dataJson: String): String {
-        val event = "{\"name\":" + quote(name) + ",\"data\":" + dataJson + "}"
-        return "(function(){var e=$event;" +
-            "try{if(window._wails&&typeof window._wails.dispatchWailsEvent==='function'){" +
-            "window._wails.dispatchWailsEvent(e);}}catch(x){}" +
-            "try{window.dispatchEvent(new CustomEvent('wails:event',{detail:e}));}catch(x){}" +
-            "})();"
-    }
-
+    fun eventPayload(name: String, dataJson: String): String? = runCatching {
+        JSONObject()
+            .put("k", "v")
+            .put("n", name)
+            .put("d", JSONTokener(dataJson).nextValue())
+            .toString()
+    }.getOrNull()
 }
 
 /** A call that cannot be served (unknown method, bad arguments, engine error). */

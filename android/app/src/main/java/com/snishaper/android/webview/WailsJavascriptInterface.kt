@@ -39,6 +39,15 @@ internal class WailsJavascriptInterface(private val bridge: EngineBridge) {
         bridge.handle(callId, payload)
     }
 
+    /**
+     * Data channel for replies/events: the constant delivery script pulls one
+     * stored payload by ticket. Returning the payload here — instead of
+     * splicing it into executed JavaScript — keeps page-supplied strings from
+     * ever becoming code.
+     */
+    @JavascriptInterface
+    fun takeMsg(ticket: Int): String? = bridge.takeMessage(ticket)
+
     // NOTE: no `invoke(payload)` single-arg alias on purpose. The wails runtime
     // probes `window.wails.invoke` at module-eval time and, when present, calls
     // it with ONE argument (`ac('wails:runtime:ready')`). The Chromium
