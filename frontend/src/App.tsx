@@ -31,13 +31,12 @@ const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallb
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Proxies = lazy(() => import('./pages/Proxies'));
-const Subscription = lazy(() => import('./pages/Subscription'));
+const SubscriptionProfiles = lazy(() => import('./pages/SubscriptionProfiles'));
 const Rules = lazy(() => import('./pages/Rules'));
 const Routing = lazy(() => import('./pages/Routing'));
 const Logs = lazy(() => import('./pages/Logs'));
 const Connections = lazy(() => import('./pages/Connections'));
 const Settings = lazy(() => import('./pages/Settings'));
-const Profiles = lazy(() => import('./pages/Profiles'));
 const DNS = lazy(() => import('./pages/DNS'));
 const About = lazy(() => import('./pages/About'));
 const Evolution = lazy(() => import('./pages/Evolution'));
@@ -101,7 +100,7 @@ const App: React.FC = () => {
   useEffect(() => {
     void import('./pages/Dashboard');
     void import('./pages/Proxies');
-    void import('./pages/Subscription');
+    void import('./pages/SubscriptionProfiles');
     void import('./pages/Rules');
     void import('./pages/Routing');
     void import('./pages/DNS');
@@ -109,7 +108,6 @@ const App: React.FC = () => {
     void import('./pages/Logs');
     void import('./pages/Connections');
     void import('./pages/Settings');
-    void import('./pages/Profiles');
     void import('./pages/About');
   }, []);
 
@@ -254,7 +252,7 @@ const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: a
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
 <Route path="/proxies" element={<Proxies />} />
-          <Route path="/subscriptions" element={<Subscription />} />
+          <Route path="/subscriptions" element={<SubscriptionProfiles />} />
           <Route path="/rules" element={<Rules />} />
             <Route path="/routing" element={<Routing />} />
             <Route path="/dns" element={<DNS />} />
@@ -262,7 +260,6 @@ const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: a
             <Route path="/logs" element={<Logs />} />
             <Route path="/connections" element={<Connections />} />
             <Route path="/settings" element={<Settings cache={settingsCache} onCacheUpdate={updateSettingsCache} currentThemeId={themeId} onThemeChange={onThemeChange} />} />
-            <Route path="/profiles" element={<Profiles />} />
             <Route path="/about" element={<About />} />
           </Routes>
         </Suspense>
