@@ -263,6 +263,30 @@ jobs:
             if (-not $v) { Write-Host "::error::empty CLI version"; exit 1 }
           }
 
+      # Soft-router smoke build: the amd64/arm64 soft-router targets are the
+      # same compile as the native CLI builds above (same tags, CGO off), so
+      # only armv7 (GOARCH=arm, GOARM=7) needs proving here — no other CI
+      # job builds a 32-bit ARM target, so without this step a compile break
+      # would surface only at release time. Packaging (tar.gz + service
+      # scripts) stays in the release pipeline; this job is build + smoke.
+      - name: Build soft-router target (armv7)
+        if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/bin/softrouter/armv7
+          env GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 \
+            go build -tags "with_gvisor headless" -ldflags "-s -w" \
+            -o build/bin/softrouter/armv7/snishaper ./cli 2>&1 | tee build-softrouter.log
+          test -f build/bin/softrouter/armv7/snishaper || { echo "::error::soft-router armv7 binary missing"; exit 1; }
+          # Cannot execute a 32-bit ARM ELF on the x64 runner; the file(1)
+          # machine type is what proves the target was right.
+          file build/bin/softrouter/armv7/snishaper
+          file build/bin/softrouter/armv7/snishaper | grep -q 'ARM' || {
+            echo "::error::soft-router armv7 binary is not 32-bit ARM"; exit 1;
+          }
+          echo "::notice::soft-router armv7 target builds"
+
       - name: Write build summary
         if: always()
         shell: bash
