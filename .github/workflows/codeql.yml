@@ -148,12 +148,15 @@ jobs:
       # Traced builds (manual build mode). compileDebugKotlin is enough for
       # extraction: assets/frontend is gitignored and not needed to compile
       # Kotlin, so the full build.sh android pipeline is not run here.
+      # --no-build-cache is mandatory: setup-java's gradle cache includes
+      # ~/.gradle/caches/build-cache-1, and a FROM-CACHE compileDebugKotlin
+      # runs no kotlinc, leaving the CodeQL database empty (run 46869088408).
       - name: Build Kotlin (traced)
         if: matrix.language == 'java-kotlin'
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:compileDebugKotlin
+          ./gradlew --no-daemon --no-build-cache :app:compileDebugKotlin
 
       # Wails v3's Linux GUI stack: the traced go build compiles the wails
       # runtime against GTK4/WebKitGTK via cgo/pkg-config. libgtk-4-dev and
