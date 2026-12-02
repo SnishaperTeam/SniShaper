@@ -972,6 +972,34 @@ jobs:
           ls -lh "$ARCHIVE"
           echo "::notice::$ARCHIVE ready"
 
+      # Soft-router bundles: the headless CLI is pure Go (CGO_ENABLED=0),
+      # so one amd64 runner cross-compiles every target with plain GOARCH -
+      # no cross toolchain involved. gVisor covers all three GOARCHes.
+      - name: Build and package soft-router bundles (cross)
+        if: matrix.arch == 'x64'
+        run: |
+          set -euo pipefail
+          for t in amd64 arm64 armv7; do
+            case "$t" in
+              armv7) goarch=arm; goarm="GOARM=7" ;;
+              *)     goarch="$t"; goarm="" ;;
+            esac
+            dir="build/bin/softrouter/$t"
+            mkdir -p "$dir"
+            echo "::group::softrouter $t (GOARCH=$goarch ${goarm:-})"
+            env GOOS=linux GOARCH="$goarch" CGO_ENABLED=0 ${goarm:+$goarm} \
+              go build -tags "with_gvisor headless" -ldflags "-s -w" -o "$dir/snishaper" ./cli
+            echo "::endgroup::"
+            # Same payload as the CLI archives plus router service scripts.
+            cp packaging/softrouter/snishaper.init "$dir/"
+            cp packaging/softrouter/snishaper.service "$dir/"
+            mkdir -p "$dir/rules" && cp -R rules/. "$dir/rules/"
+            mkdir -p "$dir/config" && cp -R config/. "$dir/config/"
+            tar -czf "snishaper-softrouter-$t.tar.gz" -C "$dir" .
+            ls -lh "snishaper-softrouter-$t.tar.gz"
+            echo "::notice::snishaper-softrouter-$t.tar.gz ready"
+          done
+
       - name: Create tar.gz archive
         run: |
           set -euo pipefail
@@ -987,6 +1015,7 @@ jobs:
           path: |
             snishaper-linux-${{ matrix.arch }}.tar.gz
             snishaper-cli-linux-*.tar.gz
+            snishaper-softrouter-*.tar.gz
           retention-days: 3
 
       - name: Write build summary
@@ -1785,6 +1814,11 @@ jobs:
                     $exe = if ($os -eq 'windows') { 'snishaper.exe' } else { './snishaper' }
                     return "CLI (headless): $osLabel $archLabel, extract and run $exe, includes config/ and rules/ seed files"
                 }
+                '^snishaper-softrouter-(amd64|arm64|armv7)\.tar\.gz$' {
+                    $a = $Matches[1]
+                    $label = switch ($a) { 'amd64' { 'amd64' } 'arm64' { 'ARM64' } 'armv7' { 'ARMv7 (32-bit)' } default { $a } }
+                    return "Soft-router bundle ($label): static headless CLI (CGO-free) with config/ and rules/ seeds plus procd and systemd service scripts; extract to /opt/snishaper and run ./snishaper start, or install the provided init script"
+                }
                 '^SniShaper-macos-(x86_64|arm64)\.zip$' {
                     $a = $Matches[1]
                     $label = if ($a -eq 'x86_64') { 'Intel' } else { 'Apple Silicon' }
@@ -1841,6 +1875,7 @@ jobs:
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-linux-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-cli-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name
+          $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper-softrouter-*.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'SniShaper-macos-*.zip' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'Snishaper-Android-*.apk' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'snishaper_*.deb' -ErrorAction SilentlyContinue | Sort-Object Name
@@ -1915,6 +1950,7 @@ jobs:
             (Join-Path $assetsDir 'snishaper-linux-*.tar.gz'),
             (Join-Path $assetsDir 'snishaper-cli-*.zip'),
             (Join-Path $assetsDir 'snishaper-cli-*.tar.gz'),
+            (Join-Path $assetsDir 'snishaper-softrouter-*.tar.gz'),
             (Join-Path $assetsDir 'SniShaper-macos-*.zip'),
             (Join-Path $assetsDir 'Snishaper-Android-*.apk'),
             (Join-Path $assetsDir 'snishaper_*.deb'),

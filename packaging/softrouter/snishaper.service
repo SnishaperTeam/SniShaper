@@ -1,0 +1,19 @@
+# systemd unit for the SniShaper soft-router bundle.
+# Install: cp snishaper.service /etc/systemd/system/snishaper.service
+#          systemctl daemon-reload && systemctl enable --now snishaper
+# Adjust ExecStart if the bundle was not extracted to /opt/snishaper.
+[Unit]
+Description=SniShaper headless proxy service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# --serve runs the proxy in the foreground; config/ and rules/ are read
+# from next to the binary (portable layout), so extract the whole archive.
+ExecStart=/opt/snishaper/snishaper --serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
