@@ -6,7 +6,7 @@ require (
 	github.com/SnishaperTeam/snishaper-core v0.8.14
 	github.com/admpub/go-download/v2 v2.2.0
 	github.com/gdamore/tcell/v2 v2.13.10
-	github.com/miekg/dns v1.1.73
+	github.com/miekg/dns v1.1.74
 	github.com/rivo/tview v0.42.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
