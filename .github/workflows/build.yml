@@ -379,9 +379,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26-intel
-            platform: darwin
-            arch: x64
+          # macOS x64 (Intel) is no longer built or released; the target
+          # remains available through a local build.sh run on an Intel Mac.
           - runner: macos-26
             platform: darwin
             arch: arm64

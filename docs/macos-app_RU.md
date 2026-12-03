@@ -29,7 +29,7 @@ cd macos && swift build -c release
 
 Результат: `build/bin/macos/SniShaper.app` и `SniShaper-macos-<arch>.zip`.
 
-CI собирает и упаковывает на нативных runner'ах Apple Silicon и Intel (job `darwin` в `.github/workflows/build.yml`).
+CI собирает и упаковывает на нативном runner'е Apple Silicon (job `darwin` в `.github/workflows/build.yml`, только arm64). macOS x64 (Intel) больше не собирается и не публикуется в CI; при необходимости его можно собрать локально на Intel Mac (`build.sh --platform darwin --arch x64 --type cli`).
 
 ## Установка
 

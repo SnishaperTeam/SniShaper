@@ -73,7 +73,7 @@ Windows 端 PowerShell 对同一个命名参数只绑定一次，重复取值请
 
 ### CI：ARM64 必须原生构建
 
-普通 CI（build.yml，push/PR）只做**构建 + 冒烟**，不做打包/上传。GUI 矩阵按"每作业一个平台/架构"拆分，ARM64 GUI 只在原生 ARM 运行器上编译；CLI 是纯 Go（`CGO_ENABLED=0`），每个矩阵作业顺带产出本平台/架构的那个目标（Windows/Linux 在 windows-latest、ubuntu，Darwin 在 macOS 运行器），不涉及交叉工具链。打包（MSIX/zip/tar.gz）只在发布流水线（tag/手动触发）里做。
+普通 CI（build.yml，push/PR）只做**构建 + 冒烟**，不做打包/上传。GUI 矩阵按"每作业一个平台/架构"拆分，ARM64 GUI 只在原生 ARM 运行器上编译；CLI 是纯 Go（`CGO_ENABLED=0`），每个矩阵作业顺带产出本平台/架构的那个目标（Windows/Linux 在 windows-latest、ubuntu，Darwin/arm64 在 macOS 运行器），不涉及交叉工具链。CI 不再构建与发布 Darwin/x64（Intel），该目标仍可在 Intel Mac 上本地构建。打包（MSIX/zip/tar.gz）只在发布流水线（tag/手动触发）里做。
 
 | GUI 目标 | 运行器 | 说明 |
 | --- | --- | --- |
