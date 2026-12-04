@@ -404,7 +404,14 @@ jobs:
             winget install --id Microsoft.WinAppCLI -e --source winget --disable-interactivity --accept-source-agreements --accept-package-agreements
             if ($LASTEXITCODE -ne 0) {
               Write-Host "winget failed, trying GitHub release..." -ForegroundColor Yellow
-              $url = "https://github.com/microsoft/winappCli/releases/download/v0.6.0/winappcli_x64.msix"
+              # Standard winappcli install fallback: resolve the latest
+              # release tag first, then download its winappcli_x64.msix -
+              # a pinned tag would silently fall behind and break the
+              # fallback as soon as that version is retired.
+              $latest = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winappcli/releases/latest' -Headers @{ 'User-Agent' = 'SniShaper-CI' } -ErrorAction Stop
+              $winAppTag = $latest.tag_name
+              Write-Host "latest winappcli release: $winAppTag"
+              $url = "https://github.com/microsoft/winappcli/releases/download/$winAppTag/winappcli_x64.msix"
               Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\winappcli_x64.msix" -ErrorAction Stop
               Add-AppxPackage -Path "$env:TEMP\winappcli_x64.msix" -ErrorAction Stop
               $pkg = Get-AppxPackage -Name "*WinApp*" | Select-Object -First 1
@@ -2077,6 +2084,47 @@ jobs:
           }
           Write-Host "::endgroup::"
           Write-Host "::notice::Contributor section taken from GitHub generated notes"
+
+      - name: Append license footer to release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
+        run: |
+          # AGPL-3.0: the release notes end with the license block and
+          # the Corresponding Source pointer for this exact tag, so every
+          # distributed build carries its source offer.
+          $ErrorActionPreference = 'Continue'
+          $tag = "${{ needs.check.outputs.tag }}"
+          $notesFile = Join-Path $env:GITHUB_WORKSPACE 'staging\RELEASE_NOTES.md'
+          if (-not (Test-Path $notesFile)) {
+            Write-Host "::error::RELEASE_NOTES.md not found"
+            exit 1
+          }
+          $existing = [System.IO.File]::ReadAllText($notesFile, [System.Text.Encoding]::UTF8)
+          if ($existing -match '(?m)^## License\s*$') {
+            Write-Host "::notice::license footer already present, nothing to do"
+            exit 0
+          }
+          $footer = (@(
+            '## License',
+            '',
+            'SniShaper is licensed under AGPL-3.0-or-later.',
+            'Copyright (C) 2026 SniShaper and JetCPP Team.',
+            '',
+            'Corresponding Source for this release:',
+            "https://github.com/SnishaperTeam/SniShaper/tree/$tag",
+            '',
+            'Contact:',
+            '- SniShaper: SniShaper@proton.me',
+            '- dongle-china: youmao2023@outlook.com'
+          ) -join "`n")
+          [System.IO.File]::WriteAllText($notesFile, $existing.TrimEnd() + "`n`n" + $footer + "`n", [System.Text.Encoding]::UTF8)
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::gh release edit failed (exit $LASTEXITCODE)"
+            exit 1
+          }
+          Write-Host "::notice::license footer appended to the $tag release notes"
 
       - name: Generate localized announcement summaries
         if: env.ANNOUNCEMENT_READY == 'true'

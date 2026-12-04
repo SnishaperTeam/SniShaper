@@ -77,10 +77,13 @@ if ($updated -ne $content) {
 
 # ---------------------------------------------------------------------
 # docs/SECURITY.md travels with the manifest: every release rewrites the
-# Supported Versions table to the line being shipped. A pre-release
-# lists its line as best effort, a stable release marks the line as the
-# supported one. Same file, same commit, so the security policy can
-# never lag the shipped version.
+# Supported Versions table, newest first. The pre-release row exists
+# only for pre-releases (best effort); the stable line (full support)
+# and the end-of-support row for everything below it always render, in
+# that fixed order. For a pre-release the stable line is the latest
+# stable tag's line (e.g. 1.31-alpha.4 -> 1.30.x supported, < 1.30.x
+# end of support); a stable release ships its own line. Same file, same
+# commit, so the security policy can never lag the shipped version.
 # ---------------------------------------------------------------------
 $securityPath = Join-Path $RepoRoot 'docs/SECURITY.md'
 if (-not (Test-Path $securityPath)) {
@@ -96,23 +99,61 @@ $line = "$($versionParts[0]).$($versionParts[1])"
 # rel_channel is 'stable' for official releases and carries the channel
 # suffix (alpha.N / beta.N / rc.N) for pre-releases.
 $isPrerelease = ($releaseChannel -ne 'stable')
-$versionCell = if ($isPrerelease) { "$line.x pre-releases (alpha / beta / rc)" } else { "$line.x (latest stable line)" }
-$supportedCell = if ($isPrerelease) { '✅ (best effort)' } else { '✅' }
-
-$col1 = [Math]::Max('Version'.Length, $versionCell.Length)
-$col2 = [Math]::Max('Supported'.Length, $supportedCell.Length)
-$tableRows = @(
-    @('Version'.PadRight($col1), 'Supported'.PadRight($col2)),
-    @(('-' * $col1), ('-' * $col2)),
-    @($versionCell.PadRight($col1), $supportedCell.PadRight($col2))
-)
-$table = ($tableRows | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) -join "`n"
 
 $security = [System.IO.File]::ReadAllText($securityPath)
 if ($security.IndexOf('## Supported Versions') -lt 0) {
     Write-Host "::error::docs/SECURITY.md has no '## Supported Versions' section"
     exit 1
 }
+
+# The fully supported stable line: the line being shipped for a stable
+# release; for a pre-release, the latest stable tag's line. The tags are
+# the authority - the committed table cannot be trusted to still carry
+# the stable row, since pre-releases also rewrite it.
+$stableLine = ''
+if ($isPrerelease) {
+    $stableTag = $null
+    try {
+        $stableTag = git tag --list --sort=-version:refname 2>$null |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+(\.\d+)?$' } |
+            Select-Object -First 1
+    } catch {
+        $stableTag = $null
+    }
+    if ($stableTag) {
+        $stableParts = ($stableTag -replace '^v', '').Split('.')
+        $stableLine = "$($stableParts[0]).$($stableParts[1])"
+    }
+    if (-not $stableLine) {
+        $stableLine = [regex]::Match($security, '\|\s*(\d+\.\d+)\.x \(latest stable line\)').Groups[1].Value
+    }
+} else {
+    $stableLine = $line
+}
+# Degenerate fallback (no stable tag at all): the shipped line.
+if (-not $stableLine) { $stableLine = $line }
+
+# Newest first. Only the pre-release row is conditional; the stable and
+# end-of-support rows always render, in that fixed order.
+$rowList = New-Object System.Collections.Generic.List[string[]]
+if ($isPrerelease) {
+    $rowList.Add(@("$line.x pre-releases (alpha / beta / rc)", '✅ (best effort)'))
+}
+$rowList.Add(@("$stableLine.x (latest stable line)", '✅'))
+$rowList.Add(@("< $stableLine.x (older versions)", '❌ (end of support)'))
+$versionCell = "$stableLine.x (latest stable line)"
+
+$col1 = [Math]::Max('Version'.Length, ($rowList | ForEach-Object { $_[0].Length } | Measure-Object -Maximum).Maximum)
+$col2 = [Math]::Max('Supported'.Length, ($rowList | ForEach-Object { $_[1].Length } | Measure-Object -Maximum).Maximum)
+$tableRows = @(
+    @('Version'.PadRight($col1), 'Supported'.PadRight($col2)),
+    @(('-' * $col1), ('-' * $col2))
+)
+foreach ($row in $rowList) {
+    $tableRows += ,@($row[0].PadRight($col1), $row[1].PadRight($col2))
+}
+$table = ($tableRows | ForEach-Object { "| $($_[0]) | $($_[1]) |" }) -join "`n"
+
 # Replace the first markdown table after the section heading (the only
 # table in the file), keeping the file's own newline style.
 $newline = if ($security.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -129,7 +170,12 @@ if ($newSecurity -notmatch [regex]::Escape($versionCell)) {
 }
 if ($newSecurity -ne $security) {
     [System.IO.File]::WriteAllText($securityPath, $newSecurity, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "::notice::docs/SECURITY.md updated: '$versionCell' -> '$supportedCell'"
+    Write-Host "::notice::docs/SECURITY.md updated: supported stable line '$stableLine.x' (prerelease=$isPrerelease)"
 } else {
     Write-Host "[security] docs/SECURITY.md already at '$versionCell'"
 }
+
+# The workflow steps gate on $LASTEXITCODE after calling this script, and
+# the git tag lookup above may leave a non-zero native exit code behind
+# even on the success path - clear it explicitly.
+exit 0
