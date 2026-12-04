@@ -134,26 +134,8 @@ git commit -m "<type>: <english description>"
 git push
 ```
 
-- **提交信息必须使用英文**（用户硬性要求），遵循 conventional-commit 风格，例如：
+- **提交信息必须使用英文**，遵循 conventional-commit 风格，例如：
   `refactor: remove GFWList dynamic update and complete i18n`
 - 一次提交只做一件事，不夹带无关改动
 - 推送前确保第 7 节对应验证已通过
-- 若推送失败（冲突、权限等），必须解决后重新推送，不得留待后续
-
-## 9. Wiki 同步（强制）
-
-任何**改变文件用途/性质、新增文件、重命名或删除文件**的改动，都必须在**同一次变更中**更新 GitHub Wiki。
-
-- **本地 Wiki 仓库路径**：`D:\c++\Contributions\SniShaper-wiki`
-- 远程：`https://github.com/SnishaperTeam/SniShaper.wiki.git`
-- **命名规则**：`Page.md` = 中文页，`EN-Page.md` = 英文页；**中英双语页面必须同时更新**
-- Wiki 是**独立 git 仓库**，需单独提交并推送：
-
-```powershell
-cd D:\c++\Contributions\SniShaper-wiki
-git add -A
-git commit -m "docs: <english description>"
-git push
-```
-
-- 主仓库与 Wiki 的提交必须在同一轮工作中完成，不允许只更新主仓库而遗漏 Wiki
+- 若推送失败（冲突、权限等），必须解决后重新推送，不得留待后
