@@ -1453,8 +1453,10 @@ func (a *App) OpenURL(rawURL string) {
 	if rawURL == "" {
 		return
 	}
+	// mailto is allowed for the in-app footer contact link; OpenTarget
+	// hands it to the shell's default mail handler.
 	parsed, err := url.Parse(rawURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https" && parsed.Scheme != "mailto") {
 		a.appendLog(fmt.Sprintf("[update] Invalid or unsupported URL: %s", rawURL))
 		return
 	}

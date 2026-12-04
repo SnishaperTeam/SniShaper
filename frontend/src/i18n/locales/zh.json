@@ -889,6 +889,11 @@
   "toast": {
     "close_notification": "关闭提示"
   },
+  "footer": {
+    "source": "源代码",
+    "license": "许可证",
+    "contact": "联系我们"
+  },
   "subscriptions": {
     "title": "订阅",
     "add": "添加订阅",

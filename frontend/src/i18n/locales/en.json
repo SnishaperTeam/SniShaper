@@ -889,6 +889,11 @@
   "toast": {
     "close_notification": "Dismiss notification"
   },
+  "footer": {
+    "source": "Source",
+    "license": "License",
+    "contact": "Contact"
+  },
   "subscriptions": {
     "title": "Subscriptions",
     "add": "Add Subscription",

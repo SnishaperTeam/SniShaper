@@ -6,6 +6,7 @@ import { keyframes } from '@emotion/react';
 import Sidebar from './components/Sidebar';
 import WindowControls from './components/WindowControls';
 import ToastProvider from './components/ToastProvider';
+import Footer from './components/Footer';
 import { appTheme, defaultTheme, availableThemes } from './theme';
 import {
   GetListenPort, GetListenAddress, GetCloseToTray, GetAutoStart, GetAutoStartMethod,
@@ -424,6 +425,7 @@ useEffect(() => {
               themeId={themeId}
               onThemeChange={onThemeChange}
             />
+            <Footer />
           </Box>
         </Box>
         {showTutorial && (

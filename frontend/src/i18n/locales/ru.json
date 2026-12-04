@@ -889,6 +889,11 @@
   "toast": {
     "close_notification": "Закрыть уведомление"
   },
+  "footer": {
+    "source": "Исходный код",
+    "license": "Лицензия",
+    "contact": "Контакты"
+  },
   "subscriptions": {
     "title": "Подписки",
     "add": "Добавить подписку",
