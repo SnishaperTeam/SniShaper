@@ -298,6 +298,7 @@ Filename: "{app}\snishaper.exe"; Description: "{cm:LaunchProgram,Snishaper}"; Fl
 - **注册表**：`[Registry]` 用固定根键/子键，`ValueData` 引用 `{#MyAppVersion}`，每次安装自动更新。卸载项（DisplayName/DisplayVersion/InstallLocation/UninstallString）由 Inno 自己维护，更新器**不写注册表模拟安装**，只用 Win32 API 读取 `DisplayVersion`/`InstallLocation` 做版本核对。
 - **旧文件残留**：新版删掉的组件用 `[InstallDelete]` 显式列出；不要写 `{app}\*` 之类的通配删除，会毁掉用户配置和规则数据。
 - **卸载残留**：Inno 只删除安装日志里记录的文件，运行时生成的日志/缓存/配置会残留。`[UninstallDelete]` 用 `Type: filesandordirs; Name: "{app}"` 在卸载时递归清空安装目录；注意这会连同用户配置一起删除，这正是卸载语义。
+- **卸载确认**：`[Messages]` 覆盖 Inno 自带的 `ConfirmUninstall` 文案，在标准卸载确认框里明确提示会删除安装目录全部文件（zh/en/ru 三语）。不新增弹窗、不需要 `[Code]`；静默卸载本来就会跳过该确认框，winget 的 `/VERYSILENT` 卸载行为不变。
 - **非静默**：脚本不设置任何默认静默行为；`[Run]` 的 `skipifsilent` 只是"静默时不启动应用"，在正常向导下仍显示启动勾选框。
 
 ### 6.1 CI 脚本检查与修复结论

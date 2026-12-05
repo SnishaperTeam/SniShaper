@@ -109,6 +109,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 __ZH_LANG__
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
+[Messages]
+ConfirmUninstall=Uninstalling will delete all files in the install directory, including settings, rules, logs and cache. Continue removing %1?
+chinesesimplified_2.ConfirmUninstall=卸载将删除安装目录中的全部文件（包括设置、规则、日志和缓存）。确定要移除 %1 吗？
+russian.ConfirmUninstall=При удалении будут удалены все файлы в папке установки, включая настройки, правила, журналы и кэш. Удалить %1?
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
