@@ -121,6 +121,11 @@ Source: "__BINDIR__\config\settings.json"; DestDir: "{app}\config"; Flags: onlyi
 Source: "__BINDIR__\rules\config.json"; DestDir: "{app}\rules"; Flags: onlyifdoesntexist skipifsourcedoesntexist
 Source: "__BINDIR__\*"; DestDir: "{app}"; Excludes: "settings.json,config.json"; Flags: ignoreversion overwritereadonly restartreplace recursesubdirs createallsubdirs
 
+[UninstallDelete]
+; Inno only removes files it installed; wipe runtime-created files (logs,
+; cache, user config) by deleting the whole install directory recursively.
+Type: filesandordirs; Name: "{app}"
+
 [Registry]
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue

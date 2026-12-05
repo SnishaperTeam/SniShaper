@@ -45,6 +45,9 @@ Source: "build\bin\gui\Windows\x64\*"; DestDir: "{app}"; Flags: ignoreversion ov
 [InstallDelete]
 Type: files; Name: "{app}\legacy-component.exe"
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
+
 [Registry]
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue

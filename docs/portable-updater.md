@@ -277,6 +277,9 @@ Source: "build\bin\gui\Windows\x64\*"; DestDir: "{app}"; Flags: ignoreversion ov
 [InstallDelete]
 Type: files; Name: "{app}\legacy-component.exe"
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
+
 [Registry]
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "Version"; ValueData: "1.30.1"; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "Software\Snishaper"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue
@@ -294,6 +297,7 @@ Filename: "{app}\snishaper.exe"; Description: "{cm:LaunchProgram,Snishaper}"; Fl
 - **权限与卸载项唯一性**：`PrivilegesRequired=admin`（官方默认 admin）保证写 HKLM 与 Program Files。**必须移除** `PrivilegesRequiredOverridesAllowed=dialog`：允许用户在 admin/lowest 间切换会产生 HKLM 与 HKCU 两套卸载项，是"重复卸载项"的典型根因。
 - **注册表**：`[Registry]` 用固定根键/子键，`ValueData` 引用 `{#MyAppVersion}`，每次安装自动更新。卸载项（DisplayName/DisplayVersion/InstallLocation/UninstallString）由 Inno 自己维护，更新器**不写注册表模拟安装**，只用 Win32 API 读取 `DisplayVersion`/`InstallLocation` 做版本核对。
 - **旧文件残留**：新版删掉的组件用 `[InstallDelete]` 显式列出；不要写 `{app}\*` 之类的通配删除，会毁掉用户配置和规则数据。
+- **卸载残留**：Inno 只删除安装日志里记录的文件，运行时生成的日志/缓存/配置会残留。`[UninstallDelete]` 用 `Type: filesandordirs; Name: "{app}"` 在卸载时递归清空安装目录；注意这会连同用户配置一起删除，这正是卸载语义。
 - **非静默**：脚本不设置任何默认静默行为；`[Run]` 的 `skipifsilent` 只是"静默时不启动应用"，在正常向导下仍显示启动勾选框。
 
 ### 6.1 CI 脚本检查与修复结论
@@ -311,7 +315,7 @@ Filename: "{app}\snishaper.exe"; Description: "{cm:LaunchProgram,Snishaper}"; Fl
 | UsePreviousAppDir | 缺失 | 已补 `UsePreviousAppDir=yes` |
 | `[Registry]` 版本信息 | 完全缺失 | 已补 `Software\Snishaper` 的 Version / InstallPath / Publisher |
 | 文件覆盖 | `Flags: ignoreversion` | 已加 `overwritereadonly restartreplace` |
-| 旧文件残留清理 | 缺失 | `[InstallDelete]` 在 `docs/inno-setup-upgrade.iss.example` 给出示例；CI 模板不写通配删除，避免误删用户数据，需按实际废弃清单维护 |
+| 旧文件残留清理 | 缺失 | 安装时 `[InstallDelete]` 按实际废弃清单维护，`docs/inno-setup-upgrade.iss.example` 给出示例；卸载时 CI 模板用 `[UninstallDelete] Type: filesandordirs; Name: "{app}"` 递归清空安装目录 |
 | 默认静默 | 无静默配置；`[Run]` 有 `skipifsilent` | 保持 |
 
 另注：`app/app_update_install_windows.go` 的便携版更新路径仍用 `cmd /c start powershell -File apply-update.ps1`，且脚本内调 `tar`/`7z.exe`；`launchInstaller` 用 `exec.Command` 启动 exe，隐藏窗口、不等待、不提权、不关旧进程。这两条路径**不满足本次硬性约束**，本次新增的独立更新器与它们解耦；若要让应用内置更新也合规，需要把该路径替换为调用本更新器（或直接复用本包），属于后续独立改动。
