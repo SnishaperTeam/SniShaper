@@ -34,6 +34,21 @@ updates:
         patterns:
           - "*"
 
+  # Android Gradle (Kotlin DSL): check once every 1 day, grouped into one PR.
+  # Covers the AGP plugin version in android/build.gradle.kts, the androidx /
+  # coroutines deps in android/app/build.gradle.kts and the Gradle wrapper.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 1
+    open-pull-requests-limit: 10
+    groups:
+      android-deps:
+        patterns:
+          - "*"
+
   # GitHub Actions: check once every 1 day, grouped into one PR.
   - package-ecosystem: github-actions
     directory: /
