@@ -9,8 +9,26 @@ updates:
     cooldown:
       default-days: 1
     open-pull-requests-limit: 10
+    # Update indirect (transitive) go.mod dependencies too.
+    allow:
+      - dependency-type: all
     groups:
       go-modules:
+        patterns:
+          - "*"
+
+  # gomobile bridge module (Android AAR): same cadence, direct + indirect.
+  - package-ecosystem: gomod
+    directory: /gomobile
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 1
+    open-pull-requests-limit: 10
+    allow:
+      - dependency-type: all
+    groups:
+      gomobile-modules:
         patterns:
           - "*"
 
