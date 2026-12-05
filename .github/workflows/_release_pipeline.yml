@@ -2215,6 +2215,47 @@ jobs:
           Write-Host "::notice::announcement published for $tag (id release-$tag, link $link)"
 
   # ------------------------------------------------------------------
+  # Winget-pkgs submission for stable releases: after the release is
+  # published, submit (or refresh) the winget manifest PR. The script
+  # prefers the policy bot app token (org fork SnishaperTeam/winget-pkgs)
+  # and falls back to the FORK_SYNC_TOKEN PAT (dongle-china fork); see
+  # .github/scripts/submit-winget.ps1.
+  # ------------------------------------------------------------------
+  winget:
+    name: Winget submission
+    needs: [check, publish]
+    if: inputs.channel == 'release' && needs.check.outputs.skip != 'true' && needs.publish.result == 'success'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    env:
+      POLICY_BOT_READY: ${{ secrets.POLICY_BOT_APP_ID != '' && secrets.POLICY_BOT_PRIVATE_KEY != '' }}
+    steps:
+      - name: Generate policy bot token
+        id: bot
+        if: env.POLICY_BOT_READY == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.POLICY_BOT_APP_ID }}
+          private-key: ${{ secrets.POLICY_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Submit winget manifests
+        shell: pwsh
+        env:
+          WINGET_APP_TOKEN: ${{ steps.bot.outputs.token }}
+          WINGET_USER_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .github/scripts/submit-winget.ps1 -Tag "${{ needs.check.outputs.tag }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # ------------------------------------------------------------------
   # Run-level build summary (Android-CI style job summary): one overview
   # table of every build job plus the run artifacts and caches. Purely
   # informational — never gates the release.
