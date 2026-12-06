@@ -44,8 +44,9 @@ if (-not (Test-Path $licenseFile)) {
     exit 1
 }
 $iconPath = Join-Path $RepoRoot 'Assets\app.ico'
+$logoPath = Join-Path $RepoRoot 'Assets\AppList.scale-400.png'
 $themeRef = Join-Path $RepoRoot '.github\advinst\appinstaller-reference.aip'
-foreach ($required in @($iconPath, $themeRef)) {
+foreach ($required in @($iconPath, $logoPath, $themeRef)) {
     if (-not (Test-Path $required)) {
         Write-Host "::error::required installer asset missing: $required"
         exit 1
@@ -193,6 +194,32 @@ foreach ($entry in $built) {
     $refText = [System.IO.File]::ReadAllText($themeRef)
     $ctrlBlock = Get-AdvinstComponentBlock $refText 'caphyon.advinst.msicomp.MsiControlComponent'
     $ctrlEventBlk = Get-AdvinstComponentBlock $refText 'caphyon.advinst.msicomp.MsiControlEventComponent'
+    $nl = "`r`n"
+
+    # FolderDlg wiring: the appinstaller theme's flyout ("custom install") went
+    # straight to EndDialog, so users could not pick an install location.
+    # Ground truth for the added/removed rows: AI COM automation output plus
+    # the theme's own fragments (WelcomeDlg.aip, FolderDlg.aip).
+    $ctrlEventBlk = [regex]::Replace($ctrlEventBlk, '(?m)^[ \t]*<ROW Dialog_="WelcomeDlg" Control_="Next"(?=[^>]*Condition="AI_INSTALL AND CustomInstallation)[^>]*Ordering="(?:2|8|9|10)"[^>]*/>\r?\n', '')
+    $folderDlgEvents = @(
+        '    <ROW Dialog_="WelcomeDlg" Control_="Next" Event="NewDialog" Argument="FolderDlg" Condition="AI_INSTALL AND CustomInstallation" Ordering="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Next" Event="EndDialog" Argument="Return" Condition="AI_INSTALL AND CustomInstallation" Ordering="1"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Back" Event="NewDialog" Argument="WelcomeDlg" Condition="AI_INSTALL AND CustomInstallation" Ordering="1"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Next" Event="SpawnDialog" Argument="OutOfRbDiskDlg" Condition="AI_INSTALL AND CustomInstallation AND OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND (PROMPTROLLBACKCOST=&quot;P&quot; OR NOT PROMPTROLLBACKCOST)" Ordering="2" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Next" Event="EnableRollback" Argument="False" Condition="AI_INSTALL AND CustomInstallation AND OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 0 AND PROMPTROLLBACKCOST=&quot;D&quot;" Ordering="3" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Next" Event="SpawnDialog" Argument="OutOfDiskDlg" Condition="AI_INSTALL AND CustomInstallation AND ( (OutOfDiskSpace = 1 AND OutOfNoRbDiskSpace = 1) OR (OutOfDiskSpace = 1 AND PROMPTROLLBACKCOST=&quot;F&quot;) )" Ordering="4" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="FolderDlgDialogInitializer" Event="[AI_ButtonText_Next_Orig]" Argument="[ButtonText_Next]" Condition="AI_INSTALL AND CustomInstallation" Ordering="0" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="FolderDlgDialogInitializer" Event="[ButtonText_Next]" Argument="[[AI_CommitButton]]" Condition="AI_INSTALL AND CustomInstallation" Ordering="1" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="FolderDlgDialogInitializer" Event="[AI_Text_Next_Orig]" Argument="[Text_Next]" Condition="AI_INSTALL AND CustomInstallation" Ordering="2" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="FolderDlgDialogInitializer" Event="[Text_Next]" Argument="[Text_Install]" Condition="AI_INSTALL AND CustomInstallation" Ordering="3" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Back" Event="[ButtonText_Next]" Argument="[AI_ButtonText_Next_Orig]" Condition="AI_INSTALL AND CustomInstallation" Ordering="2" Options="2"/>',
+        '    <ROW Dialog_="FolderDlg" Control_="Back" Event="[Text_Next]" Argument="[AI_Text_Next_Orig]" Condition="AI_INSTALL AND CustomInstallation" Ordering="3" Options="2"/>'
+    ) -join $nl
+    $ctrlEventBlk = $ctrlEventBlk.Replace('  </COMPONENT>' + $nl, $folderDlgEvents + $nl + '  </COMPONENT>' + $nl)
+    $ctrlBlock = $ctrlBlock.Replace('  </COMPONENT>' + $nl,
+        '    <ROW Dialog_="FolderDlg" Control="FolderDlgDialogInitializer" Type="DialogInitializer" X="0" Y="0" Width="0" Height="0" Attributes="0" Order="-1" TextLocId="-" HelpLocId="-" ExtDataLocId="-"/>' + $nl +
+        '    <ROW Dialog_="WelcomeDlg" Control="CustomInstallBtn" Type="ImageButton" X="459" Y="210" Width="15" Height="28" Attributes="3" Text="[CustomInstallBtn]" TextStyle="[ImageBtnFont]" Order="400" MsiKey="WelcomeDlg#CustomInstallBtn" Options="1" ExtType="ImageButton"/>' + $nl +
+        '  </COMPONENT>' + $nl)
     $c = [System.IO.File]::ReadAllText($aip)
 
     $fragRow = '    <ROW Fragment="MessageDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MessageDlg.aip"/>' + "`r`n"
@@ -204,6 +231,28 @@ foreach ($entry in $built) {
                     '    <ROW Fragment="MaintenanceWelcomeDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MaintenanceWelcomeDlg.aip"/>' + "`r`n" + $fragRow)
     $c = [regex]::Replace($c, '(?s)  <COMPONENT cid="caphyon\.advinst\.msicomp\.MsiControlComponent">.*?</COMPONENT>\r?\n', $ctrlBlock)
     $c = [regex]::Replace($c, '(?s)  <COMPONENT cid="caphyon\.advinst\.msicomp\.MsiControlEventComponent">.*?</COMPONENT>\r?\n', $ctrlEventBlk)
+
+    # Theme FolderDlg fragment: dialog visuals (folder path edit, browse).
+    $c = $c.Replace('    <ROW Fragment="MessageDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MessageDlg.aip"/>' + $nl,
+                    '    <ROW Fragment="MessageDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MessageDlg.aip"/>' + $nl +
+                    '    <ROW Fragment="FolderDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\FolderDlg.aip"/>' + $nl)
+
+    # EULA link on the About flyout: the appinstaller theme renders the
+    # AiLicenseAgreementLink property as the AboutDlg hyperlink. Installer
+    # logo: project-level rows mirroring a GUI theme-image customization.
+    $c = $c.Replace('  <COMPONENT cid="caphyon.advinst.msicomp.MsiPropsComponent">' + $nl,
+                    '  <COMPONENT cid="caphyon.advinst.msicomp.MsiPropsComponent">' + $nl +
+                    '    <ROW Property="AiLicenseAgreementLink" Value="https://github.com/SnishaperTeam/SniShaper/blob/main/LICENSE"/>' + $nl +
+                    '    <ROW Property="AppLogoIcon" Value="applogo.png" MultiBuildValue="DefaultBuild:AppList.scale400.png" Type="1" MsiKey="AppLogoIcon"/>' + $nl +
+                    '    <ROW Property="AppLogoIconDark" Value="applogodark.png" MultiBuildValue="DefaultBuild:AppList.scale400.png" Type="1" MsiKey="AppLogoIconDark"/>' + $nl)
+    $c = $c.Replace('  <COMPONENT cid="caphyon.advinst.msicomp.MsiBinaryComponent">' + $nl,
+                    '  <COMPONENT cid="caphyon.advinst.msicomp.MsiBinaryComponent">' + $nl +
+                    '    <ROW Name="AppList.scale400.png" SourcePath="' + $logoPath + '"/>' + $nl)
+    foreach ($must in @('FolderDlgDialogInitializer', 'AiLicenseAgreementLink', 'AppList.scale400.png', 'appinstaller\fragments\FolderDlg.aip')) {
+        if ($c -notmatch [regex]::Escape($must)) {
+            throw "appinstaller theme patch incomplete: '$must' missing from $aip"
+        }
+    }
     if ($c -notmatch 'AI_ChooseTextStyles') {
         $c = $c.Replace('  <COMPONENT cid="caphyon.advinst.msicomp.MsiCustActComponent">' + "`r`n",
                         '  <COMPONENT cid="caphyon.advinst.msicomp.MsiCustActComponent">' + "`r`n" +
