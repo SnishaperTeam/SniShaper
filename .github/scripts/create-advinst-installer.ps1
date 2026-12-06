@@ -44,9 +44,8 @@ if (-not (Test-Path $licenseFile)) {
     exit 1
 }
 $iconPath = Join-Path $RepoRoot 'Assets\app.ico'
-$bannerPath = Join-Path $RepoRoot '.github\advinst\banner.bmp'
-$dialogPath = Join-Path $RepoRoot '.github\advinst\dialog.bmp'
-foreach ($required in @($iconPath, $bannerPath, $dialogPath)) {
+$themeRef = Join-Path $RepoRoot '.github\advinst\appinstaller-reference.aip'
+foreach ($required in @($iconPath, $themeRef)) {
     if (-not (Test-Path $required)) {
         Write-Host "::error::required installer asset missing: $required"
         exit 1
@@ -58,7 +57,7 @@ $workRoot = Join-Path $RepoRoot 'build\bin\advinst'
 if (Test-Path $workRoot) { Remove-Item $workRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 
-# LICENSE -> RTF for the classic wizard EULA page.
+# LICENSE -> RTF for the setup EULA page.
 $lic = Get-Content $licenseFile -Raw
 $esc = $lic -replace '\\', '\\' -replace '\{', '\{' -replace '\}', '\}'
 $esc = ($esc -replace "`r`n", '\par ') -replace "`n", '\par '
@@ -100,6 +99,15 @@ function Invoke-Advinst {
     if ($LASTEXITCODE -ne 0) {
         throw "Advanced Installer failed: $($CliArgs -join ' ') (exit $LASTEXITCODE)"
     }
+}
+
+function Get-AdvinstComponentBlock {
+    param([string]$Content, [string]$Cid)
+    $m = [regex]::Match($Content, '(?s)  <COMPONENT cid="' + [regex]::Escape($Cid) + '">.*?</COMPONENT>\r?\n')
+    if (-not $m.Success) {
+        throw "component not found in reference project: $Cid"
+    }
+    return $m.Value
 }
 
 foreach ($entry in $built) {
@@ -157,7 +165,6 @@ foreach ($entry in $built) {
     Invoke-Advinst @('/edit', $aip, '/SetAppdir', '-buildname', 'DefaultBuild', '-path', '[ProgramFilesFolder]Snishaper')
     Invoke-Advinst @('/edit', $aip, '/SetIcon', '-icon', $iconPath)
     Invoke-Advinst @('/edit', $aip, '/SetOutputExeIcon', '-buildname', 'DefaultBuild', '-iconpath', $iconPath)
-    Invoke-Advinst @('/edit', $aip, '/SetBitmap', '-banner', $bannerPath, '-dialog', $dialogPath, '-buildname', 'DefaultBuild')
     Invoke-Advinst @('/edit', $aip, '/SetEula', '-rtf', $eulaRtf)
     Invoke-Advinst @('/edit', $aip, '/AddFile', 'APPDIR', "$stage\snishaper.exe", '-overwrite', 'always')
     foreach ($extra in @('SniShaperUpdater.exe', 'updater.json')) {
@@ -180,19 +187,45 @@ foreach ($entry in $built) {
     Invoke-Advinst @('/edit', $aip, '/SetFolderOperations', 'APPDIR', '-remove_folder', 'yes', '-remove_operation', 'Always', '-remove_on', 'Uninstall')
     Invoke-Advinst @('/edit', $aip, '/SetProperty', "UpgradeCode=$($upgradeCodes[$arch])")
 
+    # Switch to the built-in "appinstaller" theme (modern single-page UI, no
+    # banner bitmaps). No CLI command switches themes; the control/event rows
+    # are copied from a GUI theme-switched reference project.
+    $refText = [System.IO.File]::ReadAllText($themeRef)
+    $ctrlBlock = Get-AdvinstComponentBlock $refText 'caphyon.advinst.msicomp.MsiControlComponent'
+    $ctrlEventBlk = Get-AdvinstComponentBlock $refText 'caphyon.advinst.msicomp.MsiControlEventComponent'
+    $c = [System.IO.File]::ReadAllText($aip)
+
+    $fragRow = '    <ROW Fragment="MessageDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MessageDlg.aip"/>' + "`r`n"
+    foreach ($f in @('FolderDlg', 'LicenseAgreementDlg', 'MaintenanceTypeDlg', 'VerifyRemoveDlg', 'VerifyRepairDlg')) {
+        $c = $c -replace ('(?m)^\s*<ROW Fragment="' + $f + '\.aip"[^/]*/>\r?\n'), ''
+    }
+    $c = $c -replace '&lt;AI_THEMES&gt;classic\\fragments\\', '&lt;AI_THEMES&gt;appinstaller\fragments\'
+    $c = $c.Replace('    <ROW Fragment="MaintenanceWelcomeDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MaintenanceWelcomeDlg.aip"/>' + "`r`n",
+                    '    <ROW Fragment="MaintenanceWelcomeDlg.aip" Path="&lt;AI_THEMES&gt;appinstaller\fragments\MaintenanceWelcomeDlg.aip"/>' + "`r`n" + $fragRow)
+    $c = [regex]::Replace($c, '(?s)  <COMPONENT cid="caphyon\.advinst\.msicomp\.MsiControlComponent">.*?</COMPONENT>\r?\n', $ctrlBlock)
+    $c = [regex]::Replace($c, '(?s)  <COMPONENT cid="caphyon\.advinst\.msicomp\.MsiControlEventComponent">.*?</COMPONENT>\r?\n', $ctrlEventBlk)
+    if ($c -notmatch 'AI_ChooseTextStyles') {
+        $c = $c.Replace('  <COMPONENT cid="caphyon.advinst.msicomp.MsiCustActComponent">' + "`r`n",
+                        '  <COMPONENT cid="caphyon.advinst.msicomp.MsiCustActComponent">' + "`r`n" +
+                        '    <ROW Action="AI_ChooseTextStyles" Type="1" Source="aicustact.dll" Target="ChooseTextStyles"/>' + "`r`n")
+        $c = $c.Replace('    <ROW Action="AI_EnableDebugLog" Sequence="51"/>' + "`r`n",
+                        '    <ROW Action="AI_EnableDebugLog" Sequence="51"/>' + "`r`n" +
+                        '    <ROW Action="AI_ChooseTextStyles" Sequence="74"/>' + "`r`n")
+    }
+    $c = $c.Replace('<ATTRIBUTE name="UsedTheme" value="classic"/>', '<ATTRIBUTE name="UsedTheme" value="appinstaller"/>')
+    if ($c -notmatch '"AiEmbeddedUI"') {
+        $c = $c.Replace('    <ROW Property="AI_BITMAP_DISPLAY_MODE" Value="0"/>' + "`r`n",
+                        '    <ROW Property="AiEmbeddedUI" MultiBuildValue="DefaultBuild:1"/>' + "`r`n" +
+                        '    <ROW Property="AiWinUI" MultiBuildValue="DefaultBuild:1"/>' + "`r`n" +
+                        '    <ROW Property="AI_BITMAP_DISPLAY_MODE" Value="0"/>' + "`r`n")
+    }
+
     # LangOpt="1" folds all added languages into ONE multi-language setup
     # (UI language follows the OS locale); no CLI command exists for it.
-    # AiWinUI/AiEmbeddedUI enable WinUI rendering of the classic theme
-    # (same rows the GUI template writes); no CLI command exists for them.
-    $aipText = [System.IO.File]::ReadAllText($aip)
-    if ($aipText -notmatch 'LangOpt=') {
-        $aipText = $aipText -replace '(BuildKey="DefaultBuild"[^>]*)/>', '$1 LangOpt="1"/>'
+    if ($c -notmatch 'LangOpt=') {
+        $c = $c -replace '(BuildKey="DefaultBuild"[^>]*)/>', '$1 LangOpt="1"/>'
     }
-    if ($aipText -notmatch 'Property="AiWinUI"') {
-        $winuiRows = "<ROW Property=""AI_BITMAP_DISPLAY_MODE"" Value=""0""/>`n    <ROW Property=""AiEmbeddedUI"" MultiBuildValue=""DefaultBuild:1""/>`n    <ROW Property=""AiWinUI"" MultiBuildValue=""DefaultBuild:1""/>"
-        $aipText = $aipText -replace '<ROW Property="AI_BITMAP_DISPLAY_MODE"[^/]*/>', $winuiRows
-    }
-    [System.IO.File]::WriteAllText($aip, $aipText)
+    [System.IO.File]::WriteAllText($aip, $c)
 
     $setupExe = Join-Path $outDir "$outName.exe"
     if (Test-Path $setupExe) { Remove-Item $setupExe -Force }
