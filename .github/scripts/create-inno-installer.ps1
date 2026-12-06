@@ -102,7 +102,7 @@ LicenseFile="__LICENSE__"
 OutputDir="__OUTDIR__"
 OutputBaseFilename="__OUTNAME__"
 SolidCompression=yes
-WizardStyle=modern polar
+WizardStyle=modern dynamic windows11 hidebevels
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -142,6 +142,27 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  AW_BLEND = $80000;
+  AW_ACTIVATE = $20000;
+
+function AnimateWindow(hWnd: HWND; dwTime: Cardinal; dwFlags: Cardinal): Boolean;
+  external 'AnimateWindow@user32.dll stdcall';
+
+procedure InitializeWizard;
+begin
+  // Fluent motion: fade the wizard in on launch; silent installs skip it.
+  if not WizardSilent then
+    AnimateWindow(WizardForm.Handle, 300, AW_BLEND or AW_ACTIVATE);
+end;
+
+procedure InitializeUninstallProgressForm;
+begin
+  if not UninstallSilent then
+    AnimateWindow(UninstallProgressForm.Handle, 300, AW_BLEND or AW_ACTIVATE);
+end;
 '@
 
 # Distinct AppId per architecture: Inno treats a shared AppId as the same
