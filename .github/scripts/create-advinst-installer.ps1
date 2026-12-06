@@ -182,11 +182,17 @@ foreach ($entry in $built) {
 
     # LangOpt="1" folds all added languages into ONE multi-language setup
     # (UI language follows the OS locale); no CLI command exists for it.
+    # AiWinUI/AiEmbeddedUI enable WinUI rendering of the classic theme
+    # (same rows the GUI template writes); no CLI command exists for them.
     $aipText = [System.IO.File]::ReadAllText($aip)
     if ($aipText -notmatch 'LangOpt=') {
         $aipText = $aipText -replace '(BuildKey="DefaultBuild"[^>]*)/>', '$1 LangOpt="1"/>'
-        [System.IO.File]::WriteAllText($aip, $aipText)
     }
+    if ($aipText -notmatch 'Property="AiWinUI"') {
+        $winuiRows = "<ROW Property=""AI_BITMAP_DISPLAY_MODE"" Value=""0""/>`n    <ROW Property=""AiEmbeddedUI"" MultiBuildValue=""DefaultBuild:1""/>`n    <ROW Property=""AiWinUI"" MultiBuildValue=""DefaultBuild:1""/>"
+        $aipText = $aipText -replace '<ROW Property="AI_BITMAP_DISPLAY_MODE"[^/]*/>', $winuiRows
+    }
+    [System.IO.File]::WriteAllText($aip, $aipText)
 
     $setupExe = Join-Path $outDir "$outName.exe"
     if (Test-Path $setupExe) { Remove-Item $setupExe -Force }
