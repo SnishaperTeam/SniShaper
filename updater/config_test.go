@@ -6,9 +6,17 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 func TestReadInstalledMissingKey(t *testing.T) {
+	// 开发机可能装着 SniShaper；此时兜底键有真实数据，跳过而不是误报。
+	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Snishaper`, registry.QUERY_VALUE|windows.KEY_WOW64_64KEY); err == nil {
+		_ = k.Close()
+		t.Skip("Snishaper install registry key present on this machine")
+	}
 	info := readInstalled(Config{AppID: "{00000000-0000-0000-0000-000000000000}"})
 	if info.Version != "" || info.Dir != "" {
 		t.Fatalf("unexpected installed info: %+v", info)

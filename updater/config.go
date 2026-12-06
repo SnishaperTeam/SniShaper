@@ -132,6 +132,30 @@ func readInstalled(c Config) installedInfo {
 			return info
 		}
 	}
+	// Inno 卸载键（上面的 *_is1）只对旧版安装器存在；Advanced Installer
+	// 装的版本只能从两种安装器都会写的应用键兜底读取。
+	for _, flags := range []uint32{windows.KEY_WOW64_64KEY, windows.KEY_WOW64_32KEY} {
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Snishaper`, registry.QUERY_VALUE|flags)
+		if err != nil {
+			continue
+		}
+		get := func(name string) string {
+			s, _, e := k.GetStringValue(name)
+			if e != nil {
+				return ""
+			}
+			return s
+		}
+		info := installedInfo{
+			Version: get("Version"),
+			Dir:     get("InstallPath"),
+			Name:    "Snishaper",
+		}
+		_ = k.Close()
+		if info.Version != "" || info.Dir != "" {
+			return info
+		}
+	}
 	return installedInfo{}
 }
 

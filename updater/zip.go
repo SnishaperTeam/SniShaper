@@ -129,7 +129,7 @@ func findInstaller(root string, c Config) (string, error) {
 		return "", err
 	}
 	if len(candidates) == 0 {
-		return "", fmt.Errorf("no Inno Setup installer matching %q found under %s", pattern, root)
+		return "", fmt.Errorf("no setup installer matching %q found under %s", pattern, root)
 	}
 	sort.Slice(candidates, func(i, j int) bool {
 		di := strings.Count(candidates[i], string(os.PathSeparator))

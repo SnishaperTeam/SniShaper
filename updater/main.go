@@ -292,7 +292,7 @@ func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string,
 	return nil
 }
 
-// runInstallerFlow 是带安装器（Inno Setup）的安装路径。
+// runInstallerFlow 是带安装器（Advanced Installer）的安装路径。
 func runInstallerFlow(cfg Config, setupPath string, installed installedInfo, l *Logger) error {
 	if cfg.VerifyAuthenticode {
 		if err := verifyAuthenticode(setupPath); err != nil {
@@ -313,15 +313,15 @@ func runInstallerFlow(cfg Config, setupPath string, installed installedInfo, l *
 		}
 		return fmt.Errorf("%w: %v", errInstall, err)
 	}
-	l.Logf("installer exit code %d: %s", code, innoExitText(code))
+	l.Logf("installer exit code %d: %s", code, installerExitText(code))
 	switch code {
 	case 0:
-	case 2, 5:
+	case 2, 5, 1602:
 		return errInstallCancelled
-	case 8:
+	case 8, 3010:
 		return errRestartRequired
 	default:
-		return fmt.Errorf("%w: exit code %d (%s)", errInstall, code, innoExitText(code))
+		return fmt.Errorf("%w: exit code %d (%s)", errInstall, code, installerExitText(code))
 	}
 
 	post := readInstalled(cfg)

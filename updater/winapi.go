@@ -358,7 +358,7 @@ func scheduleDeletion(path string) error {
 	return nil
 }
 
-func innoExitText(code uint32) string {
+func installerExitText(code uint32) string {
 	switch code {
 	case 0:
 		return "setup completed successfully"
@@ -378,6 +378,14 @@ func innoExitText(code uint32) string {
 		return "preparing to install determined setup cannot proceed"
 	case 8:
 		return "preparing to install determined a restart is required"
+	case 1602:
+		return "user cancelled installation"
+	case 1603:
+		return "fatal error during installation"
+	case 1638:
+		return "another version of this product is already installed"
+	case 3010:
+		return "setup completed successfully; a restart is required"
 	default:
 		return "unknown installer exit code"
 	}
