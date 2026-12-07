@@ -396,6 +396,10 @@
       "records": "TLS record count (1-8)",
       "segments": "TCP segment count (1-16)",
       "interval": "Send interval (ms)",
+      "randomize": "Auto-randomize fragment parameters",
+      "randomize_hint": "Re-rolls the numeric parameters after a random delay (bounded below)",
+      "random_min": "Min re-roll interval (s)",
+      "random_max": "Max re-roll interval (s)",
       "minorver": "Modify minor version",
       "oob": "Out-of-band sending (OOB)"
     },

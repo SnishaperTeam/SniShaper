@@ -396,6 +396,10 @@
       "records": "TLS 记录段数（1-8）",
       "segments": "TCP 分段数（1-16）",
       "interval": "发送间隔（毫秒）",
+      "randomize": "自动随机分片参数",
+      "randomize_hint": "每隔随机时间自动重新随机分片参数（时长在下方范围内取值）",
+      "random_min": "随机间隔下限（秒）",
+      "random_max": "随机间隔上限（秒）",
       "minorver": "修改 minor version",
       "oob": "带外发送（OOB）"
     },

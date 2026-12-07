@@ -8,6 +8,7 @@ import {
   Plus,
   Delete,
   Lock,
+  RefreshCw,
   Settings,
   AlertCircle
 } from '../lib/icons';
@@ -24,7 +25,7 @@ interface RuleFormProps {
   onCancel: () => void;
 }
 
-const FRAG_DEFAULTS = { num_records: 4, num_segments: 1, interval_ms: 50, mod_minor_ver: true, oob: false };
+const FRAG_DEFAULTS = { num_records: 4, num_segments: 1, interval_ms: 50, mod_minor_ver: true, oob: false, randomize: false, random_min_secs: 30, random_max_secs: 300 };
 
 const fragFromBackend = (raw: any) => {
   const r = raw || {};
@@ -37,6 +38,11 @@ const fragFromBackend = (raw: any) => {
       ? FRAG_DEFAULTS.mod_minor_ver
       : Boolean(r.mod_minor_ver),
     oob: Boolean(r.oob),
+    randomize: r.randomize === undefined || r.randomize === null
+      ? FRAG_DEFAULTS.randomize
+      : Boolean(r.randomize),
+    random_min_secs: Math.max(1, Number(r.random_min_secs) || FRAG_DEFAULTS.random_min_secs),
+    random_max_secs: Math.max(1, Number(r.random_max_secs) || FRAG_DEFAULTS.random_max_secs),
     tcp_only: records === 1
   };
 };
@@ -246,7 +252,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
   const setFragField = (field: string, value: any) => {
     setFrag((prev: any) => ({ ...prev, [field]: value }));
   };
-  const toggleFragmentField = (field: 'tcp_only' | 'mod_minor_ver' | 'oob') => {
+  const toggleFragmentField = (field: 'tcp_only' | 'mod_minor_ver' | 'oob' | 'randomize') => {
     setFrag((prev: any) => {
       const next = { ...prev };
       if (field === 'tcp_only') {
@@ -267,6 +273,9 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     interval_ms: Math.max(0, Number(frag.interval_ms) || 0),
     mod_minor_ver: Boolean(frag.mod_minor_ver),
     oob: Boolean(frag.oob),
+    randomize: Boolean(frag.randomize),
+    random_min_secs: Math.max(1, Number(frag.random_min_secs) || FRAG_DEFAULTS.random_min_secs),
+    random_max_secs: Math.max(1, Number(frag.random_max_secs) || FRAG_DEFAULTS.random_max_secs),
     oob_ex: false
   });
 
@@ -676,6 +685,38 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                   onChange={(e) => setFragField('interval_ms', Number(e.target.value))}
                 />
               </Box>
+
+              <Box onClick={() => toggleFragmentField('randomize')} sx={cardSx(frag.randomize, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><RefreshCw size={12} /></Box>
+                    {t('rules.fragment.randomize')}
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                    {t('rules.fragment.randomize_hint')}
+                  </Typography>
+                </Box>
+                <Switch size="small" checked={frag.randomize} />
+              </Box>
+
+              {frag.randomize && (
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
+                  <TextField
+                    size="small" fullWidth type="number"
+                    slotProps={{ htmlInput: { min: 1, max: 86400 } }}
+                    label={t('rules.fragment.random_min')}
+                    value={frag.random_min_secs}
+                    onChange={(e) => setFragField('random_min_secs', Number(e.target.value))}
+                  />
+                  <TextField
+                    size="small" fullWidth type="number"
+                    slotProps={{ htmlInput: { min: 1, max: 86400 } }}
+                    label={t('rules.fragment.random_max')}
+                    value={frag.random_max_secs}
+                    onChange={(e) => setFragField('random_max_secs', Number(e.target.value))}
+                  />
+                </Box>
+              )}
 
               <Box onClick={() => toggleFragmentField('mod_minor_ver')} sx={cardSx(frag.mod_minor_ver, { row: true, inactiveBg: 'action.hover' })}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
