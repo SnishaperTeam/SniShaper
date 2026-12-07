@@ -284,7 +284,7 @@ jobs:
 
   # ------------------------------------------------------------------
   # Windows build (windows-2025): MSIX (signed + unsigned), portable zip,
-  # signed bundle zip, Advanced Installer setup. No release publishing here.
+  # signed bundle zip, Inno Setup installer. No release publishing here.
   # Archives are zip (not 7z): every supported Windows version opens it
   # without third-party tools, which is what the in-app updater relies on.
   # ------------------------------------------------------------------
@@ -425,8 +425,8 @@ jobs:
             exit 1
           }
 
-      - name: Install Advanced Installer
-        run: choco install advanced-installer -y --no-progress
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
 
       - name: Restore signing certificate
         shell: pwsh
@@ -655,13 +655,15 @@ jobs:
           Write-Host "::endgroup::"
           Write-Host "::notice::Signed bundle ready: $bundlePath"
 
-      - name: Create Advanced Installer setup
+      - name: Create Inno Setup installer
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $script = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/create-advinst-installer.ps1'
+          $script = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/create-inno-installer.ps1'
           if (-not (Test-Path $script)) {
-            Write-Host "::error::create-advinst-installer.ps1 missing: $script"
+            Write-Host "::error::create-inno-installer.ps1 missing: $script"
             exit 1
           }
           $psArgs = @{
@@ -671,10 +673,10 @@ jobs:
           }
           & $script @psArgs
           if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::create-advinst-installer.ps1 failed"
+            Write-Host "::error::create-inno-installer.ps1 failed"
             exit 1
           }
-          Write-Host "::notice::Advanced Installer setup created"
+          Write-Host "::notice::Inno Setup installer created"
 
       - name: Build Windows CLI (native)
         shell: pwsh
@@ -735,10 +737,10 @@ jobs:
                     Select-Object -First 1
           if ($bundle) { Copy-Item $bundle.FullName $assetsDir\ -ErrorAction Stop }
 
-          # Advanced Installer setups: one per built architecture.
+          # Inno Setup installers: one per built architecture.
           $setups = Get-ChildItem -Path (Join-Path $root 'installer') -Filter '*.exe' -ErrorAction SilentlyContinue
           if (-not $setups) {
-            Write-Host "::error::no Advanced Installer setup produced"
+            Write-Host "::error::no Inno Setup installer produced"
             exit 1
           }
           foreach ($s in $setups) {
@@ -827,7 +829,7 @@ jobs:
           .github/scripts/ci/build-summary.sh record \
             --project SniShaper \
             --target "GUI windows (MSIX + installers)" \
-            --tasks "frontend, gui, msix, advinst" \
+            --tasks "frontend, gui, msix, inno" \
             --runner windows-2025 \
             --outcome "${{ job.status }}" \
             --cache-hit "${{ steps.go.outputs.cache-hit }}" \
@@ -1799,7 +1801,7 @@ jobs:
                 '^Snishaper-.*-(x64|x86|386|arm64)Setup\.exe$' {
                     $a = $Matches[1]
                     $label = switch ($a) { 'x64' { 'x64' } 'x86' { 'x86 (32-bit)' } '386' { 'x86 (32-bit)' } 'arm64' { 'ARM64' } default { $a } }
-                    return "Windows installer (Advanced Installer, $label): classic guided installation with license agreement, for regular users"
+                    return "Windows installer (Inno Setup, $label): classic guided installation with license and desktop shortcut, for regular users"
                 }
                 '^snishaper-windows-(amd64|386|arm64)\.zip$' {
                     $a = $Matches[1]
@@ -1848,10 +1850,10 @@ jobs:
                     return "Linux AppImage ($label): self-contained GUI, download, chmod +x and run"
                 }
                 '^SniShaperUpdater-.*-(x64|x86|arm64)\.exe$' {
-                    return 'Portable auto-updater (native Win32, no runtime or shell dependencies): downloads, verifies and launches the setup installer in normal interactive mode'
+                    return 'Portable auto-updater (native Win32, no runtime or shell dependencies): downloads, verifies and launches the Inno Setup installer in normal interactive mode'
                 }
                 '^snishaper-.*-windows-(x64|x86|arm64)-update\.zip$' {
-                    return 'Updater bundle: Advanced Installer setup plus portable updater, consumed by SniShaperUpdater.exe'
+                    return 'Updater bundle: Inno Setup installer plus portable updater, consumed by SniShaperUpdater.exe'
                 }
                 '^updater-manifest-.*\.json$' {
                     return 'Updater manifest: version, SHA-256 digests and download URL for the matching architecture'

@@ -33,6 +33,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $Upstream = 'microsoft/winget-pkgs'
 $Archs = @('x64', 'x86', 'arm64')
+# Stable Inno Setup AppIds, one per architecture (create-inno-installer.ps1).
+$ProductCodes = @{
+    'x64'   = '{3F2E4DA1-5C8B-4ECD-BDC4-426A5965F8D4}_is1'
+    'x86'   = '{3F2E4DA1-5C8B-4ECD-BDC4-426A5965F8D5}_is1'
+    'arm64' = '{3F2E4DA1-5C8B-4ECD-BDC4-426A5965F8D6}_is1'
+}
 
 function Invoke-GhApi {
     param(
@@ -109,12 +115,9 @@ function Build-Manifests {
         '',
         "PackageIdentifier: $PackageId",
         "PackageVersion: $Version",
-        'InstallerType: exe',
+        'InstallerType: inno',
         'Scope: machine',
         'ElevationRequirement: elevationRequired',
-        'InstallerSwitches:',
-        '  Silent: /qn /norestart',
-        '  SilentWithProgress: /qb /norestart',
         "ReleaseDate: $ReleaseDate",
         'MinimumOSVersion: 10.0.18362.0',
         'InstallationMetadata:',
@@ -131,10 +134,12 @@ function Build-Manifests {
             "- Architecture: $arch",
             "  InstallerUrl: $($entry.Url)",
             "  InstallerSha256: $($entry.Sha256)",
+            "  ProductCode: `"$($ProductCodes[$arch])`"",
             '  AppsAndFeaturesEntries:',
             '  - DisplayName: Snishaper',
             "    DisplayVersion: $Version",
-            '    Publisher: SnishaperTeam And JetCPPTeam'
+            '    Publisher: SnishaperTeam And JetCPPTeam',
+            "    ProductCode: `"$($ProductCodes[$arch])`""
         )
     }
     $installerLines += @('ManifestType: installer', 'ManifestVersion: 1.12.0')
@@ -239,7 +244,7 @@ function Build-PrBody {
         "- **PackageIdentifier:** ``$PackageId``",
         "- **PackageVersion:** ``$Version``",
         "- **Publisher:** SnishaperTeam - this submission is made by the publisher",
-        "- **Installer type:** Advanced Installer (silent: ``/qn /norestart``)",
+        "- **Installer type:** Inno Setup (silent: ``/VERYSILENT /SUPPRESSMSGBOXES /NORESTART``)",
         "- **License:** [AGPL-3.0-or-later]($repoUrl/blob/main/LICENSE)",
         "- **Locales:** ``en-US`` (default), ``zh-CN``, ``ru-RU``",
         "- **Homepage / source:** $repoUrl",
@@ -249,8 +254,8 @@ function Build-PrBody {
         '',
         'All installers are official release assets published by the SniShaper release pipeline;',
         'the SHA-256 values are taken directly from the GitHub release API (``assets[].digest``).',
-        'Each architecture ships its own Advanced Installer setup with a distinct',
-        'upgrade code, so they can be installed side by side.',
+        'Each architecture ships its own Inno Setup installer with a distinct AppId, so they can',
+        'be installed side by side.',
         '',
         '| Architecture | Installer | SHA-256 |',
         '| --- | --- | --- |'

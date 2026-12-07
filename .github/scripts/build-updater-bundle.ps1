@@ -86,7 +86,7 @@ foreach ($setup in Get-ChildItem -Path $installerDir -File -Filter '*Setup.exe')
 }
 
 if ($count -eq 0) {
-    Write-Host "::error::no setup installer matched under $installerDir"
-    throw "no setup installer matched"
+    Write-Host "::error::no Inno Setup installer matched under $installerDir"
+    throw "no Inno Setup installer matched"
 }
 Write-Host ("::notice::{0} updater bundle(s) staged in {1}" -f $count, $AssetsDir)
