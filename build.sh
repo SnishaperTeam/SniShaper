@@ -941,6 +941,14 @@ build_android() {
         return 1
     fi
 
+    # Desktop defaults are the single source of truth: the APK bundles
+    # config/settings.json and rules/config.json verbatim; the Go engine
+    # adapts the settings for Android at seed time (AssetSeeder ->
+    # Mobile.AndroidDefaultSettings).
+    mkdir -p android/app/src/main/assets/defaults
+    cp config/settings.json android/app/src/main/assets/defaults/settings.json
+    cp rules/config.json android/app/src/main/assets/defaults/rules.json
+
     # ---- 3) Gradle assemble / bundle ---------------------------------------------
     _version="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -1)"
     [ -n "$_version" ] || { warn "[BUILD] FAILED: versionName not found in android/app/build.gradle.kts"; return 1; }

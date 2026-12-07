@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -48,4 +49,23 @@ func sanitizeSiteGroupForWrite(sg *proxy.SiteGroup) error {
 	}
 	sg.Domains = domains
 	return nil
+}
+
+// AndroidDefaultSettings rewrites the shared desktop settings.json (bundled
+// verbatim into the APK by the build scripts) into the Android first-launch
+// default: smart routing and the migration service stay off, and the TUN
+// profile matches VpnService (mtu 1500, gvisor stack, no netlink auto-route).
+func AndroidDefaultSettings(raw string) (out string, err error) {
+	defer recoverError(&err)
+	var settings proxy.SettingsConfig
+	if err := json.Unmarshal([]byte(raw), &settings); err != nil {
+		return "", fmt.Errorf("parse settings: %w", err)
+	}
+	settings.ConfigVersion = proxy.CurrentConfigVersion
+	settings.AutoRouting = proxy.AutoRoutingConfig{}
+	settings.MigrationEnabled = boolPtr(false)
+	settings.TUN.MTU = 1500
+	settings.TUN.AutoRoute = false
+	settings.TUN.Stack = "gvisor"
+	return marshalJSON(settings), nil
 }

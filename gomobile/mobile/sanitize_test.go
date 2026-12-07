@@ -71,18 +71,22 @@ func TestSiteGroupWriteDeduplicatesDomains(t *testing.T) {
 	}
 }
 
-// assetsDefaults points at the committed Android defaults that both the app
-// (AssetSeeder) and this test consume — a single copy, no duplicates.
-var assetsDefaults = filepath.Join("..", "..", "android", "app", "src", "main", "assets", "defaults")
+// sharedDefaults points at the desktop repo defaults — the single source of
+// truth the build scripts bundle verbatim into the APK assets (no committed
+// Android copies).
+var (
+	sharedRulesPath    = filepath.Join("..", "..", "rules", "config.json")
+	sharedSettingsPath = filepath.Join("..", "..", "config", "settings.json")
+)
 
-func TestCommittedDefaultsAreValid(t *testing.T) {
-	rulesRaw, err := os.ReadFile(filepath.Join(assetsDefaults, "rules.json"))
+func TestSharedRulesDefaultIsValid(t *testing.T) {
+	rulesRaw, err := os.ReadFile(sharedRulesPath)
 	if err != nil {
-		t.Fatalf("read defaults rules: %v", err)
+		t.Fatalf("read shared rules: %v", err)
 	}
 	var rulesConfig proxy.RulesConfig
 	if err := json.Unmarshal(rulesRaw, &rulesConfig); err != nil {
-		t.Fatalf("parse defaults rules: %v", err)
+		t.Fatalf("parse shared rules: %v", err)
 	}
 	if len(rulesConfig.SiteGroups) != 225 {
 		t.Fatalf("defaults site groups = %d, want 225", len(rulesConfig.SiteGroups))
@@ -97,14 +101,20 @@ func TestCommittedDefaultsAreValid(t *testing.T) {
 			t.Fatalf("defaults rule %q has unsupported mode %q", group.Name, group.Mode)
 		}
 	}
+}
 
-	settingsRaw, err := os.ReadFile(filepath.Join(assetsDefaults, "settings.json"))
+func TestAndroidDefaultSettings(t *testing.T) {
+	settingsRaw, err := os.ReadFile(sharedSettingsPath)
 	if err != nil {
-		t.Fatalf("read defaults settings: %v", err)
+		t.Fatalf("read shared settings: %v", err)
+	}
+	out, err := AndroidDefaultSettings(string(settingsRaw))
+	if err != nil {
+		t.Fatalf("AndroidDefaultSettings: %v", err)
 	}
 	var settings proxy.SettingsConfig
-	if err := json.Unmarshal(settingsRaw, &settings); err != nil {
-		t.Fatalf("parse defaults settings: %v", err)
+	if err := json.Unmarshal([]byte(out), &settings); err != nil {
+		t.Fatalf("parse android default settings: %v", err)
 	}
 	if strings.TrimSpace(string(settings.AutoRouting.Mode)) != "" {
 		t.Fatalf("defaults auto routing mode = %q, want empty", settings.AutoRouting.Mode)
@@ -117,5 +127,17 @@ func TestCommittedDefaultsAreValid(t *testing.T) {
 	}
 	if settings.ListenPort != "8080" {
 		t.Fatalf("defaults listen port = %q", settings.ListenPort)
+	}
+	if settings.TUN.MTU != 1500 {
+		t.Fatalf("defaults tun mtu = %d, want 1500", settings.TUN.MTU)
+	}
+	if settings.TUN.Stack != "gvisor" {
+		t.Fatalf("defaults tun stack = %q, want gvisor", settings.TUN.Stack)
+	}
+	if settings.TUN.AutoRoute {
+		t.Fatal("defaults must not enable netlink auto-route on Android")
+	}
+	if settings.Language == "" {
+		t.Fatal("shared desktop fields (language) must pass through")
 	}
 }

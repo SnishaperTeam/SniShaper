@@ -136,6 +136,7 @@ android/local.properties
 android/keystore.properties
 android/keystore/
 android/app/src/main/assets/frontend/
+android/app/src/main/assets/defaults/
 gomobile/go.work
 gomobile/go.work.sum
 *.hprof

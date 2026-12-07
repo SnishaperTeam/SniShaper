@@ -1154,6 +1154,15 @@ function Invoke-AndroidBuild {
             throw "frontend sources leaked into the APK assets: $(($leaked | ForEach-Object { $_.FullName }) -join ', ')"
         }
 
+        # Desktop defaults are the single source of truth: the APK bundles
+        # config/settings.json and rules/config.json verbatim; the Go engine
+        # adapts the settings for Android at seed time (AssetSeeder ->
+        # Mobile.AndroidDefaultSettings).
+        $defaultsDir = Join-Path $androidDir "app\src\main\assets\defaults"
+        New-Item -ItemType Directory -Force -Path $defaultsDir | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot "config\settings.json") -Destination (Join-Path $defaultsDir "settings.json") -Force
+        Copy-Item -LiteralPath (Join-Path $ProjectRoot "rules\config.json") -Destination (Join-Path $defaultsDir "rules.json") -Force
+
         # --- 4) Gradle assemble / bundle ------------------------------------------
         $gradleKts = Join-Path $androidDir "app\build.gradle.kts"
         $versionName = (Select-String -Path $gradleKts -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
