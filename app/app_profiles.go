@@ -185,6 +185,45 @@ func (a *App) CreateProfile(name string) (ProfileInfo, error) {
 	return ProfileInfo{Name: name, Active: a.GetActiveProfile() == name}, nil
 }
 
+// ImportRulesAsProfile imports a shared/exported rules configuration into a
+// NEW profile instead of the live config: the live configuration is copied to
+// a temp dir, the content is merged into that copy through the real import
+// pipeline, and the result is stored as a new profile the user can switch to
+// from the subscriptions page. The live config is never modified.
+func (a *App) ImportRulesAsProfile(name string, content string) (ProfileInfo, error) {
+	result := ProfileInfo{}
+	name = strings.TrimSpace(name)
+	if err := validateProfileName(name); err != nil {
+		return result, err
+	}
+	if _, err := os.Stat(profileDir(name)); err == nil {
+		return result, fmt.Errorf("profile %q already exists — rename it first", name)
+	}
+
+	tmp, err := os.MkdirTemp("", "snishaper-rules-import-")
+	if err != nil {
+		return result, err
+	}
+	defer os.RemoveAll(tmp)
+	if err := a.snapshotLiveInto(tmp); err != nil {
+		return result, fmt.Errorf("snapshot live config: %w", err)
+	}
+
+	rm := proxy.NewRuleManager(filepath.Join(tmp, "settings.json"), filepath.Join(tmp, "rules.json"), proxy.WithLogger(corelog.Std))
+	if _, err := rm.LoadConfigWithMigration(); err != nil {
+		return result, fmt.Errorf("load config: %w", err)
+	}
+	if _, err := rm.ImportConfigWithSummary(content); err != nil {
+		return result, fmt.Errorf("import rules: %w", err)
+	}
+
+	if err := snapshotDirInto(tmp, profileDir(name)); err != nil {
+		return result, err
+	}
+	a.appendLog(fmt.Sprintf("[profiles] imported rules into new profile %q", name))
+	return ProfileInfo{Name: name, Active: false}, nil
+}
+
 // RenameProfile renames a stored profile, keeping the active marker in sync.
 func (a *App) RenameProfile(oldName, newName string) error {
 	if err := validateProfileName(newName); err != nil {

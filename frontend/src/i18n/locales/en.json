@@ -372,10 +372,7 @@
       "placeholder_suffixes": "One suffix per line, e.g.\n.github.com\n.cloudfront.net",
       "placeholder_spki": "One Base64 fingerprint per line",
       "placeholder_mapped": "e.g. github-com.mapped",
-      "manual_ech": "Manually configured ECH",
-      "domain_filter": "Search domains / IPs…",
-      "domain_filter_empty": "No matches",
-      "domain_filter_count": "{shown} / {total}"
+      "manual_ech": "Manually configured ECH"
     },
     "modes": {
       "mitm": "Modify SNI or inject ECH config",
@@ -463,7 +460,14 @@
     "update_applied_detail": "Local {local} → remote {remote} · remote updated {date}",
     "update_applied": "Rules updated: {added} added, {changed} changed, {removed} removed",
     "update_failed": "Rules update failed",
-    "subscription_source": "Rules are provided by subscription {name}. Built-in rules are hidden."
+    "subscription_source": "Rules are provided by subscription {name}. Built-in rules are hidden.",
+    "import_rules": "Import",
+    "import_profile_name": "Profile name",
+    "import_profile_hint": "Imported rules will be saved as a new profile without touching the current config; enable it under \"Subscriptions → Profiles\".",
+    "import_confirm": "Import",
+    "import_success": "Imported as profile \"{name}\"",
+    "import_success_hint": "Enable it under \"Profiles\" on the Subscriptions page",
+    "import_failed": "Import failed"
   },
   "connections": {
     "title": "Live Connections",

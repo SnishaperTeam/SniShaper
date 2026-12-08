@@ -456,6 +456,7 @@ internal class EngineBridge(private val webView: WebView) {
                 null
             }
             "ImportProfile" -> parse(app.importProfileJSON(a.string(0)))
+            "ImportRulesAsProfile" -> parse(app.importRulesAsProfileJSON(a.string(0), a.string(1)))
 
             // ---- diagnostics / file export ---------------------------
             "GetLastMigrationReport" -> parse(app.lastMigrationReportJSON)

@@ -171,6 +171,7 @@ export const DeleteProfile = (name: string) => appCall('DeleteProfile', name);
 export const SwitchProfile = (name: string) => appCall('SwitchProfile', name);
 export const ExportProfile = (name: string) => appCall('ExportProfile', name);
 export const ImportProfile = (bundleJson: string) => appCall('ImportProfile', bundleJson);
+export const ImportRulesAsProfile = (name: string, content: string) => appCall('ImportRulesAsProfile', name, content);
 export const RevealProfileExport = (path: string) => appCall('RevealProfileExport', path);
 
 export const GetSiteGroups = () => appCall('GetSiteGroups');

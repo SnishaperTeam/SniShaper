@@ -160,6 +160,45 @@ func (a *App) CreateProfileJSON(name string) (out string, err error) {
 	return marshalJSON(profileInfo{Name: name, Active: a.activeProfile() == name}), nil
 }
 
+// ImportRulesAsProfileJSON imports a shared/exported rules configuration into
+// a NEW profile instead of the live config: the live configuration is copied
+// to a temp dir, the content is merged into that copy through the real import
+// pipeline, and the result is stored as a new profile the user can switch to.
+// The live config is never modified.
+func (a *App) ImportRulesAsProfileJSON(name string, content string) (out string, err error) {
+	defer recoverError(&err)
+	name = strings.TrimSpace(name)
+	if err := validateProfileName(name); err != nil {
+		return "", err
+	}
+	if _, statErr := os.Stat(a.profileDir(name)); statErr == nil {
+		return "", fmt.Errorf("profile %q already exists", name)
+	}
+
+	tmp, err := os.MkdirTemp("", "snishaper-rules-import-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	if err := a.snapshotLiveInto(tmp); err != nil {
+		return "", fmt.Errorf("snapshot live config: %w", err)
+	}
+
+	rm := proxy.NewRuleManager(filepath.Join(tmp, "settings.json"), filepath.Join(tmp, "rules.json"), proxy.WithLogger(corelog.Std))
+	if _, err := rm.LoadConfigWithMigration(); err != nil {
+		return "", fmt.Errorf("load config: %w", err)
+	}
+	if _, err := rm.ImportConfigWithSummary(content); err != nil {
+		return "", fmt.Errorf("import rules: %w", err)
+	}
+
+	if err := snapshotDirInto(tmp, a.profileDir(name)); err != nil {
+		return "", err
+	}
+	a.logf("[profiles] imported rules into new profile %q", name)
+	return marshalJSON(profileInfo{Name: name, Active: a.activeProfile() == name}), nil
+}
+
 // DeleteProfileJSON removes a stored profile. The active profile is refused:
 // its files mirror the live configuration (same rule as the desktop app).
 func (a *App) DeleteProfileJSON(name string) (err error) {

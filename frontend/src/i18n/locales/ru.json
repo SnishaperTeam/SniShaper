@@ -372,10 +372,7 @@
       "placeholder_suffixes": "По одному суффиксу в строке, напр.\n.github.com\n.cloudfront.net",
       "placeholder_spki": "По одному Base64 отпечатку в строке",
       "placeholder_mapped": "напр.: github-com.mapped",
-      "manual_ech": "ECH вручную",
-      "domain_filter": "Поиск доменов / IP…",
-      "domain_filter_empty": "Нет совпадений",
-      "domain_filter_count": "{shown} / {total}"
+      "manual_ech": "ECH вручную"
     },
     "modes": {
       "mitm": "Изменение SNI или инъекция ECH",
@@ -463,7 +460,14 @@
     "update_applied_detail": "Локальный {local} → удалённый {remote} · удалённый обновлён {date}",
     "update_applied": "Правила обновлены: добавлено {added}, изменено {changed}, удалено {removed}",
     "update_failed": "Не удалось обновить правила",
-    "subscription_source": "Правила предоставлены подпиской {name}. Встроенные правила скрыты."
+    "subscription_source": "Правила предоставлены подпиской {name}. Встроенные правила скрыты.",
+    "import_rules": "Импорт",
+    "import_profile_name": "Имя профиля",
+    "import_profile_hint": "Импортированные правила будут сохранены как новый профиль без изменения текущей конфигурации; включите его в «Подписки → Профили».",
+    "import_confirm": "Импортировать",
+    "import_success": "Импортировано как профиль «{name}»",
+    "import_success_hint": "Включите его в разделе «Профили» на странице подписок",
+    "import_failed": "Ошибка импорта"
   },
   "connections": {
     "title": "Активные соединения",
