@@ -4,7 +4,7 @@ import {
 } from '../lib/icons';
 import {
   GetSiteGroups, DeleteSiteGroup, ExportConfig, EventsOn, UpdateRules, GetSubscriptions,
-  GetRulesLayerInfo, RevertSiteGroupToUpstream, ExplainMatch
+  GetRulesLayerInfo, RevertSiteGroupToUpstream, ExplainMatch, OpenURL
 } from '../api/bindings';
 import {
   Box, Typography, Button, IconButton, TextField, InputAdornment, Chip, Divider,
@@ -96,6 +96,35 @@ const FilterTabs = <T extends string>({
 const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => void; onDelete: (id: string) => void; onRevert: (group: any) => void }> = ({ group, layer, onEdit, onDelete, onRevert }) => {
   const { t } = useTranslation();
 
+  // 单击复制、双击用默认浏览器打开；250ms 定时器区分两种点击。
+  const domainClickTimer = React.useRef<number | null>(null);
+  useEffect(() => () => {
+    if (domainClickTimer.current !== null) window.clearTimeout(domainClickTimer.current);
+  }, []);
+
+  const handleDomainClick = (domain: string) => {
+    if (domainClickTimer.current !== null) {
+      window.clearTimeout(domainClickTimer.current);
+      domainClickTimer.current = null;
+      return;
+    }
+    domainClickTimer.current = window.setTimeout(() => {
+      domainClickTimer.current = null;
+      navigator.clipboard?.writeText(domain).then(
+        () => toast.success(t('rules.domain_copied', { domain })),
+        () => toast.error(t('rules.copy_failed'))
+      );
+    }, 250);
+  };
+
+  const handleDomainDoubleClick = (domain: string) => {
+    if (domainClickTimer.current !== null) {
+      window.clearTimeout(domainClickTimer.current);
+      domainClickTimer.current = null;
+    }
+    OpenURL(`https://${domain}`).catch(() => { });
+  };
+
   const layerBadge = (label: string, color: string) => (
     <Box
       component="span"
@@ -154,7 +183,7 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
         </Box>
         <Box sx={{ flex: 1, minWidth: 0, display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, overflow: 'hidden' }}>
           {(group.domains || []).slice(0, 4).map((d: string, i: number) => (
-            <Typography key={i} variant="caption" sx={{ fontSize: 9, bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 1, border: 1, borderColor: 'divider', color: 'text.secondary', whiteSpace: 'nowrap', }}>{d}</Typography>
+            <Typography key={i} variant="caption" title={t('rules.domain_click_hint')} onClick={() => handleDomainClick(d)} onDoubleClick={() => handleDomainDoubleClick(d)} sx={{ fontSize: 9, bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 1, border: 1, borderColor: 'divider', color: 'text.secondary', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}>{d}</Typography>
           ))}
           {(group.domains || []).length > 4 && (
             <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 700, px: 0.5, opacity: 0.5 }}>+{(group.domains || []).length - 4}</Typography>
