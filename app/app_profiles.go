@@ -353,9 +353,9 @@ func (a *App) SwitchProfile(name string) error {
 	return nil
 }
 
-// ExportProfile writes a profile as a single portable JSON bundle and returns
-// its path. Bundles are placed under the log directory's profile-exports/
-// so the export never writes into arbitrary locations.
+// ExportProfile writes a profile as a single portable JSON bundle. A native
+// save dialog picks the destination; the written path is returned (empty
+// when the user cancels).
 func (a *App) ExportProfile(name string) (string, error) {
 	dir := profileDir(name)
 	if _, err := os.Stat(dir); err != nil {
@@ -381,29 +381,14 @@ func (a *App) ExportProfile(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	outDir := filepath.Join(a.logDir, "profile-exports")
-	if err := os.MkdirAll(outDir, 0755); err != nil {
+	path, err := a.saveFileDialog(fmt.Sprintf("%s.json", name), data)
+	if err != nil {
 		return "", err
 	}
-	out := filepath.Join(outDir, fmt.Sprintf("%s-%s.json", name, time.Now().Format("20060102-150405")))
-	if err := os.WriteFile(out, data, 0644); err != nil {
-		return "", err
+	if path != "" {
+		a.appendLog(fmt.Sprintf("[profiles] exported profile %q to %s", name, path))
 	}
-	a.appendLog(fmt.Sprintf("[profiles] exported profile %q to %s", name, out))
-	return out, nil
-}
-
-// RevealProfileExport opens the file manager with an exported bundle
-// selected. Only files this app wrote into its own profile-exports dir are
-// revealed; errors are logged, not returned.
-func (a *App) RevealProfileExport(path string) {
-	exportsDir := filepath.Join(a.logDir, "profile-exports")
-	if !strings.HasPrefix(filepath.Clean(path), exportsDir+string(filepath.Separator)) {
-		return
-	}
-	if err := common.RevealPath(path); err != nil {
-		a.appendLog("[profiles] failed to reveal export: " + err.Error())
-	}
+	return path, nil
 }
 
 // ImportProfile validates a profile bundle and, when valid, stores it as a

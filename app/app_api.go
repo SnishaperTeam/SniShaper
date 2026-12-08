@@ -601,6 +601,13 @@ func (a *App) ExportConfig() (string, error) {
 	return a.ruleManager.ExportConfig()
 }
 
+// SaveFile 经系统保存对话框把 content 写入用户选择的文件，返回写入
+// 路径；用户取消返回空字符串。Android 侧由 EngineBridge 的同名 case
+// 处理（写缓存并拉起系统分享）。
+func (a *App) SaveFile(name string, content string) (string, error) {
+	return a.saveFileDialog(name, []byte(content))
+}
+
 func (a *App) ImportConfig(content string) error {
 	a.appendLog("[action] ImportConfig called")
 	err := a.ruleManager.ImportConfig(content)

@@ -7,10 +7,46 @@ import { alpha } from '@mui/material/styles';
 import { Plus, Edit, Copy, RefreshCw, Download, CheckCircle, Map, Delete } from '../lib/icons';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
+import Modal from '../components/Modal';
 import {
   ListProfiles, GetActiveProfile, CreateProfile, RenameProfile, DuplicateProfile,
   SwitchProfile, ExportProfile, ImportProfile, RevealProfileExport, DeleteProfile,
+  ImportRulesAsProfile, AddSiteGroup, UpdateSiteGroup, GetSiteGroups, isAndroid,
 } from '../api/bindings';
+
+// 与核心 importMergeKey 相同的冲突判定：mode + 归一化域名集合。
+const mergeKey = (g: any): string => {
+  const domains = Array.from(new Set(
+    (Array.isArray(g?.domains) ? g.domains : [])
+      .map((d: unknown) => String(d ?? '').trim().toLowerCase())
+      .filter(Boolean)
+  )).sort();
+  if (domains.length === 0) return '';
+  return `${String(g?.mode ?? '').trim().toLowerCase()}|${domains.join(',')}`;
+};
+
+// 解析导出/分享的规则配置，统一转为站点组列表。
+// 支持 {mitm,transparent}（嵌套或转义字符串）、{site_groups}、单 {rules} 三种格式。
+const parseRulesContent = (content: string): any[] => {
+  const obj = JSON.parse(content);
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('invalid config');
+  if (Array.isArray((obj as any).site_groups)) return (obj as any).site_groups as any[];
+  const fromRules = (rules: unknown, forcedMode?: string): any[] =>
+    (Array.isArray(rules) ? (rules as any[]) : [])
+      .filter((r: any) => r && typeof r === 'object' && Array.isArray(r.domains))
+      .map((r: any) => ({ ...r, mode: String(r.mode || forcedMode || 'mitm').toLowerCase(), enabled: true }));
+  const out: any[] = [];
+  for (const key of ['mitm', 'transparent']) {
+    const section = (obj as any)[key];
+    if (!section) continue;
+    const sec = typeof section === 'string' ? JSON.parse(section) : section;
+    out.push(...fromRules(sec?.rules, key));
+  }
+  if (out.length === 0) out.push(...fromRules((obj as any).rules));
+  const valid = out.filter((g) => mergeKey(g) !== '');
+  if (valid.length === 0) throw new Error('no valid rules');
+  return valid;
+};
 
 // 配置文件管理页：命名快照（settings + rules）的创建 / 重命名 / 复制 /
 // 切换 / 导入 / 导出。切换会停止代理并断开活动连接，由确认对话框明确告知。
@@ -29,6 +65,13 @@ const Profiles: React.FC = () => {
   const [nameDialog, setNameDialog] = useState<{ mode: 'create' | 'rename' | 'duplicate'; source?: string } | null>(null);
   const [nameInput, setNameInput] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 从 Rules 页搬入的规则导入（存为新 Profile）与配置合并（并入当前规则）
+  const importRulesFileRef = useRef<HTMLInputElement | null>(null);
+  const mergeFileRef = useRef<HTMLInputElement | null>(null);
+  const [importDraft, setImportDraft] = useState<{ name: string; content: string } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [mergeDraft, setMergeDraft] = useState<{ newGroups: any[]; conflicts: { current: any; incoming: any; useIncoming: boolean }[] } | null>(null);
+  const [merging, setMerging] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -118,6 +161,104 @@ const Profiles: React.FC = () => {
     }
   };
 
+  // 导入规则：校验后弹出命名对话框，确认为新配置文件（Profile），不动当前配置。
+  const handleImportRulesFile = async (file: File | undefined) => {
+    if (importRulesFileRef.current) importRulesFileRef.current.value = '';
+    if (!file) return;
+    try {
+      const content = await file.text();
+      parseRulesContent(content); // 提前校验格式，坏文件不进对话框
+      setImportDraft({ name: file.name.replace(/\.json$/i, '').slice(0, 64) || 'imported', content });
+    } catch (err: any) {
+      const detail = err && typeof err.message === 'string' && err.message ? err.message : err ? String(err) : '';
+      toast.error(t('rules.merge_invalid'), detail);
+    }
+  };
+
+  const handleImportConfirm = async () => {
+    if (!importDraft || importing) return;
+    const name = importDraft.name.trim();
+    if (!name) return;
+    setImporting(true);
+    try {
+      await ImportRulesAsProfile(name, importDraft.content);
+      toast.success(t('rules.import_success', { name }), t('rules.import_success_hint'));
+      setImportDraft(null);
+      await reload();
+    } catch (err: any) {
+      const detail = err && typeof err.message === 'string' && err.message ? err.message : err ? String(err) : '';
+      toast.error(t('rules.import_failed'), detail);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // 合并配置：按核心 importMergeKey 判定冲突；无冲突直接并入，有冲突逐条选择。
+  const handleMergeFile = async (file: File | undefined) => {
+    if (mergeFileRef.current) mergeFileRef.current.value = '';
+    if (!file) return;
+    try {
+      const incoming = parseRulesContent(await file.text());
+      const groups = (await GetSiteGroups()) as any[];
+      // 注意：本文件导入了 Map 图标，不能使用 new Map
+      const byKey: Record<string, any> = {};
+      for (const g of groups || []) {
+        const key = mergeKey(g);
+        if (key) byKey[key] = g;
+      }
+      const newGroups: any[] = [];
+      const conflicts: { current: any; incoming: any; useIncoming: boolean }[] = [];
+      const seen = new Set<string>();
+      for (const inc of incoming) {
+        const key = mergeKey(inc);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const cur = byKey[key];
+        if (cur) conflicts.push({ current: cur, incoming: inc, useIncoming: false });
+        else newGroups.push(inc);
+      }
+      if (newGroups.length === 0 && conflicts.length === 0) { toast.info(t('rules.merge_nothing')); return; }
+      if (conflicts.length === 0) {
+        setMerging(true);
+        try {
+          for (const g of newGroups) await AddSiteGroup(g);
+          toast.success(t('rules.merge_summary', { added: String(newGroups.length), replaced: '0', kept: '0' }));
+        } catch (err: any) {
+          const detail = err && typeof err.message === 'string' && err.message ? err.message : err ? String(err) : '';
+          toast.error(t('rules.merge_failed'), detail);
+        } finally {
+          setMerging(false);
+        }
+        return;
+      }
+      setMergeDraft({ newGroups, conflicts });
+    } catch (err: any) {
+      const detail = err && typeof err.message === 'string' && err.message ? err.message : err ? String(err) : '';
+      toast.error(t('rules.merge_invalid'), detail);
+    }
+  };
+
+  const handleMergeApply = async () => {
+    if (!mergeDraft || merging) return;
+    setMerging(true);
+    try {
+      for (const g of mergeDraft.newGroups) await AddSiteGroup(g);
+      const replaced = mergeDraft.conflicts.filter((c) => c.useIncoming);
+      for (const c of replaced) await UpdateSiteGroup({ ...c.incoming, id: c.current.id });
+      toast.success(t('rules.merge_summary', {
+        added: String(mergeDraft.newGroups.length),
+        replaced: String(replaced.length),
+        kept: String(mergeDraft.conflicts.length - replaced.length),
+      }));
+      setMergeDraft(null);
+    } catch (err: any) {
+      const detail = err && typeof err.message === 'string' && err.message ? err.message : err ? String(err) : '';
+      toast.error(t('rules.merge_failed'), detail);
+    } finally {
+      setMerging(false);
+    }
+  };
+
   const nameDialogLabels: Record<string, { title: string; action: string }> = {
     create: { title: 'profiles.create_title', action: 'profiles.create' },
     rename: { title: 'profiles.rename_title', action: 'profiles.rename' },
@@ -143,6 +284,12 @@ const Profiles: React.FC = () => {
           <Button size="small" variant="outlined" disabled={busy} onClick={() => fileInputRef.current?.click()}>
             {t('profiles.import')}
           </Button>
+          <Button size="small" variant="outlined" disabled={busy || importing} startIcon={<Download size={14} />} onClick={() => importRulesFileRef.current?.click()}>
+            {t('rules.import_rules')}
+          </Button>
+          <Button size="small" variant="outlined" disabled={busy || merging} startIcon={<Copy size={14} />} onClick={() => mergeFileRef.current?.click()}>
+            {t('rules.merge_config')}
+          </Button>
           <Button size="small" variant="outlined" disabled={busy} startIcon={<Plus size={14} />} onClick={() => openNameDialog('create')}>
             {t('profiles.create')}
           </Button>
@@ -153,6 +300,8 @@ const Profiles: React.FC = () => {
             style={{ display: 'none' }}
             onChange={(e) => handleImportFile(e.target.files?.[0])}
           />
+          <input ref={importRulesFileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void handleImportRulesFile(e.target.files?.[0]); }} />
+          <input ref={mergeFileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void handleMergeFile(e.target.files?.[0]); }} />
         </Box>
       </Box>
 
@@ -220,8 +369,12 @@ const Profiles: React.FC = () => {
                       disabled={busy}
                       onClick={() => runAction(async () => {
                         const path = await ExportProfile(p.name);
-                        RevealProfileExport(path as unknown as string);
-                      }, 'profiles.exported')}
+                        if (isAndroid) {
+                          RevealProfileExport(path as unknown as string);
+                        } else if (path) {
+                          toast.success(t('profiles.exported'), String(path));
+                        }
+                      }, isAndroid ? 'profiles.exported' : undefined)}
                       startIcon={<Download size={14} />}
                     >
                       {t('profiles.export')}
@@ -288,6 +441,63 @@ const Profiles: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* 导入规则命名确认（从 Rules 页搬入） */}
+      <Modal isOpen={Boolean(importDraft)} onClose={() => setImportDraft(null)} title={t('rules.import_rules')} subtitle={t('rules.import_profile_hint')} maxWidth="28rem"
+        footer={<>
+          <Button type="button" onClick={() => setImportDraft(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={() => { void handleImportConfirm(); }} variant="contained" color="primary" size="small" disabled={importing || !importDraft?.name.trim()}>
+            {importing ? <CircularProgress size={16} color="inherit" /> : t('rules.import_confirm')}
+          </Button>
+        </>}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <TextField
+            autoFocus
+            fullWidth
+            size="small"
+            label={t('rules.import_profile_name')}
+            value={importDraft?.name || ''}
+            onChange={(e) => setImportDraft((prev) => prev ? { ...prev, name: e.target.value } : prev)}
+          />
+          <Typography variant="caption" color="text.secondary">{t('rules.import_profile_hint')}</Typography>
+        </Box>
+      </Modal>
+
+      {/* 合并配置冲突处理（从 Rules 页搬入） */}
+      <Modal isOpen={Boolean(mergeDraft)} onClose={() => setMergeDraft(null)} title={t('rules.merge_config')} subtitle={t('rules.merge_hint')} maxWidth="36rem"
+        footer={<>
+          <Button type="button" onClick={() => setMergeDraft(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={() => { void handleMergeApply(); }} variant="contained" color="primary" size="small" disabled={merging}>
+            {merging ? <CircularProgress size={16} color="inherit" /> : t('rules.merge_apply')}
+          </Button>
+        </>}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            {t('rules.merge_summary_preview', { added: String(mergeDraft?.newGroups.length ?? 0), conflicts: String(mergeDraft?.conflicts.length ?? 0) })}
+          </Typography>
+          {(mergeDraft?.conflicts || []).map((c, i) => (
+            <Box key={`${c.current.id}-${i}`} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>
+                <Chip size="small" color="warning" variant="outlined" label={t('rules.merge_conflict')} sx={{ flexShrink: 0 }} />
+                <Typography variant="body2" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{c.incoming.name || c.current.name}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {(Array.isArray(c.incoming.domains) ? c.incoming.domains.slice(0, 3).join(', ') : '')}{Array.isArray(c.incoming.domains) && c.incoming.domains.length > 3 ? '…' : ''}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button size="small" variant={c.useIncoming ? 'outlined' : 'contained'}
+                  onClick={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: false } : x) } : prev)}>
+                  {t('rules.merge_keep_current')}
+                </Button>
+                <Button size="small" variant={c.useIncoming ? 'contained' : 'outlined'}
+                  onClick={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: true } : x) } : prev)}>
+                  {t('rules.merge_use_incoming')}
+                </Button>
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      </Modal>
     </Box>
   );
 };

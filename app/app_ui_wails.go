@@ -4,9 +4,12 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"os"
 	"runtime"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -66,6 +69,31 @@ func (a *App) systemProxyItemV3Instance() *application.MenuItem {
 // executes it directly in its own goroutine.
 func (a *App) invokeAsync(fn func()) {
 	application.InvokeAsync(fn)
+}
+
+// saveFileDialog blocks on a native save dialog and writes content to the
+// chosen file. An empty path means the user cancelled; the headless build
+// rejects the call.
+func (a *App) saveFileDialog(suggestedName string, content []byte) (string, error) {
+	wailsApp := a.wailsAppInstance()
+	if wailsApp == nil {
+		return "", fmt.Errorf("wails app is not initialized")
+	}
+	dialog := wailsApp.Dialog.SaveFile()
+	dialog.SetFilename(suggestedName)
+	dialog.AddFilter("JSON", "*.json")
+	dialog.CanCreateDirectories(true)
+	path, err := dialog.PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(path) == "" {
+		return "", nil
+	}
+	if err := os.WriteFile(path, content, 0644); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // SetWailsApp sets the wails application instance.

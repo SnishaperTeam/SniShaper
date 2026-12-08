@@ -2,6 +2,8 @@
 
 package app
 
+import "fmt"
+
 // headlessBuild marks the CLI flavour, whose update list only contains the
 // snishaper-cli-* archives instead of the desktop packages.
 const headlessBuild = true
@@ -51,6 +53,12 @@ func stopInstanceListener() {}
 
 // AttachMainWindowHandlers is a no-op without a window (see SetMainWindow).
 func (a *App) AttachMainWindowHandlers(_ any) {}
+
+// saveFileDialog has no dialog to show headless; the GUI build pops a native
+// save dialog and writes the file.
+func (a *App) saveFileDialog(string, []byte) (string, error) {
+	return "", fmt.Errorf("save dialog is unavailable in headless mode")
+}
 
 // hasUI reports whether app state can be delivered to a UI. There is no window
 // to track here, so state goes to the adapter a headless frontend installs.

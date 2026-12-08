@@ -34,7 +34,7 @@ A configuration profile is a **named snapshot of the configuration** (one `setti
 
 ## Export / import format
 
-An export is a single JSON file (written under the log directory's `profile-exports/`):
+An export is a single JSON file saved via the system save dialog:
 
 ```json
 {

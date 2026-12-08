@@ -125,6 +125,9 @@ export const DisableSystemProxy = () => appCall('DisableSystemProxy');
 export const EnableSystemProxy = () => appCall('EnableSystemProxy');
 export const ExportCert = () => appCall('ExportCert');
 export const ExportConfig = () => appCall('ExportConfig');
+
+// 通用文件保存：桌面端弹系统保存对话框；Android 端写入缓存并拉起系统分享。
+export const SaveFile = (name: string, content: string) => appCall('SaveFile', name, content);
 export const FetchECHConfig = (domain: string, dohURL: string) => appCall('FetchECHConfig', domain, dohURL);
 export const ForceFetchCloudflareIPs = () => appCall('ForceFetchCloudflareIPs');
 export const GetCACertPEM = () => appCall('GetCACertPEM');
