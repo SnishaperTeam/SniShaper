@@ -372,7 +372,10 @@
       "placeholder_suffixes": "每行一个后缀，例如\n.github.com\n.cloudfront.net",
       "placeholder_spki": "每行一个 Base64 指纹",
       "placeholder_mapped": "例如: github-com.mapped",
-      "manual_ech": "手动配置 ECH"
+      "manual_ech": "手动配置 ECH",
+      "domain_filter": "搜索域名 / IP…",
+      "domain_filter_empty": "无匹配项",
+      "domain_filter_count": "{shown} / {total}"
     },
     "modes": {
       "mitm": "修改 SNI 或注入 ECH 配置",

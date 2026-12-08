@@ -372,7 +372,10 @@
       "placeholder_suffixes": "One suffix per line, e.g.\n.github.com\n.cloudfront.net",
       "placeholder_spki": "One Base64 fingerprint per line",
       "placeholder_mapped": "e.g. github-com.mapped",
-      "manual_ech": "Manually configured ECH"
+      "manual_ech": "Manually configured ECH",
+      "domain_filter": "Search domains / IPs…",
+      "domain_filter_empty": "No matches",
+      "domain_filter_count": "{shown} / {total}"
     },
     "modes": {
       "mitm": "Modify SNI or inject ECH config",

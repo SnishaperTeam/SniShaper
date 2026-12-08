@@ -372,7 +372,10 @@
       "placeholder_suffixes": "По одному суффиксу в строке, напр.\n.github.com\n.cloudfront.net",
       "placeholder_spki": "По одному Base64 отпечатку в строке",
       "placeholder_mapped": "напр.: github-com.mapped",
-      "manual_ech": "ECH вручную"
+      "manual_ech": "ECH вручную",
+      "domain_filter": "Поиск доменов / IP…",
+      "domain_filter_empty": "Нет совпадений",
+      "domain_filter_count": "{shown} / {total}"
     },
     "modes": {
       "mitm": "Изменение SNI или инъекция ECH",

@@ -155,6 +155,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     }
   });
   const [domainInput, setDomainInput] = useState('');
+  const [domainFilter, setDomainFilter] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [echProfiles, setEchProfiles] = useState<any[]>([]);
   const [nat64Profiles, setNat64Profiles] = useState<any[]>([]);
@@ -182,6 +183,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       setFormData(data);
       setFrag(fragFromBackend(data.frag));
       setQuic(quicFromBackend(data.quic));
+      setDomainFilter('');
     }
   }, [initialData]);
 
@@ -239,6 +241,13 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     setFormData({ ...formData, [field]: !formData[field] });
 
   const currentMode = String(formData.mode || '').trim().toLowerCase();
+  // 域名过滤：条目保留原始索引，删除操作不受过滤影响。
+  const domainEntries: { d: string; i: number }[] = (Array.isArray(formData.domains) ? formData.domains : [])
+    .map((d: any, i: number) => ({ d: String(d ?? ''), i }));
+  const domainFilterText = domainFilter.trim().toLowerCase();
+  const visibleDomains = domainFilterText
+    ? domainEntries.filter(({ d }) => d.toLowerCase().includes(domainFilterText))
+    : domainEntries;
   const showSniFake = ['mitm', 'quic', 'migration'].includes(currentMode);
   const showEchConfig = ['mitm', 'quic'].includes(currentMode);
   const showCertVerify = ['mitm', 'quic', 'migration'].includes(currentMode);
@@ -404,33 +413,55 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       </Box>
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.domains')}</Typography>
-        <Box sx={{ position: 'relative' }}>
-          <TextField
-            type="text"
-            size="small"
-            value={domainInput}
-            onChange={(e) => setDomainInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddDomain())}
-            placeholder={t('rules.form.domain_placeholder')}
-            fullWidth
-            sx={{ '& .MuiOutlinedInput-root': { ...inputRootSx, pr: 6 } }}
-          />
-          <IconButton
-            type="button"
-            size="small"
-            onClick={handleAddDomain}
-            aria-label={t('rules.form.add_domain')}
-            sx={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', bgcolor: 'primary.main', color: 'primary.contrastText', boxShadow: 3, p: 1, '&:hover': { bgcolor: 'primary.dark' } }}
-          >
-            <Plus size={20} />
-          </IconButton>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.domains')}</Typography>
+            {(domainEntries.length !== visibleDomains.length) && (
+              <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 'bold' }}>
+                {t('rules.form.domain_filter_count', { shown: String(visibleDomains.length), total: String(domainEntries.length) })}
+              </Typography>
+            )}
+          </Box>
+          <Box sx={{ position: 'relative' }}>
+            <TextField
+              type="text"
+              size="small"
+              value={domainInput}
+              onChange={(e) => setDomainInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddDomain())}
+              placeholder={t('rules.form.domain_placeholder')}
+              fullWidth
+              sx={{ '& .MuiOutlinedInput-root': { ...inputRootSx, pr: 6 } }}
+            />
+            <IconButton
+              type="button"
+              size="small"
+              onClick={handleAddDomain}
+              aria-label={t('rules.form.add_domain')}
+              sx={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', bgcolor: 'primary.main', color: 'primary.contrastText', boxShadow: 3, p: 1, '&:hover': { bgcolor: 'primary.dark' } }}
+            >
+              <Plus size={20} />
+            </IconButton>
+          </Box>
+          {domainEntries.length >= 8 && (
+            <TextField
+              type="text"
+              size="small"
+              value={domainFilter}
+              onChange={(e) => setDomainFilter(e.target.value)}
+              placeholder={t('rules.form.domain_filter')}
+              fullWidth
+              sx={{ '& .MuiOutlinedInput-root': inputRootSx }}
+            />
+          )}
         </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, maxHeight: 120, overflowY: 'auto', p: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
-          {(!formData.domains || formData.domains.length === 0) ? (
+          {(domainEntries.length === 0) ? (
             <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary', fontStyle: 'italic', px: 1 }}>{t('rules.form.no_domains')}</Typography>
+          ) : (visibleDomains.length === 0) ? (
+            <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary', fontStyle: 'italic', px: 1 }}>{t('rules.form.domain_filter_empty')}</Typography>
           ) : (
-            formData.domains.map((d: any, i: number) => (
+            visibleDomains.map(({ d, i }) => (
               <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '999px', boxShadow: 1, transition: 'all 0.2s', '&:hover': { borderColor: 'error.main' } }}>
                 <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 'bold' }}>{d}</Typography>
                 <IconButton type="button" size="small" onClick={() => handleRemoveDomain(i)} aria-label={t('rules.form.remove_domain')} sx={{ p: 0.25, color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
