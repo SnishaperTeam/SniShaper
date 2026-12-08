@@ -15,6 +15,7 @@ import {
   History,
   Search,
   RefreshCw,
+  Copy,
   Wifi
 } from '../lib/icons';
 import {
@@ -109,6 +110,8 @@ const Evolution: React.FC = () => {
   const [isOperating, setIsOperating] = useState(false);
   const [candidateIPs, setCandidateIPs] = useState<string>('');
   const [isResolving, setIsResolving] = useState(false);
+  const [frontingSNIs, setFrontingSNIs] = useState<string>('');
+  const [appliedRuleIds, setAppliedRuleIds] = useState<Set<string>>(new Set());
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [selectedRule, setSelectedRule] = useState<TempRule | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
@@ -192,6 +195,10 @@ const Evolution: React.FC = () => {
     toast.success(t('evolution.random_ips_success', { count: added.length }));
   };
 
+  // 解析域前置 SNI 输入：逗号 / 空白分隔，留空使用默认候选。
+  const parseFrontingSNIs = () =>
+    frontingSNIs.split(/[\s,，]+/).map(s => s.trim()).filter(s => s.length > 0);
+
   const handleStartTest = async () => {
     const domainList = domains.split('\n').map(d => d.trim()).filter(d => d.length > 0);
 
@@ -201,12 +208,13 @@ const Evolution: React.FC = () => {
     }
 
     const candidateList = parseCandidateIPs();
+    const frontingSNIList = parseFrontingSNIs();
     setIsOperating(true);
     setIsRunning(true);
     setProgress({ current: 0, total: domainList.length });
 
     try {
-      await StartEvolutionTest(domainList, enableIPv6, candidateList);
+      await StartEvolutionTest(domainList, enableIPv6, candidateList, frontingSNIList);
       toast.success(t('evolution.start_success', { count: domainList.length }));
     } catch (error: any) {
       toast.error(t('evolution.start_failed', { error: error?.message || error }));
@@ -235,7 +243,9 @@ const Evolution: React.FC = () => {
     if (!selectedRule) return;
     try {
       await ApplyEvolutionRule(selectedRule.id);
-      setTempRules(prev => prev.filter(r => r.id !== selectedRule.id));
+      // 后端按 mode+域名 upsert 且保留临时规则；本地标记已应用，允许再次转换覆盖。
+      setAppliedRuleIds(prev => new Set(prev).add(selectedRule.id));
+      setTempRules(prev => prev.map(r => (r.id === selectedRule.id ? { ...r, is_applied: true } : r)));
       toast.success(t('evolution.convert_success', { name: selectedRule.name }));
       setShowRuleModal(false);
       setSelectedRule(null);
@@ -498,6 +508,21 @@ const Evolution: React.FC = () => {
                     <Button variant="outlined" size="small" startIcon={<RefreshCw size={14} />} onClick={handleRandomIPs} disabled={isRunning || ipCount === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
                       {t('evolution.random_ips')}
                     </Button>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<Copy size={14} />}
+                      disabled={ipCount === 0}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(candidateIPs).then(
+                          () => toast.success(t('evolution.ips_copied', { count: ipCount })),
+                          () => toast.error(t('evolution.copy_failed'))
+                        );
+                      }}
+                      sx={{ fontWeight: 900, borderRadius: 1.5 }}
+                    >
+                      {t('evolution.copy_ips')}
+                    </Button>
                   </Box>
                 </Box>
                 <TextField
@@ -513,6 +538,27 @@ const Evolution: React.FC = () => {
                 />
                 <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                   {t('evolution.ip_hint')}
+                </Typography>
+              </Box>
+
+              <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+                    <Shield size={14} />
+                  </Box>
+                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.fronting_sni')}</Typography>
+                </Box>
+                <TextField
+                  fullWidth
+                  value={frontingSNIs}
+                  onChange={(e) => setFrontingSNIs(e.target.value)}
+                  placeholder={t('evolution.fronting_sni_placeholder')}
+                  disabled={isRunning}
+                  slotProps={{ input: { sx: { fontSize: '0.875rem' } } }}
+                  sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'action.hover', borderRadius: 1.5 } }}
+                />
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  {t('evolution.fronting_sni_hint')}
                 </Typography>
               </Box>
 
@@ -567,12 +613,13 @@ const Evolution: React.FC = () => {
                       <Typography variant="caption" color="text.secondary" sx={{ bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 0.75 }}>{tempRules.length}</Typography>
                     </Box>
                     <Typography variant="caption" color="text.secondary">
-                      {t('evolution.applied_count', { applied: tempRules.filter(r => r.is_applied).length, total: tempRules.length })}
+                      {t('evolution.applied_count', { applied: tempRules.filter(r => r.is_applied || appliedRuleIds.has(r.id)).length, total: tempRules.length })}
                     </Typography>
                   </Box>
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     {tempRules.map((rule) => {
                       const mc = getMethodColors(rule.method);
+                      const ruleApplied = rule.is_applied || appliedRuleIds.has(rule.id);
                       return (
                         <Box key={rule.id} sx={{ p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5, transition: 'all 0.2s', '&:hover': { borderColor: (theme) => alpha(theme.palette.primary.main, 0.3), boxShadow: 2 } }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -585,7 +632,7 @@ const Evolution: React.FC = () => {
                                 <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: mc.color, bgcolor: mc.bg, borderColor: mc.border }}>
                                   {getMethodLabel(rule.method)}
                                 </Typography>
-                                {rule.is_applied && (
+                                {ruleApplied && (
                                   <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: 'success.main', bgcolor: 'rgba(34,197,94,0.1)', borderColor: 'rgba(34,197,94,0.2)', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
                                     <CheckSquare size={12} />
                                     {t('evolution.applied')}
@@ -602,11 +649,9 @@ const Evolution: React.FC = () => {
                                 )}
                               </Box>
                             </Box>
-                            {!rule.is_applied && (
-                              <Button size="small" startIcon={<ArrowForward size={12} />} onClick={() => handleApplyRule(rule)} sx={{ fontSize: 12, fontWeight: 900, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.2) } }}>
-                                {t('evolution.convert_to_rule')}
-                              </Button>
-                            )}
+                            <Button size="small" startIcon={<ArrowForward size={12} />} onClick={() => handleApplyRule(rule)} sx={{ fontSize: 12, fontWeight: 900, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.2) } }}>
+                              {ruleApplied ? t('evolution.reapply_rule') : t('evolution.convert_to_rule')}
+                            </Button>
                           </Box>
                         </Box>
                       );

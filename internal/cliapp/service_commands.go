@@ -237,7 +237,7 @@ func opEvolution(args []string, out cmdOut) int {
 		if c := opRequireService(out); c == nil {
 			return 1
 		}
-		if _, err := a.StartEvolutionTest(domains, enableIPv6, nil); err != nil {
+		if _, err := a.StartEvolutionTest(domains, enableIPv6, nil, nil); err != nil {
 			out("启动进化测试失败: " + err.Error())
 			return 1
 		}

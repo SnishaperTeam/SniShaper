@@ -77,7 +77,8 @@ func (a *App) ResolveEvolutionIPs(domains []string, enableIPv6 bool) ([]string, 
 // StartEvolutionTest 启动进化模式测试任务，并在后台轮询任务状态，
 // 通过 evolution:progress / evolution:complete 事件向前端推送进度与结果。
 // candidateIPs 非空时测试跳过 DNS 解析，直接探测这些候选 IP。
-func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool, candidateIPs []string) (map[string]interface{}, error) {
+// domainFrontingSNIs 非空时覆盖默认的域前置 SNI 候选列表。
+func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool, candidateIPs []string, domainFrontingSNIs []string) (map[string]interface{}, error) {
 	a.appendLog("[Evolution] 开始进化模式测试")
 
 	config := evolution.DefaultTestConfig()
@@ -86,6 +87,16 @@ func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool, candidateIPs
 		if s := strings.TrimSpace(raw); s != "" {
 			config.CandidateIPs = append(config.CandidateIPs, s)
 		}
+	}
+	var snis []string
+	for _, raw := range domainFrontingSNIs {
+		if s := strings.TrimSpace(raw); s != "" {
+			snis = append(snis, s)
+		}
+	}
+	if len(snis) > 0 {
+		config.DomainFrontingSNIs = snis
+		a.appendLog(fmt.Sprintf("[Evolution] 自定义域前置 SNI: %d 个", len(snis)))
 	}
 	if len(config.CandidateIPs) > 0 {
 		a.appendLog(fmt.Sprintf("[Evolution] 使用手动指定 IP 列表: %d 个", len(config.CandidateIPs)))
@@ -179,8 +190,9 @@ func (a *App) StopEvolutionTest() error {
 	return nil
 }
 
-// ApplyEvolutionRule 把进化测试生成的临时规则转换为站点组规则并写入配置，
-// 成功后从临时规则列表中移除。
+// ApplyEvolutionRule 把进化测试生成的临时规则转换为站点组规则并写入配置。
+// 按 mode + 域名集合与现有站点组匹配：命中则原位更新（保留其 ID），否则新增。
+// 临时规则保留不删，允许用户到规则页编辑坏配置后回到此处再次转换。
 func (a *App) ApplyEvolutionRule(ruleID string) error {
 	a.appendLog("[Evolution] 应用规则: " + ruleID)
 
@@ -204,11 +216,51 @@ func (a *App) ApplyEvolutionRule(ruleID string) error {
 		return fmt.Errorf("failed to unmarshal site group: %v", err)
 	}
 
-	if err := a.ruleManager.AddSiteGroup(siteGroup); err != nil {
+	if existing, found := a.findSiteGroupByKey(siteGroup.Mode, siteGroup.Domains); found {
+		siteGroup.ID = existing.ID
+		if err := a.ruleManager.UpdateSiteGroup(siteGroup); err != nil {
+			return fmt.Errorf("failed to update site group: %v", err)
+		}
+	} else if err := a.ruleManager.AddSiteGroup(siteGroup); err != nil {
 		return fmt.Errorf("failed to add site group: %v", err)
 	}
 
-	a.evolutionTester.MarkRuleApplied(ruleID)
 	a.appendLog("[Evolution] 规则已成功应用: " + ruleID)
 	return nil
+}
+
+// findSiteGroupByKey 按 mode + 域名集合（忽略顺序与大小写）查找现有站点组。
+func (a *App) findSiteGroupByKey(mode string, domains []string) (proxy.SiteGroup, bool) {
+	target := normalizeDomainSet(domains)
+	for _, sg := range a.ruleManager.GetSiteGroups() {
+		if sg.Mode != mode {
+			continue
+		}
+		if sameDomainSet(target, normalizeDomainSet(sg.Domains)) {
+			return sg, true
+		}
+	}
+	return proxy.SiteGroup{}, false
+}
+
+func normalizeDomainSet(domains []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(domains))
+	for _, d := range domains {
+		if trimmed := strings.TrimSpace(strings.ToLower(d)); trimmed != "" {
+			set[trimmed] = struct{}{}
+		}
+	}
+	return set
+}
+
+func sameDomainSet(a, b map[string]struct{}) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for d := range a {
+		if _, ok := b[d]; !ok {
+			return false
+		}
+	}
+	return true
 }

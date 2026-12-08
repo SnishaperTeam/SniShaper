@@ -350,7 +350,7 @@ internal class EngineBridge(private val webView: WebView) {
 
             // ---- evolution -------------------------------------------
             "StartEvolutionTest" -> {
-                app.startEvolutionTest(a.stringList(0).toString(), a.bool(1), a.stringList(2).toString())
+                app.startEvolutionTest(a.stringList(0).toString(), a.bool(1), a.stringList(2).toString(), a.stringList(3).toString())
                 parse(app.getEvolutionStatusJSON())
             }
             "StopEvolutionTest" -> { app.stopEvolutionTest(); null }

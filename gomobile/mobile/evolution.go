@@ -18,7 +18,9 @@ import (
 // StartEvolutionTest starts an asynchronous domain evolution run.
 // candidateIPsJSON is a JSON array of IPs; when non-empty the run probes
 // exactly those candidates instead of the DNS results.
-func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool, candidateIPsJSON string) (err error) {
+// domainFrontingSNIsJSON is a JSON array of SNI hosts; when non-empty it
+// overrides the default domain-fronting candidates.
+func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool, candidateIPsJSON string, domainFrontingSNIsJSON string) (err error) {
 	defer recoverError(&err)
 
 	var domains []string
@@ -29,6 +31,12 @@ func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool, candidateI
 	if trimmed := strings.TrimSpace(candidateIPsJSON); trimmed != "" && trimmed != "[]" {
 		if err := json.Unmarshal([]byte(trimmed), &candidateIPs); err != nil {
 			return fmt.Errorf("parse candidate IPs: %w", err)
+		}
+	}
+	var domainFrontingSNIs []string
+	if trimmed := strings.TrimSpace(domainFrontingSNIsJSON); trimmed != "" && trimmed != "[]" {
+		if err := json.Unmarshal([]byte(trimmed), &domainFrontingSNIs); err != nil {
+			return fmt.Errorf("parse domain fronting SNIs: %w", err)
 		}
 	}
 	clean := make([]string, 0, len(domains))
@@ -79,6 +87,15 @@ func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool, candidateI
 		if s := strings.TrimSpace(raw); s != "" {
 			cfg.CandidateIPs = append(cfg.CandidateIPs, s)
 		}
+	}
+	var snis []string
+	for _, raw := range domainFrontingSNIs {
+		if s := strings.TrimSpace(raw); s != "" {
+			snis = append(snis, s)
+		}
+	}
+	if len(snis) > 0 {
+		cfg.DomainFrontingSNIs = snis
 	}
 	task, err := tester.StartTest(clean, cfg)
 	if err != nil {
@@ -227,6 +244,9 @@ func (a *App) GetEvolutionStatusJSON() (out string) {
 }
 
 // ApplyEvolutionRule applies one generated rule to the site group list.
+// An existing group with the same mode + domain set is updated in place
+// (keeping its ID); otherwise a new group is added. The temp rule is kept
+// so the user can re-apply after editing the group elsewhere.
 func (a *App) ApplyEvolutionRule(ruleID string) (err error) {
 	defer recoverError(&err)
 
@@ -263,11 +283,52 @@ func (a *App) ApplyEvolutionRule(ruleID string) (err error) {
 	if err := sanitizeSiteGroupForWrite(&group); err != nil {
 		return err
 	}
-	if err := rm.AddSiteGroup(group); err != nil {
+	if existing, found := findSiteGroupByKey(rm, group.Mode, group.Domains); found {
+		group.ID = existing.ID
+		if err := rm.UpdateSiteGroup(group); err != nil {
+			return err
+		}
+	} else if err := rm.AddSiteGroup(group); err != nil {
 		return err
 	}
-	tester.MarkRuleApplied(rule.ID)
 	a.afterConfigChangedLocked()
 	a.dispatchLog("[evolution] applied " + string(rule.Method) + " rule for " + rule.Domain)
 	return nil
+}
+
+// findSiteGroupByKey finds an existing site group by mode + domain set
+// (order- and case-insensitive).
+func findSiteGroupByKey(rm *proxy.RuleManager, mode string, domains []string) (proxy.SiteGroup, bool) {
+	target := normalizeDomainSet(domains)
+	for _, sg := range rm.GetSiteGroups() {
+		if sg.Mode != mode {
+			continue
+		}
+		if sameDomainSet(target, normalizeDomainSet(sg.Domains)) {
+			return sg, true
+		}
+	}
+	return proxy.SiteGroup{}, false
+}
+
+func normalizeDomainSet(domains []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(domains))
+	for _, d := range domains {
+		if trimmed := strings.TrimSpace(strings.ToLower(d)); trimmed != "" {
+			set[trimmed] = struct{}{}
+		}
+	}
+	return set
+}
+
+func sameDomainSet(a, b map[string]struct{}) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for d := range a {
+		if _, ok := b[d]; !ok {
+			return false
+		}
+	}
+	return true
 }
