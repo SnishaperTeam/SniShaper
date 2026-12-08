@@ -372,7 +372,10 @@
       "placeholder_suffixes": "One suffix per line, e.g.\n.github.com\n.cloudfront.net",
       "placeholder_spki": "One Base64 fingerprint per line",
       "placeholder_mapped": "e.g. github-com.mapped",
-      "manual_ech": "Manually configured ECH"
+      "manual_ech": "Manually configured ECH",
+      "domain_filter": "Search domains / IPs…",
+      "domain_filter_empty": "No matches",
+      "domain_filter_count": "{shown} / {total}"
     },
     "modes": {
       "mitm": "Modify SNI or inject ECH config",
@@ -467,6 +470,13 @@
     "rule_enabled": "Enabled \"{name}\"",
     "rule_disabled": "Disabled \"{name}\"",
     "toggle_failed": "Failed to toggle rule",
+    "import_rules": "Import",
+    "import_profile_name": "Profile name",
+    "import_profile_hint": "Imported rules will be saved as a new profile without touching the current config; enable it under \"Subscriptions → Profiles\".",
+    "import_confirm": "Import",
+    "import_success": "Imported as profile \"{name}\"",
+    "import_success_hint": "Enable it under \"Profiles\" on the Subscriptions page",
+    "import_failed": "Import failed",
     "merge_config": "Merge",
     "merge_hint": "New rules will be merged into the current config; resolve each conflict by picking a side.",
     "merge_summary_preview": "{added} new, {conflicts} conflict(s)",

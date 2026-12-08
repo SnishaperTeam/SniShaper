@@ -372,7 +372,10 @@
       "placeholder_suffixes": "每行一个后缀，例如\n.github.com\n.cloudfront.net",
       "placeholder_spki": "每行一个 Base64 指纹",
       "placeholder_mapped": "例如: github-com.mapped",
-      "manual_ech": "手动配置 ECH"
+      "manual_ech": "手动配置 ECH",
+      "domain_filter": "搜索域名 / IP…",
+      "domain_filter_empty": "无匹配项",
+      "domain_filter_count": "{shown} / {total}"
     },
     "modes": {
       "mitm": "修改 SNI 或注入 ECH 配置",
@@ -467,6 +470,13 @@
     "rule_enabled": "已启用「{name}」",
     "rule_disabled": "已禁用「{name}」",
     "toggle_failed": "规则开关切换失败",
+    "import_rules": "导入",
+    "import_profile_name": "配置文件名称",
+    "import_profile_hint": "导入的规则将保存为一个新的配置文件，不会影响当前配置；启用请在「订阅 → 配置文件」中切换。",
+    "import_confirm": "导入",
+    "import_success": "已导入为配置文件「{name}」",
+    "import_success_hint": "请在订阅页的「配置文件」中选择启用",
+    "import_failed": "导入失败",
     "merge_config": "合并",
     "merge_hint": "新规则将直接并入当前配置；冲突项请逐条选择保留哪边。",
     "merge_summary_preview": "新增 {added} 条，冲突 {conflicts} 条",
