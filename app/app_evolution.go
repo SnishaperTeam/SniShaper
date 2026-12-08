@@ -1,8 +1,10 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/SnishaperTeam/snishaper-core/evolution"
@@ -31,13 +33,63 @@ func (a *App) ensureEvolutionTester() *evolution.Tester {
 	return a.evolutionTester
 }
 
+// ResolveEvolutionIPs 解析域名列表的 IP（复用代理的 DoH 解析器），返回去重后的
+// IP 列表。enableIPv6 为 false 时仅返回 IPv4 候选，与测试时的过滤行为一致。
+// 单个域名解析失败时跳过并记录日志；全部失败时返回错误。
+func (a *App) ResolveEvolutionIPs(domains []string, enableIPv6 bool) ([]string, error) {
+	a.appendLog(fmt.Sprintf("[Evolution] 查询 IP: %d 个域名", len(domains)))
+
+	resolver := a.proxyServer.GetDoHResolver()
+	seen := make(map[string]struct{})
+	ips := make([]string, 0)
+	for _, domain := range domains {
+		domain = strings.TrimSpace(domain)
+		if domain == "" {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		resolved, err := resolver.ResolveIPAddrs(ctx, domain)
+		cancel()
+		if err != nil {
+			a.appendLog("[Evolution] 解析 " + domain + " 失败: " + err.Error())
+			continue
+		}
+		for _, ip := range resolved {
+			if !enableIPv6 && ip.To4() == nil {
+				continue
+			}
+			s := ip.String()
+			if _, ok := seen[s]; ok {
+				continue
+			}
+			seen[s] = struct{}{}
+			ips = append(ips, s)
+		}
+	}
+
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("未解析到任何 IP")
+	}
+	a.appendLog(fmt.Sprintf("[Evolution] 查询到 %d 个 IP", len(ips)))
+	return ips, nil
+}
+
 // StartEvolutionTest 启动进化模式测试任务，并在后台轮询任务状态，
 // 通过 evolution:progress / evolution:complete 事件向前端推送进度与结果。
-func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool) (map[string]interface{}, error) {
+// candidateIPs 非空时测试跳过 DNS 解析，直接探测这些候选 IP。
+func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool, candidateIPs []string) (map[string]interface{}, error) {
 	a.appendLog("[Evolution] 开始进化模式测试")
 
 	config := evolution.DefaultTestConfig()
 	config.EnableIPv6 = enableIPv6
+	for _, raw := range candidateIPs {
+		if s := strings.TrimSpace(raw); s != "" {
+			config.CandidateIPs = append(config.CandidateIPs, s)
+		}
+	}
+	if len(config.CandidateIPs) > 0 {
+		a.appendLog(fmt.Sprintf("[Evolution] 使用手动指定 IP 列表: %d 个", len(config.CandidateIPs)))
+	}
 
 	tester := a.ensureEvolutionTester()
 	task, err := tester.StartTest(domains, config)

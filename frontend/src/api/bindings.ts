@@ -244,7 +244,8 @@ export const InstallUpdateAsset = (localPath: string) => appCall('InstallUpdateA
 export const OpenURL = (url: string) => appCall('OpenURL', url);
 
 // Evolution Mode API
-export const StartEvolutionTest = (domains: string[], enableIPv6: boolean) => appCall('StartEvolutionTest', domains, enableIPv6);
+export const StartEvolutionTest = (domains: string[], enableIPv6: boolean, candidateIPs: string[]) => appCall('StartEvolutionTest', domains, enableIPv6, candidateIPs);
+export const ResolveEvolutionIPs = (domains: string[], enableIPv6: boolean) => appCall('ResolveEvolutionIPs', domains, enableIPv6);
 export const StopEvolutionTest = () => appCall('StopEvolutionTest');
 export const ApplyEvolutionRule = (ruleId: string) => appCall('ApplyEvolutionRule', ruleId);
 export const GetEvolutionTestStatus = () => appCall('GetEvolutionTestStatus');

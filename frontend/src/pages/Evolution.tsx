@@ -13,6 +13,8 @@ import {
   FileText,
   CheckSquare,
   History,
+  Search,
+  RefreshCw,
   Wifi
 } from '../lib/icons';
 import {
@@ -20,6 +22,7 @@ import {
   StopEvolutionTest,
   ApplyEvolutionRule,
   GetEvolutionTestStatus,
+  ResolveEvolutionIPs,
   EventsOn
 } from '../api/bindings';
 import Modal from '../components/Modal';
@@ -104,6 +107,8 @@ const Evolution: React.FC = () => {
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [tempRules, setTempRules] = useState<TempRule[]>([]);
   const [isOperating, setIsOperating] = useState(false);
+  const [candidateIPs, setCandidateIPs] = useState<string>('');
+  const [isResolving, setIsResolving] = useState(false);
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [selectedRule, setSelectedRule] = useState<TempRule | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
@@ -128,6 +133,65 @@ const Evolution: React.FC = () => {
     return label === `evolution.steps.${key}` ? stepName.replace(/_/g, ' ') : label;
   };
 
+  // 解析候选 IP 文本框：每行一个，去空白行。
+  const parseCandidateIPs = () =>
+    candidateIPs.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+
+  const handleQueryIPs = async () => {
+    const domainList = domains.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+    if (domainList.length === 0) {
+      toast.error(t('evolution.empty_rules'));
+      return;
+    }
+    setIsResolving(true);
+    try {
+      const ips = (await ResolveEvolutionIPs(domainList, enableIPv6)) as string[];
+      setCandidateIPs((ips || []).join('\n'));
+      toast.success(t('evolution.query_ips_success', { count: (ips || []).length }));
+    } catch (error: any) {
+      toast.error(t('evolution.query_ips_failed', { error: error?.message || error }));
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  const handleRandomIPs = () => {
+    const lines = parseCandidateIPs();
+    const existing = new Set(lines);
+    const prefixes = new Set<string>();
+    const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+    for (const line of lines) {
+      const match = line.match(v4);
+      if (match && Number(match[1]) <= 255 && Number(match[2]) <= 255 && Number(match[3]) <= 255 && Number(match[4]) <= 255) {
+        prefixes.add(`${match[1]}.${match[2]}.${match[3]}`);
+      }
+    }
+    if (prefixes.size === 0) {
+      toast.error(t('evolution.random_ips_need_ipv4'));
+      return;
+    }
+    // 同网段随机生成候选：每个 /24 前缀生成 3 个未出现过的主机地址。
+    const added: string[] = [];
+    for (const prefix of prefixes) {
+      let generated = 0;
+      let attempts = 0;
+      while (generated < 3 && attempts < 60) {
+        attempts++;
+        const ip = `${prefix}.${1 + Math.floor(Math.random() * 254)}`;
+        if (existing.has(ip)) continue;
+        existing.add(ip);
+        added.push(ip);
+        generated++;
+      }
+    }
+    if (added.length === 0) {
+      toast.error(t('evolution.random_ips_full'));
+      return;
+    }
+    setCandidateIPs([...lines, ...added].join('\n'));
+    toast.success(t('evolution.random_ips_success', { count: added.length }));
+  };
+
   const handleStartTest = async () => {
     const domainList = domains.split('\n').map(d => d.trim()).filter(d => d.length > 0);
 
@@ -136,12 +200,13 @@ const Evolution: React.FC = () => {
       return;
     }
 
+    const candidateList = parseCandidateIPs();
     setIsOperating(true);
     setIsRunning(true);
     setProgress({ current: 0, total: domainList.length });
 
     try {
-      await StartEvolutionTest(domainList, enableIPv6);
+      await StartEvolutionTest(domainList, enableIPv6, candidateList);
       toast.success(t('evolution.start_success', { count: domainList.length }));
     } catch (error: any) {
       toast.error(t('evolution.start_failed', { error: error?.message || error }));
@@ -252,6 +317,7 @@ const Evolution: React.FC = () => {
   const failCount = results.filter(r => !r.reachable).length;
   const progressPercent = progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
   const domainCount = domains.split('\n').filter(d => d.trim().length > 0).length;
+  const ipCount = candidateIPs.split('\n').filter(s => s.trim().length > 0).length;
 
   const tabs = [
     { id: 'test' as TabType, label: t('evolution.tab_test'), icon: <Play size={16} />, count: undefined },
@@ -414,6 +480,40 @@ const Evolution: React.FC = () => {
                     )}
                   </Box>
                 )}
+              </Box>
+
+              <Box sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1, transition: 'box-shadow 0.3s', '&:hover': { boxShadow: 3 } }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+                    <Wifi size={14} />
+                  </Box>
+                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.ip_list')}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t('evolution.ip_count', { count: ipCount })}
+                  </Typography>
+                  <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Button variant="outlined" size="small" startIcon={isResolving ? <CircularProgress size={14} color="primary" /> : <Search size={14} />} onClick={handleQueryIPs} disabled={isResolving || isRunning || domainCount === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                      {t('evolution.query_ips')}
+                    </Button>
+                    <Button variant="outlined" size="small" startIcon={<RefreshCw size={14} />} onClick={handleRandomIPs} disabled={isRunning || ipCount === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                      {t('evolution.random_ips')}
+                    </Button>
+                  </Box>
+                </Box>
+                <TextField
+                  multiline
+                  rows={5}
+                  fullWidth
+                  value={candidateIPs}
+                  onChange={(e) => setCandidateIPs(e.target.value)}
+                  placeholder={t('evolution.ip_placeholder')}
+                  disabled={isRunning}
+                  slotProps={{ input: { sx: { fontSize: '0.875rem', p: 2 } } }}
+                  sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'action.hover', borderRadius: 1.5 } }}
+                />
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  {t('evolution.ip_hint')}
+                </Typography>
               </Box>
 
               <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>

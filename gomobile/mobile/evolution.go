@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -15,12 +16,20 @@ import (
 // applied now that the MITM/QUIC CA paths are available.
 
 // StartEvolutionTest starts an asynchronous domain evolution run.
-func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool) (err error) {
+// candidateIPsJSON is a JSON array of IPs; when non-empty the run probes
+// exactly those candidates instead of the DNS results.
+func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool, candidateIPsJSON string) (err error) {
 	defer recoverError(&err)
 
 	var domains []string
 	if err := json.Unmarshal([]byte(domainsJSON), &domains); err != nil {
 		return fmt.Errorf("parse domains: %w", err)
+	}
+	var candidateIPs []string
+	if trimmed := strings.TrimSpace(candidateIPsJSON); trimmed != "" && trimmed != "[]" {
+		if err := json.Unmarshal([]byte(trimmed), &candidateIPs); err != nil {
+			return fmt.Errorf("parse candidate IPs: %w", err)
+		}
 	}
 	clean := make([]string, 0, len(domains))
 	seen := make(map[string]struct{}, len(domains))
@@ -66,6 +75,11 @@ func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool) (err error
 	tester := evolution.NewTester(rm, srv, srv.GetDoHResolver(), router, a.appendLog)
 	cfg := evolution.DefaultTestConfig()
 	cfg.EnableIPv6 = enableIPv6
+	for _, raw := range candidateIPs {
+		if s := strings.TrimSpace(raw); s != "" {
+			cfg.CandidateIPs = append(cfg.CandidateIPs, s)
+		}
+	}
 	task, err := tester.StartTest(clean, cfg)
 	if err != nil {
 		a.mu.Lock()
@@ -88,6 +102,57 @@ func (a *App) StartEvolutionTest(domainsJSON string, enableIPv6 bool) (err error
 	}
 	go a.pollEvolution(poll, tester)
 	return nil
+}
+
+// ResolveEvolutionIPsJSON resolves the given domains via the DoH resolver and
+// returns a deduplicated JSON array of IP strings. When enableIPv6 is false
+// only IPv4 candidates are returned, matching the test-time filter.
+func (a *App) ResolveEvolutionIPsJSON(domainsJSON string, enableIPv6 bool) (out string, err error) {
+	defer recoverError(&err)
+
+	var domains []string
+	if err := json.Unmarshal([]byte(domainsJSON), &domains); err != nil {
+		return "", fmt.Errorf("parse domains: %w", err)
+	}
+
+	a.opMu.Lock()
+	defer a.opMu.Unlock()
+	_, srv, err := a.engineLocked()
+	if err != nil {
+		return "", err
+	}
+
+	resolver := srv.GetDoHResolver()
+	seen := make(map[string]struct{})
+	ips := make([]string, 0)
+	for _, domain := range domains {
+		domain = strings.TrimSpace(domain)
+		if domain == "" {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		resolved, rerr := resolver.ResolveIPAddrs(ctx, domain)
+		cancel()
+		if rerr != nil {
+			a.appendLog(fmt.Sprintf("[evolution] resolve %s failed: %v", domain, rerr))
+			continue
+		}
+		for _, ip := range resolved {
+			if !enableIPv6 && ip.To4() == nil {
+				continue
+			}
+			s := ip.String()
+			if _, ok := seen[s]; ok {
+				continue
+			}
+			seen[s] = struct{}{}
+			ips = append(ips, s)
+		}
+	}
+	if len(ips) == 0 {
+		return "", fmt.Errorf("no IPs resolved")
+	}
+	return marshalJSON(ips), nil
 }
 
 // pollEvolution pushes progress snapshots every 500 ms until the task ends.

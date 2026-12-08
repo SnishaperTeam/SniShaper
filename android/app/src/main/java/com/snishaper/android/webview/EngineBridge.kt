@@ -350,12 +350,13 @@ internal class EngineBridge(private val webView: WebView) {
 
             // ---- evolution -------------------------------------------
             "StartEvolutionTest" -> {
-                app.startEvolutionTest(a.stringList(0).toString(), a.bool(1))
+                app.startEvolutionTest(a.stringList(0).toString(), a.bool(1), a.stringList(2).toString())
                 parse(app.getEvolutionStatusJSON())
             }
             "StopEvolutionTest" -> { app.stopEvolutionTest(); null }
             "GetEvolutionTestStatus" -> parse(app.getEvolutionStatusJSON())
             "ApplyEvolutionRule" -> { app.applyEvolutionRule(a.string(0)); null }
+            "ResolveEvolutionIPs" -> parse(app.resolveEvolutionIPsJSON(a.stringList(0).toString(), a.bool(1)))
 
             // ---- CA (certmanager) ------------------------------------
             "InstallCA" -> { app.installCA(); null }
