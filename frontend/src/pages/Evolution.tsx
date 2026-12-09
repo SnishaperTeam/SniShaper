@@ -44,6 +44,8 @@ interface TestResult {
   method?: string;
   resolved_ips?: string[];
   best_ip?: string;
+  success_ips?: string[];
+  nat64_source_ip?: string;
   is_cloudflare: boolean;
   delay: number;
   error?: string;
@@ -139,6 +141,14 @@ const Evolution: React.FC = () => {
   // 解析候选 IP 文本框：每行一个，去空白行。
   const parseCandidateIPs = () =>
     candidateIPs.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+
+  // 复制单个 IP（结果区的 IP 均可点击复制）。
+  const copyText = (text: string) => {
+    navigator.clipboard?.writeText(text).then(
+      () => toast.success(t('evolution.ip_copied')),
+      () => toast.error(t('evolution.copy_failed'))
+    );
+  };
 
   const handleQueryIPs = async () => {
     const domainList = domains.split('\n').map(d => d.trim()).filter(d => d.length > 0);
@@ -736,14 +746,37 @@ const Evolution: React.FC = () => {
                                   </Typography>
                                 )}
                               </Box>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5, flexWrap: 'wrap' }}>
                                 {result.reachable ? (
                                   <>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
                                       <History size={12} />
                                       <Typography variant="caption" color="text.secondary" sx={{ py: 0.25, outline: '1px solid transparent' }}>{t('evolution.delay', { ms: Math.round(result.delay / 1000000) })}</Typography>
                                     </Box>
-                                    {result.best_ip && <Typography variant="caption" color="text.secondary" sx={{ py: 0.25, outline: '1px solid transparent' }}>{result.best_ip}</Typography>}
+                                    {result.best_ip && (
+                                      <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        onClick={() => copyText(result.best_ip!)}
+                                        title={t('evolution.copy_ip')}
+                                        sx={{ py: 0.25, cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
+                                      >
+                                        {result.best_ip}
+                                      </Typography>
+                                    )}
+                                    {result.nat64_source_ip && (
+                                      <Typography variant="caption" color="text.secondary" sx={{ py: 0.25 }}>
+                                        NAT64
+                                        <Box
+                                          component="span"
+                                          onClick={() => copyText(result.nat64_source_ip!)}
+                                          title={t('evolution.copy_ip')}
+                                          sx={{ cursor: 'pointer', ml: 0.5, '&:hover': { color: 'primary.main' } }}
+                                        >
+                                          ← {result.nat64_source_ip}
+                                        </Box>
+                                      </Typography>
+                                    )}
                                   </>
                                 ) : (
                                   result.error && <Typography variant="caption" sx={{ color: 'error.main' }}>{result.error}</Typography>
@@ -755,6 +788,23 @@ const Evolution: React.FC = () => {
                               {new Date(result.timestamp).toLocaleTimeString()}
                             </Typography>
                           </Box>
+
+                          {result.success_ips && result.success_ips.length > 0 && (
+                            <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+                              <Typography variant="caption" sx={{ mr: 0.5, fontWeight: 900, color: 'text.secondary' }}>{t('evolution.success_ips')}</Typography>
+                              {result.success_ips.map((ip) => (
+                                <Typography
+                                  key={ip}
+                                  variant="caption"
+                                  onClick={() => copyText(ip)}
+                                  title={t('evolution.copy_ip')}
+                                  sx={{ cursor: 'pointer', px: 1, py: 0.25, borderRadius: '999px', border: 1, borderColor: 'divider', bgcolor: 'action.hover', transition: 'all 0.15s', '&:hover': { color: 'primary.main', borderColor: (theme) => alpha(theme.palette.primary.main, 0.4) } }}
+                                >
+                                  {ip}
+                                </Typography>
+                              ))}
+                            </Box>
+                          )}
 
                           {result.step_results && result.step_results.length > 0 && (
                             <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>

@@ -3,7 +3,7 @@ module snishaper/gomobile
 go 1.27.4
 
 require (
-	github.com/SnishaperTeam/snishaper-core v0.9.1
+	github.com/SnishaperTeam/snishaper-core v0.9.2
 	github.com/sagernet/sing v0.9.6
 	github.com/sagernet/sing-tun v0.9.6
 )
