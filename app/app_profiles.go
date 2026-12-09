@@ -357,27 +357,7 @@ func (a *App) SwitchProfile(name string) error {
 // save dialog picks the destination; the written path is returned (empty
 // when the user cancels).
 func (a *App) ExportProfile(name string) (string, error) {
-	dir := profileDir(name)
-	if _, err := os.Stat(dir); err != nil {
-		return "", fmt.Errorf("profile %q does not exist", name)
-	}
-	settings, err := os.ReadFile(filepath.Join(dir, "settings.json"))
-	if err != nil {
-		return "", err
-	}
-	rules, err := os.ReadFile(filepath.Join(dir, "rules.json"))
-	if err != nil {
-		return "", err
-	}
-	bundle := profileBundle{
-		Format:     profileBundleFormat,
-		Version:    profileBundleVersion,
-		Name:       name,
-		ExportedAt: time.Now().Format(time.RFC3339),
-		Settings:   json.RawMessage(settings),
-		Rules:      json.RawMessage(rules),
-	}
-	data, err := json.MarshalIndent(bundle, "", "  ")
+	data, err := a.buildProfileBundle(name)
 	if err != nil {
 		return "", err
 	}
@@ -389,6 +369,32 @@ func (a *App) ExportProfile(name string) (string, error) {
 		a.appendLog(fmt.Sprintf("[profiles] exported profile %q to %s", name, path))
 	}
 	return path, nil
+}
+
+// buildProfileBundle renders a stored profile as the portable bundle JSON
+// (shared by the GUI save-dialog export and tests).
+func (a *App) buildProfileBundle(name string) ([]byte, error) {
+	dir := profileDir(name)
+	if _, err := os.Stat(dir); err != nil {
+		return nil, fmt.Errorf("profile %q does not exist", name)
+	}
+	settings, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		return nil, err
+	}
+	rules, err := os.ReadFile(filepath.Join(dir, "rules.json"))
+	if err != nil {
+		return nil, err
+	}
+	bundle := profileBundle{
+		Format:     profileBundleFormat,
+		Version:    profileBundleVersion,
+		Name:       name,
+		ExportedAt: time.Now().Format(time.RFC3339),
+		Settings:   json.RawMessage(settings),
+		Rules:      json.RawMessage(rules),
+	}
+	return json.MarshalIndent(bundle, "", "  ")
 }
 
 // ImportProfile validates a profile bundle and, when valid, stores it as a

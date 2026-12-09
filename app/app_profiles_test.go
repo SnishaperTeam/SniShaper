@@ -135,10 +135,15 @@ func TestProfileLifecycle(t *testing.T) {
 		t.Fatalf("switch back to work: %v", err)
 	}
 
-	// Export + import round-trip through a bundle.
-	path, err := a.ExportProfile("work")
+	// Export + import round-trip through a bundle. The save dialog needs a
+	// live wails app, so the test drives the shared bundle builder directly.
+	data, err := a.buildProfileBundle("work")
 	if err != nil {
 		t.Fatalf("export: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "work.json")
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatal(err)
 	}
 	bundle, err := os.ReadFile(path)
 	if err != nil {
