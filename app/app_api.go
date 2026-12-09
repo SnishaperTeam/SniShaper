@@ -1088,6 +1088,7 @@ func (a *App) RefreshCloudflareIPPool() {
 
 		a.proxyServer.UpdateCloudflareIPPool(ips)
 		a.proxyServer.SetCFPoolFetchTime(time.Now())
+		a.ensureCFPoolRunning()
 		cfg.PreferredIPs = ips
 		_ = a.ruleManager.UpdateCloudflareConfig(cfg)
 		if a.core != nil {
@@ -1110,6 +1111,7 @@ func (a *App) ForceFetchCloudflareIPs() error {
 		a.appendLog(fmt.Sprintf("[success] 成功获取 %d 个 Cloudflare 优选 IP", len(ips)))
 		a.proxyServer.UpdateCloudflareIPPool(ips)
 		a.proxyServer.SetCFPoolFetchTime(time.Now())
+		a.ensureCFPoolRunning()
 		cfg.PreferredIPs = ips
 		_ = a.ruleManager.UpdateCloudflareConfig(cfg)
 		if a.core != nil {
@@ -1126,8 +1128,20 @@ func (a *App) RemoveInvalidCFIPs() error {
 	return nil
 }
 
+// ensureCFPoolRunning starts the CF pool when it exists but is stopped.
+// cfpool 的 spawnCheck 在 pool 未运行时直接返回：代理未启动、或 pool 在代理
+// 启动之后才被 UpdateCloudflareIPPool 创建（core 只在 ProxyServer.Start 里
+// Start 池）时，健康检查静默无效，测试按钮表现为"只有排序在动"（issue #223）。
+// Start 幂等：池已在运行时是 no-op。
+func (a *App) ensureCFPoolRunning() {
+	if pool := a.proxyServer.GetCFPool(); pool != nil {
+		pool.Start()
+	}
+}
+
 func (a *App) TriggerCFHealthCheck() error {
 	a.appendLog("[Cloudflare] Manual health check triggered...")
+	a.ensureCFPoolRunning()
 	a.proxyServer.TriggerCFHealthCheck()
 	return nil
 }

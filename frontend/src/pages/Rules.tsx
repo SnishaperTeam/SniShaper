@@ -3,7 +3,7 @@ import {
   Plus, Search, Filter, Edit, ExternalLink, Delete, Activity, Bolt, RefreshCcw, X, History, Monitor, Shield
 } from '../lib/icons';
 import {
-  GetSiteGroups, DeleteSiteGroup, ExportConfig, SaveFile, EventsOn, UpdateRules, GetSubscriptions,
+  GetSiteGroups, DeleteSiteGroup, SaveFile, EventsOn, UpdateRules, GetSubscriptions,
   GetRulesLayerInfo, RevertSiteGroupToUpstream, ExplainMatch, OpenURL,
   UpdateSiteGroup
 } from '../api/bindings';
@@ -294,11 +294,42 @@ const Rules: React.FC = () => {
     setPendingDeleteGroup(target || { id });
   };
   const handleRevert = (group: any) => setPendingRevertGroup(group);
+  // 导出/分享只导出当前界面显示的分组（搜索 + 模式 + 来源过滤之后），
+  // 结构与后端 ExportConfig 一致（issue #224）。
   const handleExport = async () => {
     try {
-      const cfg = await ExportConfig();
-      if (!cfg) return;
-      const path = await SaveFile(`snishaper-config-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`, cfg);
+      const toRule = (g: any) => ({
+        name: g.name || '',
+        website: g.website || '',
+        mode: g.mode || '',
+        enabled: g.enabled !== false,
+        domains: g.domains || [],
+        upstream: g.upstream || '',
+        upstreams: g.upstreams || [],
+        dns_mode: g.dns_mode || '',
+        sni_fake: g.sni_fake || '',
+        connect_policy: g.connect_policy || '',
+        sni_policy: g.sni_policy || '',
+        ech_enabled: !!g.ech_enabled,
+        ech_profile_id: g.ech_profile_id || '',
+        ech_domain: g.ech_domain || '',
+        use_cf_pool: !!g.use_cf_pool,
+        ip_pool: g.ip_pool || '',
+        cert_verify: g.cert_verify || {},
+        nat64_enabled: !!g.nat64_enabled,
+        nat64_profile_id: g.nat64_profile_id || '',
+      });
+      const mitm: any[] = [];
+      const trans: any[] = [];
+      filteredGroups.forEach((g) => {
+        (normalizeMode(g.mode) === 'mitm' ? mitm : trans).push(toRule(g));
+      });
+      const cfg: Record<string, unknown> = {
+        exported: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      };
+      if (mitm.length > 0) cfg.mitm = { version: '1.0', type: 'mitm', rules: mitm };
+      if (trans.length > 0) cfg.transparent = { version: '1.0', type: 'transparent', rules: trans };
+      const path = await SaveFile(`snishaper-config-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`, JSON.stringify(cfg, null, 2));
       if (path) toast.success(t('rules.export_success'));
     } catch (err: any) {
       toast.error(t('rules.export_failed'), String(err?.message || err || ''));
@@ -380,22 +411,23 @@ const Rules: React.FC = () => {
   };
 
   const OTHERS_KEY = 'Others';
+  const filteredGroups = React.useMemo(() => groups.filter(g => {
+    const haystack = ((g.name || '') + (g.website || '') + (g.domains || []).join('')).toLowerCase();
+    const matchesSearch = haystack.includes(search.toLowerCase());
+    const matchesMode = filterMode === 'ALL' || getEffectiveMode(g) === filterMode;
+    const layer = layerInfo?.site_group_layers?.[g.id];
+    const matchesSource =
+      sourceFilter === 'all'
+        ? true
+        : sourceFilter === 'default'
+          ? layer !== 'override' && layer !== 'user'
+          : layer === sourceFilter;
+    return matchesSearch && matchesMode && matchesSource;
+  }), [groups, search, filterMode, sourceFilter, layerInfo]);
+
   const groupedResults = React.useMemo(() => {
-    const filtered = groups.filter(g => {
-      const haystack = ((g.name || '') + (g.website || '') + (g.domains || []).join('')).toLowerCase();
-      const matchesSearch = haystack.includes(search.toLowerCase());
-      const matchesMode = filterMode === 'ALL' || getEffectiveMode(g) === filterMode;
-      const layer = layerInfo?.site_group_layers?.[g.id];
-      const matchesSource =
-        sourceFilter === 'all'
-          ? true
-          : sourceFilter === 'default'
-            ? layer !== 'override' && layer !== 'user'
-            : layer === sourceFilter;
-      return matchesSearch && matchesMode && matchesSource;
-    });
     const groups_map: Record<string, any[]> = {};
-    filtered.forEach(item => {
+    filteredGroups.forEach(item => {
       const key = item.website || OTHERS_KEY;
       if (!groups_map[key]) groups_map[key] = [];
       groups_map[key].push(item);
@@ -405,7 +437,7 @@ const Rules: React.FC = () => {
       if (b === OTHERS_KEY) return -1;
       return a.localeCompare(b);
     }).map(key => ({ title: key === OTHERS_KEY ? t('rules.display.others') : key, items: groups_map[key] }));
-  }, [groups, search, filterMode, sourceFilter, layerInfo, t]);
+  }, [filteredGroups, t]);
 
   return (
     <Box sx={{ pt: 2, width: '100%', flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
