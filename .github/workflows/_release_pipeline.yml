@@ -2149,7 +2149,8 @@ jobs:
         continue-on-error: true
         shell: pwsh
         env:
-          NOTICE_ADMIN_TOKEN: ${{ secrets.NOTICE_ADMIN_TOKEN }}
+          NOTICE_ADMIN_EMAIL: ${{ secrets.NOTICE_ADMIN_EMAIL }}
+          NOTICE_ADMIN_PASSWORD: ${{ secrets.NOTICE_ADMIN_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $base = 'https://jetcpp.ccwu.cc'
@@ -2207,10 +2208,13 @@ jobs:
             pinned = $false
           }
           $noticeJson = $notice | ConvertTo-Json -Depth 6
-          # Static-token auth (X-Admin-Token): the /api/admin/session login is
-          # blocked by a Cloudflare managed challenge on datacenter IPs, while
-          # /api/notices itself is reachable (the app fetches it directly).
-          $response = Invoke-RestMethod -Method Post -Uri "$base/api/notices?product=snishaper" -Headers @{ 'X-Admin-Token' = $env:NOTICE_ADMIN_TOKEN } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($noticeJson)) -TimeoutSec 30
+          # Admin-session auth: login for a JWT, then publish with a Bearer
+          # token. The static X-Admin-Token secret kept failing .NET header
+          # validation on runners (non-ASCII bytes in the stored secret).
+          $loginBody = @{ email = $env:NOTICE_ADMIN_EMAIL; password = $env:NOTICE_ADMIN_PASSWORD } | ConvertTo-Json
+          $login = Invoke-RestMethod -Method Post -Uri "$base/api/admin/session" -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($loginBody)) -TimeoutSec 30
+          if (-not $login.token) { throw 'admin login failed' }
+          $response = Invoke-RestMethod -Method Post -Uri "$base/api/notices?product=snishaper" -Headers @{ Authorization = "Bearer $($login.token)" } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($noticeJson)) -TimeoutSec 30
           if (-not $response.ok) { throw 'announcement publish failed' }
           Write-Host "::notice::announcement published for $tag (id release-$tag, link $link)"
 
