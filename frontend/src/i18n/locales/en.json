@@ -380,6 +380,7 @@
       "tls-rf": "TLS Fragmenting",
       "quic": "QUIC Fragment Obfuscation",
       "transparent": "No TLS decryption, pass-through",
+      "direct": "Direct relay, no TLS interception",
       "migration": "TLS 1.2 Session Resumption"
     },
     "cert_policy": {
@@ -388,6 +389,8 @@
     },
     "dns_options": {
       "default": "Default",
+      "system": "System DNS",
+      "system_desc": "Resolve via system DNS, DoH disabled",
       "prefer_ipv4": "Prefer IPv4",
       "prefer_ipv6": "Prefer IPv6",
       "ipv4_only": "IPv4 Only",

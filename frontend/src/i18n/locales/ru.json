@@ -380,6 +380,7 @@
       "tls-rf": "Фрагментация TLS",
       "quic": "Фрагментация QUIC",
       "transparent": "Без расшифровки TLS, прозрачный",
+      "direct": "Прямая передача без перехвата TLS",
       "migration": "Восстановление сессии TLS 1.2"
     },
     "cert_policy": {
@@ -388,6 +389,8 @@
     },
     "dns_options": {
       "default": "По умолчанию",
+      "system": "Системный DNS",
+      "system_desc": "Разрешение через системный DNS, DoH отключён",
       "prefer_ipv4": "Приоритет IPv4",
       "prefer_ipv6": "Приоритет IPv6",
       "ipv4_only": "Только IPv4",

@@ -108,11 +108,13 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     { id: 'tls-rf', label: t('rules.display.fragment'), icon: <Monitor size={14} />, desc: t('rules.modes.tls-rf') },
     { id: 'quic', label: 'QUIC', icon: <Bolt size={14} />, desc: t('rules.modes.quic') },
     { id: 'transparent', label: t('rules.display.transparent'), icon: <Monitor size={14} />, desc: t('rules.modes.transparent') },
+    { id: 'direct', label: t('rules.display.direct'), icon: <Globe size={14} />, desc: t('rules.modes.direct') },
     { id: 'migration', label: t('rules.display.migration'), icon: <Globe size={14} />, desc: t('rules.modes.migration') }
   ];
 
   const DNS_OPTIONS = [
     { id: '', label: t('rules.dns_options.default'), desc: '' },
+    { id: 'system', label: t('rules.dns_options.system'), desc: t('rules.dns_options.system_desc') },
     { id: 'prefer_ipv4', label: t('rules.dns_options.prefer_ipv4'), desc: t('rules.dns_options.prefer_ipv4') },
     { id: 'prefer_ipv6', label: t('rules.dns_options.prefer_ipv6'), desc: t('rules.dns_options.prefer_ipv6') },
     { id: 'ipv4_only', label: t('rules.dns_options.ipv4_only'), desc: t('rules.dns_options.ipv4_only') },
@@ -192,7 +194,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     const split = domainInput.split(/[\s,;]+/).filter(Boolean);
     setFormData((prev: any) => ({
       ...prev,
-      domains: [...new Set([...(prev.domains || []), ...split])]
+      domains: [...new Set([...split, ...(prev.domains || [])])]
     }));
     setDomainInput('');
   };
@@ -443,17 +445,15 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
               <Plus size={20} />
             </IconButton>
           </Box>
-          {domainEntries.length >= 8 && (
-            <TextField
-              type="text"
-              size="small"
-              value={domainFilter}
-              onChange={(e) => setDomainFilter(e.target.value)}
-              placeholder={t('rules.form.domain_filter')}
-              fullWidth
-              sx={{ '& .MuiOutlinedInput-root': inputRootSx }}
-            />
-          )}
+          <TextField
+            type="text"
+            size="small"
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+            placeholder={t('rules.form.domain_filter')}
+            fullWidth
+            sx={{ '& .MuiOutlinedInput-root': inputRootSx }}
+          />
         </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, maxHeight: 120, overflowY: 'auto', p: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
           {(domainEntries.length === 0) ? (

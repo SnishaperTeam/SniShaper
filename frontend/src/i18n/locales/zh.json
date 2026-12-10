@@ -380,6 +380,7 @@
       "tls-rf": "TLS 分片",
       "quic": "QUIC 分片混淆",
       "transparent": "不解密 TLS，仅透传",
+      "direct": "直连中继，不拦截 TLS",
       "migration": "TLS 1.2 会话恢复"
     },
     "cert_policy": {
@@ -388,6 +389,8 @@
     },
     "dns_options": {
       "default": "默认",
+      "system": "系统 DNS",
+      "system_desc": "使用系统 DNS 解析，关闭 DoH",
       "prefer_ipv4": "IPv4 优先",
       "prefer_ipv6": "IPv6 优先",
       "ipv4_only": "仅 IPv4",

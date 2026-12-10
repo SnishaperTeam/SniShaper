@@ -2,8 +2,8 @@ github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp
 github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
 github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
 github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
-github.com/SnishaperTeam/snishaper-core v0.9.2 h1:yaXvqhpywv7112RilClMgbPQbJfLXxILe2WyLCG5+MM=
-github.com/SnishaperTeam/snishaper-core v0.9.2/go.mod h1:cbsE1536SIj1uxjgsqyLEu6xeYYWpa3jgo7I/oklx8E=
+github.com/SnishaperTeam/snishaper-core v0.9.3 h1:B0PWQ76th/y0LHUQCdojsLL/Plj4Xbua4UUDrg4sJlA=
+github.com/SnishaperTeam/snishaper-core v0.9.3/go.mod h1:cbsE1536SIj1uxjgsqyLEu6xeYYWpa3jgo7I/oklx8E=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 h1:cDVUiFo+npB0ZASqnw4q90ylaVAbnYyx0JYqK4YcGok=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344/go.mod h1:9pIqrY6SXNL8vjRQE5Hd/OL5GyK/9MrGUWs87z/eFfk=
 github.com/akutz/memconn v0.1.0 h1:NawI0TORU4hcOMsMr11g7vwlCdkYeLKXBcxWu2W/P8A=

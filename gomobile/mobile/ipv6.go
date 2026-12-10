@@ -5,13 +5,6 @@ import (
 	"time"
 )
 
-// ipv6ProbeTargets are literal IPv6 endpoints; dialing them does not involve
-// DNS, so a success means the device has working IPv6 egress.
-var ipv6ProbeTargets = []string{
-	"[2606:4700:4700::1111]:443",
-	"[2001:4860:4860::8888]:443",
-}
-
 // refreshIPv6 probes IPv6 connectivity and caches the result. Concurrent
 // callers (Start warm-up + bridge GetIPv6Available) share one in-flight
 // probe instead of racing duplicates.
@@ -35,22 +28,34 @@ func (a *App) refreshIPv6() bool {
 	return available
 }
 
+// probeIPv6 reports whether any up interface carries a usable IPv6 address
+// beyond link-local/loopback — the same capability check as the desktop app.
+// The previous dial-based probe targeted foreign endpoints that are
+// unreachable from many networks (e.g. mainland China), reporting false
+// negatives on devices that do have IPv6 (#229). ULA addresses count:
+// NAT66/NAT64 deployments provide connectivity through them.
 func probeIPv6() bool {
-	results := make(chan bool, len(ipv6ProbeTargets))
-	for _, target := range ipv6ProbeTargets {
-		go func(target string) {
-			conn, err := net.DialTimeout("tcp6", target, 2*time.Second)
-			if err != nil {
-				results <- false
-				return
-			}
-			_ = conn.Close()
-			results <- true
-		}(target)
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return false
 	}
-	for i := 0; i < len(ipv6ProbeTargets); i++ {
-		if <-results {
-			return true
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipnet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipnet.IP
+			if ip.To4() == nil && !ip.IsLinkLocalUnicast() && !ip.IsLoopback() && !ip.IsUnspecified() {
+				return true
+			}
 		}
 	}
 	return false
