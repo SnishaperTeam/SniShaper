@@ -261,6 +261,8 @@ export const UpdateDNSNode = (n: any) => appCall('UpdateDNSNode', n);
 export const DeleteDNSNode = (id: string) => appCall('DeleteDNSNode', id);
 export const SetDNSNodePriority = (id: string, targetIndex: number) => appCall('SetDNSNodePriority', id, targetIndex);
 export const TestDNSNode = (nodeID: string) => appCall('TestDNSNode', nodeID);
+export const GetDefaultDNSMode = () => appCall('GetDefaultDNSMode');
+export const SetDefaultDNSMode = (mode: string) => appCall('SetDefaultDNSMode', mode);
 
 // NAT64 Profile API
 export const GetNAT64Profiles = () => appCall('GetNAT64Profiles');

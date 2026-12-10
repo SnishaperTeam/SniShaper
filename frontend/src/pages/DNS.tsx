@@ -5,7 +5,7 @@ import {
 } from '../lib/icons';
 import {
   GetDNSNodes, AddDNSNode, UpdateDNSNode, DeleteDNSNode,
-  SetDNSNodePriority, TestDNSNode
+  SetDNSNodePriority, TestDNSNode, GetDefaultDNSMode, SetDefaultDNSMode
 } from '../api/bindings';
 import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
@@ -274,13 +274,17 @@ const DNS: React.FC = () => {
   const [pendingDeleteNode, setPendingDeleteNode] = useState<DNSNode | null>(null);
   const [testResults, setTestResults] = useState<Record<string, any>>({});
   const [testingIds, setTestingIds] = useState<Set<string>>(new Set());
+  const [defaultDNSMode, setDefaultDNSMode] = useState('');
 
   const loadData = async () => {
     try {
       setNodes((await GetDNSNodes()) || []);
     } catch { /* backend busy */ }
   };
-  useEffect(() => { void loadData(); }, []);
+  useEffect(() => {
+    void loadData();
+    GetDefaultDNSMode().then((mode: string) => setDefaultDNSMode(String(mode || ''))).catch(() => { /* backend busy */ });
+  }, []);
 
   const handleAdd = () => { setEditingNode(null); setIsModalOpen(true); };
   const handleEdit = (node: DNSNode) => { setEditingNode(node); setIsModalOpen(true); };
@@ -318,6 +322,19 @@ const DNS: React.FC = () => {
   };
   const handleTestAll = async () => { for (const node of nodes) { void handleTest(node.id); } };
 
+  const defaultModeOptions = [
+    { id: '', label: t('dns.default_resolve.doh'), desc: t('dns.default_resolve.doh_desc') },
+    { id: 'system', label: t('dns.default_resolve.system'), desc: t('dns.default_resolve.system_desc') }
+  ];
+  const handleDefaultMode = async (mode: string) => {
+    if (mode === defaultDNSMode) return;
+    try {
+      await SetDefaultDNSMode(mode);
+      setDefaultDNSMode(mode);
+      toast.success(t('dns.default_resolve.saved'));
+    } catch (err: any) { toast.error(t('common.failed'), String(err)); }
+  };
+
   return (
     <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6 }}>
@@ -334,6 +351,31 @@ const DNS: React.FC = () => {
       </Box>
 
       <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
+      <Box sx={{ mb: 3, border: 1, borderColor: 'divider', borderRadius: 2, p: 2.5, bgcolor: 'background.paper', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
+          <Globe size={16} />
+          <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('dns.default_resolve.title')}</Typography>
+        </Box>
+        <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('dns.default_resolve.hint')}</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+          {defaultModeOptions.map((option) => {
+            const active = defaultDNSMode === option.id;
+            return (
+              <Box key={option.id || 'doh'} onClick={() => void handleDefaultMode(option.id)} sx={{
+                display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.5, borderRadius: 1.5, cursor: 'pointer',
+                border: 1,
+                borderColor: active ? 'primary.main' : 'divider',
+                bgcolor: active ? (theme) => alpha(theme.palette.primary.main, 0.08) : 'transparent',
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: active ? 'primary.main' : 'text.disabled' }
+              }}>
+                <Typography variant="caption" sx={{ fontWeight: 900, color: active ? 'primary.main' : 'text.primary' }}>{option.label}</Typography>
+                <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.6 }}>{option.desc}</Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' }}>
         {nodes.length === 0 ? (
           <Box sx={{ py: 12, color: 'text.secondary', opacity: 0.5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

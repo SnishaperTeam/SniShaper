@@ -262,6 +262,15 @@
     "title": "安全 DNS",
     "test_all": "全部测试",
     "add_node": "添加节点",
+    "default_resolve": {
+      "title": "默认解析方式",
+      "hint": "未命中规则的直连流量使用哪种方式解析域名。TUN 模式下建议保持 DoH。",
+      "doh": "DoH（推荐）",
+      "doh_desc": "使用上方 DoH 节点加密解析，防止运营商劫持与污染。",
+      "system": "系统 DNS",
+      "system_desc": "使用系统默认 DNS 解析，兼容性最好，但可能被劫持或污染。",
+      "saved": "默认解析方式已更新"
+    },
     "no_nodes": "暂无 DNS 节点",
     "test": "测试",
     "edit_node": "编辑 DNS 节点",

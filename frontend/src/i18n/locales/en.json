@@ -262,6 +262,15 @@
     "title": "Secure DNS",
     "test_all": "Test All",
     "add_node": "Add Node",
+    "default_resolve": {
+      "title": "Default Resolution Mode",
+      "hint": "How to resolve domains for direct traffic that matches no rule. Keep DoH under TUN mode.",
+      "doh": "DoH (Recommended)",
+      "doh_desc": "Encrypted resolution via the DoH nodes above, protecting against ISP hijacking and poisoning.",
+      "system": "System DNS",
+      "system_desc": "Resolve with the OS default DNS. Best compatibility, but may be hijacked or poisoned.",
+      "saved": "Default resolution mode updated"
+    },
     "no_nodes": "No DNS Nodes",
     "test": "Test",
     "edit_node": "Edit DNS Node",

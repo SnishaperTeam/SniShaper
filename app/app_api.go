@@ -1407,6 +1407,19 @@ func (a *App) TestDNSNode(id string) (DNSNodeTestResult, error) {
 	return DNSNodeTestResult{Success: true, Latency: latency, IPs: ips}, nil
 }
 
+// GetDefaultDNSMode returns the resolution mode for unmatched (default
+// direct) traffic: "" (DoH) or "system".
+func (a *App) GetDefaultDNSMode() string {
+	return a.ruleManager.GetDefaultDNSMode()
+}
+
+// SetDefaultDNSMode sets the resolution mode for unmatched (default direct)
+// traffic: "" (DoH) or "system" (system DNS, DoH disabled).
+func (a *App) SetDefaultDNSMode(mode string) error {
+	a.appendLog(fmt.Sprintf("[action] SetDefaultDNSMode: %q", mode))
+	return a.ruleManager.SetDefaultDNSMode(mode)
+}
+
 func (a *App) GetAutoRoutingConfig() proxy.AutoRoutingConfig {
 	return a.ruleManager.GetAutoRoutingConfig()
 }
