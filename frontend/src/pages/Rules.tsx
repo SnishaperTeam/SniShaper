@@ -8,8 +8,9 @@ import {
   UpdateSiteGroup
 } from '../api/bindings';
 import {
-  Button, Input, TextField, Label, Chip, Separator, Switch,
-} from '@heroui/react';
+  Box, Typography, Button, IconButton, TextField, InputAdornment, Chip, Divider, Switch,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import Modal from '../components/Modal';
 
 // 差异表格的值格式化：数组拼接、布尔转字符串、空值占位（issue #238）。
@@ -47,6 +48,7 @@ interface FilterTabsProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   getLabel: (option: T) => string;
+  color?: 'primary' | 'secondary';
   ariaLabel: string;
   isTab?: boolean;
 }
@@ -56,38 +58,47 @@ const FilterTabs = <T extends string>({
   value,
   onChange,
   getLabel,
+  color = 'primary',
   ariaLabel,
   isTab = false,
 }: FilterTabsProps<T>) => {
+  const activeColor = `${color}.main`;
+
   return (
-    <div
-      className="inline-flex w-fit min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-separator p-1"
+    <Box
+      sx={{
+        display: 'inline-flex', alignItems: 'center', gap: 0.75, p: 0.5,
+        border: 1, borderColor: 'divider', borderRadius: 2,
+        width: 'fit-content', flexWrap: 'wrap', minWidth: 0,
+      }}
       role={isTab ? 'tablist' : 'group'}
       aria-label={ariaLabel}
     >
       {options.map((opt) => {
         const active = value === opt;
         return (
-          <span
+          <Button
             key={opt}
+            onClick={() => onChange(opt)}
             role={isTab ? 'tab' : undefined}
             aria-selected={isTab ? active : undefined}
             aria-pressed={!isTab ? active : undefined}
+            size="small"
+            sx={{
+              px: 2, py: 0.5, borderRadius: 1.5, fontSize: 10, fontWeight: 900, letterSpacing: '0.05em',
+              textTransform: 'uppercase', minWidth: 0, color: active ? activeColor : 'text.secondary',
+              bgcolor: active ? (theme: any) => alpha(theme.palette[color].main, 0.12) : 'transparent',
+              boxShadow: active ? (theme: any) => `0 4px 12px ${alpha(theme.palette[color].main, 0.15)}` : 'none',
+              '&:hover': {
+                bgcolor: active ? (theme: any) => alpha(theme.palette[color].main, 0.12) : 'action.hover',
+              },
+            }}
           >
-            <Button
-              onPress={() => onChange(opt)}
-              size="sm"
-              variant="ghost"
-              className={`min-w-0 rounded-xl px-4 py-1 text-[10px] font-black uppercase tracking-[0.05em] ${
-                active ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-hover'
-              }`}
-            >
-              {getLabel(opt)}
-            </Button>
-          </span>
+            {getLabel(opt)}
+          </Button>
         );
       })}
-    </div>
+    </Box>
   );
 };
 
@@ -123,15 +134,19 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
     OpenURL(`https://${domain}`).catch(() => { });
   };
 
-  const layerBadge = (label: string, tone: 'warning' | 'accent') => (
-    <span
+  const layerBadge = (label: string, color: string) => (
+    <Box
+      component="span"
       title={label}
-      className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.05em] ${
-        tone === 'warning' ? 'bg-warning/10 text-warning' : 'bg-accent/10 text-accent'
-      }`}
+      sx={{
+        fontSize: 9, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase',
+        px: 0.75, py: 0.15, borderRadius: 1, flexShrink: 0,
+        color: (theme: any) => theme.palette[color].main,
+        bgcolor: (theme: any) => alpha(theme.palette[color].main, 0.12),
+      }}
     >
       {label}
-    </span>
+    </Box>
   );
 
   const getModeDisplay = (mode: string) => {
@@ -144,12 +159,12 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
     }
   };
 
-  const modeTextClasses: Record<string, string> = {
-    'mitm': 'text-warning',
-    'transparent': 'text-danger',
-    'quic': 'text-success',
-    'tls-rf': 'text-accent',
-    'migration': 'text-accent'
+  const modeColors: Record<string, string> = {
+    'mitm': 'warning.main',
+    'transparent': 'error.main',
+    'quic': 'success.main',
+    'tls-rf': 'primary.main',
+    'migration': 'secondary.main'
   };
 
   const getEffectiveUpstream = (group: any) => {
@@ -165,67 +180,63 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
   const modeKey = normalizeMode(group?.mode) || normalizeMode(effectiveMode);
 
   return (
-    <div className="flex min-w-0 items-center gap-4 border-b border-separator bg-surface px-6 py-3 transition-colors duration-200 hover:bg-surface-hover">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-6">
-        <div className="w-full min-w-0 shrink-0 md:w-1/3">
-          <div className="flex max-w-full items-center gap-1.5">
-            <p className="truncate py-0.5 text-sm font-bold">{group.name || t('common.unknown')}</p>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.5, px: 3, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', transition: 'background-color 0.2s', '&:hover': { bgcolor: 'action.hover' }, minWidth: 0 }}>
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+        <Box sx={{ width: { xs: '100%', md: '33%' }, minWidth: 0, flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, maxWidth: '100%' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', py: 0.25, outline: '1px solid transparent' }}>{group.name || t('common.unknown')}</Typography>
             {layer === 'override' && layerBadge(t('rules.override_badge'), 'warning')}
-            {layer === 'user' && layerBadge(t('rules.custom_badge'), 'accent')}
-          </div>
-          <p className="block max-w-full truncate py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] text-muted">{group.website || t('rules.display.default_group')}</p>
-        </div>
-        <div className="hidden min-w-0 flex-1 items-center gap-2 overflow-hidden md:flex">
+            {layer === 'user' && layerBadge(t('rules.custom_badge'), 'secondary')}
+          </Box>
+          <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{group.website || t('rules.display.default_group')}</Typography>
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0, display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, overflow: 'hidden' }}>
           {(group.domains || []).slice(0, 4).map((d: string, i: number) => (
-            <span key={i} title={t('rules.domain_click_hint')} onClick={() => handleDomainClick(d)} onDoubleClick={() => handleDomainDoubleClick(d)} className="cursor-pointer select-none whitespace-nowrap rounded-md border border-separator bg-surface-hover px-2 py-0.5 text-[9px] text-muted hover:border-accent hover:text-accent">{d}</span>
+            <Typography key={i} variant="caption" title={t('rules.domain_click_hint')} onClick={() => handleDomainClick(d)} onDoubleClick={() => handleDomainDoubleClick(d)} sx={{ fontSize: 9, bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 1, border: 1, borderColor: 'divider', color: 'text.secondary', whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none', '&:hover': { borderColor: 'primary.main', color: 'primary.main' } }}>{d}</Typography>
           ))}
           {(group.domains || []).length > 4 && (
-            <span className="px-1 text-[10px] font-bold text-muted opacity-50">+{(group.domains || []).length - 4}</span>
+            <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 700, px: 0.5, opacity: 0.5 }}>+{(group.domains || []).length - 4}</Typography>
           )}
           {group.process && (
-            <span title={group.process} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-separator bg-surface-hover px-2 py-0.5 text-[9px] text-muted">
+            <Typography variant="caption" sx={{ fontSize: 9, bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 1, border: 1, borderColor: 'divider', color: 'text.secondary', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 0.5 }} title={group.process}>
               <Monitor size={9} aria-hidden />{group.process}
-            </span>
+            </Typography>
           )}
-        </div>
-      </div>
-      <div className="mr-2 flex w-32 shrink-0 flex-col items-end border-r border-separator px-3">
-        <p className={`py-0.5 text-[10px] font-black uppercase tracking-[0.1em] ${modeTextClasses[modeKey] || 'text-muted'}`}>
+        </Box>
+      </Box>
+      <Box sx={{ width: 128, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', px: 1.5, borderRight: 1, borderColor: 'divider', mr: 1 }}>
+        <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', color: modeColors[modeKey] || 'text.secondary', py: 0.25, outline: '1px solid transparent' }}>
           {getModeDisplay(effectiveMode)}
-        </p>
-        <div className="mt-0.5 flex w-full min-w-0 items-center gap-1.5 text-muted">
-          <span className="inline-flex shrink-0 text-success">
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25, color: 'text.secondary', maxWidth: '100%', minWidth: 0 }}>
+          <Box component="span" sx={{ color: 'success.main', display: 'inline-flex', flexShrink: 0 }}>
             <Activity size={10} aria-hidden />
-          </span>
-          <p className="max-w-full truncate py-0.5 text-[10px] font-bold uppercase">{getEffectiveUpstream(group)}</p>
-        </div>
-      </div>
+          </Box>
+          <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: 'uppercase', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{getEffectiveUpstream(group)}</Typography>
+        </Box>
+      </Box>
       <Switch
+        size="small"
+        checked={group.enabled !== false}
+        onChange={(e) => onToggle(group, e.target.checked)}
         aria-label={t('rules.toggle_rule_aria')}
-        isSelected={group.enabled !== false}
-        onChange={(isSelected) => onToggle(group, isSelected)}
-        className="mr-1 shrink-0"
-      >
-        <Switch.Content>
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-        </Switch.Content>
-      </Switch>
-      <div className="flex shrink-0 gap-1.5">
+        title={group.enabled !== false ? t('rules.rule_disable_aria') : t('rules.rule_enable_aria')}
+        sx={{ flexShrink: 0, mr: 0.5 }}
+      />
+      <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
         {layer === 'override' && (
-          <Button isIconOnly variant="ghost" size="sm" aria-label={t('rules.revert_aria')} onPress={() => onRevert(group)} className="text-muted hover:text-warning">
+          <IconButton size="small" aria-label={t('rules.revert_aria')} onClick={() => onRevert(group)} sx={{ color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'warning.main' } }}>
             <History size={15} />
-          </Button>
+          </IconButton>
         )}
-        <Button isIconOnly variant="ghost" size="sm" aria-label={t('rules.edit_rule_aria')} onPress={() => onEdit(group)} className="text-muted hover:text-accent">
+        <IconButton size="small" aria-label={t('rules.edit_rule_aria')} onClick={() => onEdit(group)} sx={{ color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'primary.main' } }}>
           <Edit size={15} />
-        </Button>
-        <Button isIconOnly variant="ghost" size="sm" aria-label={t('rules.delete_rule_aria')} onPress={() => onDelete(group.id)} className="text-danger">
+        </IconButton>
+        <IconButton size="small" aria-label={t('rules.delete_rule_aria')} color="error" onClick={() => onDelete(group.id)}>
           <Delete size={15} />
-        </Button>
-      </div>
-    </div>
+        </IconButton>
+      </Box>
+    </Box>
   );
 };
 
@@ -460,55 +471,56 @@ const Rules: React.FC = () => {
   }, [filteredGroups, t]);
 
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-hidden pt-4">
-      <div className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
+    <Box sx={{ pt: 2, width: '100%', flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 2, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <Filter size={20} />
-          </div>
-          <p data-tut="rules-title" className="text-2xl font-bold tracking-tight">{t('rules.title')}</p>
-        </div>
-        <div className="flex gap-2">
+          </Box>
+          <Typography variant="h5" data-tut="rules-title" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('rules.title')}</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
           <Button
-            onPress={openExplain}
-            variant="outline"
-            size="sm"
+            onClick={openExplain}
+            variant="outlined"
+            size="small"
             aria-label={t('rules.explain_title')}
+            startIcon={<Search size={16} />}
           >
-            <Search size={16} />
             {t('rules.explain_button')}
           </Button>
           <Button
-            onPress={handleUpdateRules}
-            isDisabled={updatingRules}
-            variant="outline"
-            size="sm"
+            onClick={handleUpdateRules}
+            disabled={updatingRules}
+            variant="outlined"
+            size="small"
             aria-label={t('rules.update_rules')}
+            startIcon={<RefreshCcw size={16} />}
           >
-            <RefreshCcw size={16} />
             {updatingRules ? t('rules.update_running') : t('rules.update_rules')}
           </Button>
-          <Button onPress={handleExport} variant="outline" size="sm" isIconOnly aria-label={t('rules.export_aria')}>
+          <Button onClick={handleExport} variant="outlined" size="small" aria-label={t('rules.export_aria')} sx={{ minWidth: 0, px: 1 }}>
             <ExternalLink size={16} />
           </Button>
-          <Button onPress={handleAdd} variant="primary" size="sm">
-            <Plus size={16} strokeWidth={3} />
+          <Button onClick={handleAdd} variant="contained" color="primary" size="small" startIcon={<Plus size={16} strokeWidth={3} />}>
             {t('rules.add_rule')}
           </Button>
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       {activeSubName && (
-        <div className="mb-3 flex shrink-0 items-center gap-2 rounded-2xl border border-accent/25 bg-accent/10 px-3 py-2">
-          <Shield size={14} aria-hidden className="shrink-0 text-accent" />
-          <p className="text-[11px] font-bold text-muted">
+        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1, mb: 1.5, borderRadius: 2, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.25) }}>
+          <Shield size={14} aria-hidden style={{ color: 'var(--mui-palette-primary-main)', flexShrink: 0 }} />
+          <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary' }}>
             {t('rules.subscription_source', { name: activeSubName })}
-          </p>
-        </div>
+          </Typography>
+        </Box>
       )}
 
-      <div className="flex shrink-0 flex-col gap-3 pb-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <Box sx={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', minWidth: 0 }}>
+          
+          {/* Usage of the extracted component */}
           <FilterTabs
             options={FILTER_MODES}
             value={filterMode}
@@ -522,6 +534,7 @@ const Rules: React.FC = () => {
                 ? t('rules.display.migration')
                 : m
             }
+            color="primary"
             ariaLabel={t('rules.filter_mode_aria')}
             isTab={true}
           />
@@ -531,193 +544,208 @@ const Rules: React.FC = () => {
             value={sourceFilter}
             onChange={setSourceFilter}
             getLabel={(s) => t(`rules.source_${s}`)}
+            color="secondary"
             ariaLabel={t('rules.filter_source_aria')}
           />
-        </div>
+        </Box>
 
-        <div className="relative w-full">
-          <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <TextField
-            aria-label={t('rules.search_placeholder')}
-            className="w-full"
-            value={search}
-            onChange={setSearch}
-          >
-            <Input className="w-full py-1.5 pl-9 pr-8" placeholder={t('rules.search_placeholder')} />
-          </TextField>
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label={t('common.clear')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-foreground"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      </div>
+        <TextField
+          fullWidth
+          size="small"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('rules.search_placeholder')}
+          aria-label={t('rules.search_placeholder')}
+          slotProps={{
+            input: {
+              startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment>,
+              endAdornment: search ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    size="small"
+                    onClick={() => setSearch('')}
+                    aria-label={t('common.clear')}
+                    edge="end"
+                  >
+                    <X size={14} />
+                  </IconButton>
+                </InputAdornment>
+              ) : null,
+            },
+          }}
+        />
+      </Box>
 
-      <div className="flex min-h-0 grow flex-col gap-8 overflow-y-auto overflow-x-hidden pb-8">
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', gap: 4, pb: 4 }}>
         {groupedResults.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-separator bg-surface py-24 text-muted shadow-sm">
+          <Box sx={{ py: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
             <Filter size={48} strokeWidth={1} />
-            <p className="mt-3 text-sm">{t('rules.no_results')}</p>
-          </div>
+            <Typography variant="body2" sx={{ mt: 1.5 }}>{t('rules.no_results')}</Typography>
+          </Box>
         ) : (
           groupedResults.map((group) => (
-            <div key={group.title} className="flex shrink-0 flex-col gap-2">
-              <div className="flex items-center gap-2 px-2">
-                <div className="h-4 w-1.5 rounded-full bg-accent" aria-hidden />
-                <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-muted">
+            <Box key={group.title} sx={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1 }}>
+                <Box sx={{ width: 6, height: 16, bgcolor: 'primary.main', borderRadius: '999px' }} aria-hidden />
+                <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1 }}>
                   {group.title}
-                  <span className="rounded-md bg-muted/10 px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: 10,
+                      bgcolor: (theme) => alpha(theme.palette.text.secondary, 0.12),
+                      px: 0.75,
+                      py: 0.1,
+                      borderRadius: 1,
+                      color: 'text.secondary',
+                      fontWeight: 700
+                    }}
+                  >
                     {group.items.length}
-                  </span>
-                </p>
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-separator bg-surface shadow-sm">
+                  </Box>
+                </Typography>
+              </Box>
+              <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper', boxShadow: 1 }}>
                 {group.items.map((item: any) => (
                   <RuleItem key={item.id} group={item} layer={layerInfo?.site_group_layers?.[item.id]} onEdit={handleEdit} onDelete={handleDelete} onRevert={handleRevert} onToggle={handleToggleEnabled} />
                 ))}
-              </div>
-            </div>
+              </Box>
+            </Box>
           ))
         )}
-      </div>
+      </Box>
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingGroup ? t('rules.edit_rule') : t('rules.create_rule')} maxWidth="42rem"
         footer={<>
-          <Button type="button" variant="outline" size="sm" onPress={() => setIsModalOpen(false)}>{t('common.cancel')}</Button>
-          <Button type="submit" form="rule-form" variant="primary" size="sm"><Bolt size={16} />{t('common.save')}</Button>
+          <Button type="button" onClick={() => setIsModalOpen(false)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="submit" form="rule-form" variant="contained" color="primary" size="small" startIcon={<Bolt size={16} />}>{editingGroup ? t('common.save') : t('common.save')}</Button>
         </>}>
         <RuleForm initialData={editingGroup} onSuccess={() => { setIsModalOpen(false); loadData(); }} onCancel={() => setIsModalOpen(false)} />
       </Modal>
 
       <Modal isOpen={isExplainOpen} onClose={() => setIsExplainOpen(false)} title={t('rules.explain_title')} subtitle={t('rules.explain_subtitle')} maxWidth="34rem"
         footer={<>
-          <Button type="button" variant="outline" size="sm" onPress={() => setIsExplainOpen(false)}>{t('common.close')}</Button>
-          <Button type="button" variant="primary" size="sm" isDisabled={!explainHost.trim() || explainLoading} onPress={handleExplain}>
+          <Button type="button" onClick={() => setIsExplainOpen(false)} variant="outlined" size="small">{t('common.close')}</Button>
+          <Button type="button" onClick={handleExplain} variant="contained" color="primary" size="small" disabled={!explainHost.trim() || explainLoading}>
             {explainLoading ? t('rules.explain_running') : t('rules.explain_run')}
           </Button>
         </>}>
-        <div className="flex flex-col gap-3">
-          <div className="flex gap-2">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', gap: 1 }}>
             <TextField
-              aria-label={t('rules.explain_host_label')}
-              className="flex-1"
+              autoFocus
+              fullWidth
+              size="small"
+              label={t('rules.explain_host_label')}
+              placeholder="example.com"
               value={explainHost}
-              onChange={setExplainHost}
-            >
-              <Label>{t('rules.explain_host_label')}</Label>
-              <Input autoFocus placeholder="example.com" onKeyDown={(e) => { if (e.key === 'Enter') void handleExplain(); }} />
-            </TextField>
+              onChange={(e) => setExplainHost(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleExplain(); }}
+            />
             <TextField
-              aria-label={t('rules.explain_process_label')}
-              className="min-w-[150px]"
+              size="small"
+              label={t('rules.explain_process_label')}
+              placeholder="chrome.exe"
               value={explainProcess}
-              onChange={setExplainProcess}
-            >
-              <Label>{t('rules.explain_process_label')}</Label>
-              <Input placeholder="chrome.exe" onKeyDown={(e) => { if (e.key === 'Enter') void handleExplain(); }} />
-            </TextField>
-          </div>
+              onChange={(e) => setExplainProcess(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleExplain(); }}
+              sx={{ minWidth: 150 }}
+            />
+          </Box>
 
           {explainResult && (
-            <div className="flex flex-col gap-2">
-              <Chip size="sm" color="warning" variant="soft" className="self-start">
-                {t('rules.explain_simulated_badge')}
-              </Chip>
-              <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-[0.8rem]">
-                <p className="text-muted">{t('rules.explain_host')}</p>
-                <p className="font-bold break-all">{explainResult.host}</p>
-                <p className="text-muted">{t('rules.explain_mode')}</p>
-                <p className="font-bold">{String(explainResult.mode || '—').toUpperCase()}</p>
-                <p className="text-muted">{t('rules.explain_source')}</p>
-                <p>{explainResult.source || '—'}</p>
-                <p className="text-muted">{t('rules.explain_rule')}</p>
-                <p className="break-all">{explainResult.rule_domain || '—'}</p>
-                <p className="text-muted">{t('rules.explain_upstream')}</p>
-                <p>{explainResult.upstream || '—'}</p>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Chip size="small" label={t('rules.explain_simulated_badge')} color="warning" variant="outlined" sx={{ alignSelf: 'flex-start' }} />
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 0.5, columnGap: 2, fontSize: '0.8rem', alignItems: 'baseline' }}>
+                <Typography variant="body2" color="text.secondary">{t('rules.explain_host')}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700, wordBreak: 'break-all' }}>{explainResult.host}</Typography>
+                <Typography variant="body2" color="text.secondary">{t('rules.explain_mode')}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{String(explainResult.mode || '—').toUpperCase()}</Typography>
+                <Typography variant="body2" color="text.secondary">{t('rules.explain_source')}</Typography>
+                <Typography variant="body2">{explainResult.source || '—'}</Typography>
+                <Typography variant="body2" color="text.secondary">{t('rules.explain_rule')}</Typography>
+                <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>{explainResult.rule_domain || '—'}</Typography>
+                <Typography variant="body2" color="text.secondary">{t('rules.explain_upstream')}</Typography>
+                <Typography variant="body2">{explainResult.upstream || '—'}</Typography>
                 {explainResult.dns_mode && (<>
-                  <p className="text-muted">{t('rules.explain_dns')}</p>
-                  <p>{explainResult.dns_mode}</p>
+                  <Typography variant="body2" color="text.secondary">{t('rules.explain_dns')}</Typography>
+                  <Typography variant="body2">{explainResult.dns_mode}</Typography>
                 </>)}
                 {explainResult.sni_fake && (<>
-                  <p className="text-muted">{t('rules.explain_sni_fake')}</p>
-                  <p className="break-all">{explainResult.sni_fake}</p>
+                  <Typography variant="body2" color="text.secondary">{t('rules.explain_sni_fake')}</Typography>
+                  <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>{explainResult.sni_fake}</Typography>
                 </>)}
-                <p className="text-muted">ECH</p>
-                <p>{explainResult.ech_enabled ? t('common.enabled') : t('common.disabled')}</p>
-              </div>
+                <Typography variant="body2" color="text.secondary">ECH</Typography>
+                <Typography variant="body2">{explainResult.ech_enabled ? t('common.enabled') : t('common.disabled')}</Typography>
+              </Box>
 
               {explainResult.downgraded && (
-                <p className="font-bold text-warning">{t('rules.explain_downgraded')}</p>
+                <Typography variant="body2" color="warning.main" sx={{ fontWeight: 700 }}>{t('rules.explain_downgraded')}</Typography>
               )}
 
               {Array.isArray(explainResult.candidates) && explainResult.candidates.length > 1 && (<>
-                <Separator />
-                <p className="text-xs font-black uppercase tracking-[0.1em] text-muted">
+                <Divider />
+                <Typography variant="caption" sx={{ fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em' }} color="text.secondary">
                   {t('rules.explain_candidates')}
-                </p>
-                <div className="flex flex-col gap-0.5">
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
                   {explainResult.candidates.map((c: any, i: number) => (
-                    <div key={i} className="flex items-baseline gap-2 text-[0.75rem]">
-                      <span className="min-w-[42px] tabular-nums text-muted">{String(c.score)}</span>
-                      <span className={`${i === 0 ? 'font-bold' : ''} break-all`}>{c.domain}</span>
-                      <span className="ml-auto shrink-0 text-muted">{String(c.mode || '').toUpperCase()}</span>
-                    </div>
+                    <Box key={i} sx={{ display: 'flex', gap: 1, alignItems: 'baseline', fontSize: '0.75rem' }}>
+                      <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums', color: 'text.secondary', minWidth: 42 }}>{String(c.score)}</Box>
+                      <Box component="span" sx={{ fontWeight: i === 0 ? 700 : 400, wordBreak: 'break-all' }}>{c.domain}</Box>
+                      <Box component="span" sx={{ color: 'text.secondary', ml: 'auto', flexShrink: 0 }}>{String(c.mode || '').toUpperCase()}</Box>
+                    </Box>
                   ))}
-                </div>
+                </Box>
               </>)}
 
               {Array.isArray(explainResult.notes) && explainResult.notes.length > 0 && (<>
-                <Separator />
+                <Divider />
                 {explainResult.notes.map((note: string, i: number) => (
-                  <p key={i} className="text-sm text-muted">• {note}</p>
+                  <Typography key={i} variant="body2" color="text.secondary">• {note}</Typography>
                 ))}
               </>)}
-            </div>
+            </Box>
           )}
-        </div>
+        </Box>
       </Modal>
 
       <Modal isOpen={Boolean(pendingDeleteGroup)} onClose={() => setPendingDeleteGroup(null)} title={t('rules.delete_rule')} subtitle={t('rules.delete_hint')} maxWidth="28rem"
         footer={<>
-          <Button type="button" variant="outline" size="sm" onPress={() => setPendingDeleteGroup(null)}>{t('common.cancel')}</Button>
-          <Button type="button" variant="danger" size="sm" onPress={handleDeleteConfirm}>{t('common.confirm')}</Button>
+          <Button type="button" onClick={() => setPendingDeleteGroup(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={handleDeleteConfirm} variant="contained" color="error" size="small">{t('common.confirm')}</Button>
         </>}>
-        <p className="text-sm text-muted">
-          {t('common.delete')}<span className="mx-1 font-bold text-foreground">{pendingDeleteGroup?.name || t('common.unknown')}</span>{t('rules.delete_warning')}
-        </p>
+        <Typography variant="body2" color="text.secondary">
+          {t('common.delete')}<Box component="span" sx={{ mx: 0.5, fontWeight: 'bold', color: 'text.primary' }}>{pendingDeleteGroup?.name || t('common.unknown')}</Box>{t('rules.delete_warning')}
+        </Typography>
       </Modal>
 
       <Modal isOpen={Boolean(pendingRevertGroup)} onClose={() => setPendingRevertGroup(null)} title={t('rules.revert_rule')} subtitle={t('rules.revert_hint')} maxWidth="32rem"
         footer={<>
-          <Button type="button" variant="outline" size="sm" onPress={() => setPendingRevertGroup(null)}>{t('common.cancel')}</Button>
-          <Button type="button" variant="outline" size="sm" className="border-warning text-warning hover:bg-warning/10" onPress={handleRevertConfirm}><History size={16} />{t('common.confirm')}</Button>
+          <Button type="button" onClick={() => setPendingRevertGroup(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={handleRevertConfirm} variant="contained" color="warning" size="small" startIcon={<History size={16} />}>{t('common.confirm')}</Button>
         </>}>
-        <p className="text-sm text-muted">
-          {t('rules.revert_prefix')}<span className="mx-1 font-bold text-foreground">{pendingRevertGroup?.name || t('common.unknown')}</span>{t('rules.revert_warning')}
-        </p>
+        <Typography variant="body2" color="text.secondary">
+          {t('rules.revert_prefix')}<Box component="span" sx={{ mx: 0.5, fontWeight: 'bold', color: 'text.primary' }}>{pendingRevertGroup?.name || t('common.unknown')}</Box>{t('rules.revert_warning')}
+        </Typography>
         {revertDiff.length > 0 && (
-          <div className="mt-4 overflow-hidden rounded-lg border border-separator">
-            <div className="grid grid-cols-[minmax(80px,0.8fr)_1fr_1fr] bg-surface-hover px-3 py-2">
+          <Box sx={{ mt: 2, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 0.8fr) 1fr 1fr', bgcolor: 'action.hover', px: 1.5, py: 0.75 }}>
               {[t('rules.revert_diff.field'), t('rules.revert_diff.current'), t('rules.revert_diff.upstream')].map((label) => (
-                <p key={label} className="px-1 text-xs font-bold text-muted">{label}</p>
+                <Typography key={label} variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary', px: 0.5 }}>{label}</Typography>
               ))}
-            </div>
+            </Box>
             {revertDiff.map((row) => (
-              <div key={row.field} className="grid grid-cols-[minmax(80px,0.8fr)_1fr_1fr] border-t border-separator px-3 py-2">
-                <p className="truncate px-1 text-xs font-bold" title={row.field}>{row.field}</p>
-                <p className="break-all px-1 text-xs text-warning">{formatDiffValue(row.current)}</p>
-                <p className="break-all px-1 text-xs text-success">{formatDiffValue(row.upstream)}</p>
-              </div>
+              <Box key={row.field} sx={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 0.8fr) 1fr 1fr', borderTop: 1, borderColor: 'divider', px: 1.5, py: 0.75 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', px: 0.5, overflow: 'hidden', textOverflow: 'ellipsis' }} title={row.field}>{row.field}</Typography>
+                <Typography variant="caption" sx={{ px: 0.5, color: 'warning.main', wordBreak: 'break-all' }}>{formatDiffValue(row.current)}</Typography>
+                <Typography variant="caption" sx={{ px: 0.5, color: 'success.main', wordBreak: 'break-all' }}>{formatDiffValue(row.upstream)}</Typography>
+              </Box>
             ))}
-          </div>
+          </Box>
         )}
       </Modal>
-    </div>
+    </Box>
   );
 };
 

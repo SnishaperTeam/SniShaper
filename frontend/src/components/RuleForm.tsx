@@ -12,9 +12,8 @@ import {
   Settings,
   AlertCircle
 } from '../lib/icons';
-import {
-  Button, Input, TextArea, TextField, Label, Switch,
-} from '@heroui/react';
+import { Box, Typography, TextField, Switch, IconButton, Button } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { AddSiteGroup, UpdateSiteGroup, GetECHProfiles, GetNAT64Profiles, GetIPPools } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
 import { SettingsCtx } from '../App';
@@ -317,543 +316,569 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
 
   const joinListInput = (items: string[] | undefined) => (items || []).join('\n');
 
-  const sectionLabelClass = 'px-2 text-xs font-black uppercase tracking-[0.1em] text-muted';
+  const inputRootSx = {
+    bgcolor: 'action.hover',
+    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
+  };
+  const inputSx = { '& .MuiOutlinedInput-root': inputRootSx };
 
-  const cardClass = (active: boolean, opts?: { warn?: boolean; disabled?: boolean; row?: boolean; inactiveBg?: boolean }) => {
-    const warn = opts?.warn;
+  const sectionLabelSx = {
+    fontWeight: 900,
+    color: 'text.secondary',
+    textTransform: 'uppercase',
+    letterSpacing: '0.1em',
+    px: 1,
+  } as const;
+
+  const cardSx = (active: boolean, opts?: { warn?: boolean; disabled?: boolean; row?: boolean; inactiveBg?: string }) => {
     const row = opts?.row;
-    const activeCls = warn
-      ? 'border-warning bg-warning/10 text-warning'
-      : 'border-accent bg-accent/10 text-accent';
-    const inactiveCls = warn
-      ? 'border-separator bg-surface text-muted hover:border-warning/60 hover:bg-surface-hover hover:text-foreground'
-      : 'border-separator bg-surface text-muted hover:border-accent/60 hover:bg-surface-hover hover:text-foreground';
-    return [
-      'flex cursor-pointer border text-left transition-all duration-200',
-      row ? 'flex-row items-center justify-between gap-2 rounded-2xl px-4 py-3' : 'flex-col items-start gap-1 rounded-xl p-3',
-      opts?.disabled ? 'pointer-events-none opacity-50' : '',
-      active
-        ? activeCls
-        : opts?.inactiveBg
-          ? inactiveCls.replace('bg-surface', 'bg-surface-hover')
-          : inactiveCls,
-    ].filter(Boolean).join(' ');
+    const disabled = opts?.disabled;
+    const warn = opts?.warn;
+    const accent = (theme: any) => (warn ? theme.palette.warning.main : theme.palette.primary.main);
+    return {
+      borderRadius: row ? 2 : 1.5,
+      border: 1,
+      ...(row ? { px: 2, py: 1.5 } : { p: 1.5 }),
+      display: 'flex',
+      flexDirection: (row ? 'row' : 'column') as 'row' | 'column',
+      alignItems: (row ? 'center' : 'flex-start') as 'center' | 'flex-start',
+      justifyContent: row ? 'space-between' : undefined,
+      gap: row ? 1 : 0.5,
+      textAlign: 'left' as const,
+      cursor: disabled ? 'not-allowed' : 'pointer',
+      transition: 'all 0.2s',
+      opacity: disabled ? 0.5 : 1,
+      bgcolor: (theme: any) => active ? alpha(accent(theme), 0.1) : (opts?.inactiveBg || theme.palette.background.paper),
+      borderColor: (theme: any) => active ? accent(theme) : theme.palette.divider,
+      color: (theme: any) => active ? accent(theme) : theme.palette.text.secondary,
+      '&:hover': disabled ? {} : {
+        borderColor: (theme: any) => active ? accent(theme) : alpha(accent(theme), 0.6),
+        bgcolor: (theme: any) => active ? alpha(accent(theme), 0.1) : (opts?.inactiveBg || 'action.hover'),
+        color: (theme: any) => active ? accent(theme) : theme.palette.text.primary,
+      },
+    };
   };
 
-  const ToggleSwitch = ({ checked, label }: { checked: boolean; label: string }) => (
-    <Switch aria-label={label} isSelected={checked}>
-      <Switch.Content>
-        <Switch.Control>
-          <Switch.Thumb />
-        </Switch.Control>
-      </Switch.Content>
-    </Switch>
-  );
-
   return (
-    <form id="rule-form" onSubmit={handleSubmit} className="flex flex-col gap-4 px-2 pb-2 text-foreground">
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <p className={`${sectionLabelClass} flex items-center gap-2`}>
-            <span className="inline-flex text-accent"><Bolt size={10} /></span>
+    <Box component="form" id="rule-form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2, color: 'text.primary', px: 1, pb: 1 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          <Typography variant="caption" sx={{ ...sectionLabelSx, display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><Bolt size={10} /></Box>
             {t('rules.form.name')}
-          </p>
+          </Typography>
           <TextField
-            aria-label={t('rules.form.name')}
+            type="text"
+            required
+            size="small"
             value={formData.name}
-            onChange={(v) => setFormData({ ...formData, name: v })}
-            isRequired
-          >
-            <Input placeholder={t('rules.form.name_placeholder')} />
-          </TextField>
-        </div>
-        <div className="flex flex-col gap-2">
-          <p className={`${sectionLabelClass} flex items-center gap-2`}>
-            <span className="inline-flex text-accent"><Settings size={10} /></span>
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder={t('rules.form.name_placeholder')}
+            sx={inputSx}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          <Typography variant="caption" sx={{ ...sectionLabelSx, display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><Settings size={10} /></Box>
             {t('rules.form.website')}
-          </p>
+          </Typography>
           <TextField
-            aria-label={t('rules.form.website')}
+            type="text"
+            size="small"
             value={formData.website}
-            onChange={(v) => setFormData({ ...formData, website: v })}
-          >
-            <Input placeholder={t('rules.form.website_placeholder')} />
-          </TextField>
-        </div>
-      </div>
+            onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+            placeholder={t('rules.form.website_placeholder')}
+            sx={inputSx}
+          />
+        </Box>
+      </Box>
 
-      <div className="flex flex-col gap-3">
-        <p className={sectionLabelClass}>{t('rules.form.mode')}</p>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.mode')}</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.5 }}>
           {MODES.map((m) => {
             const active = formData.mode === m.id;
             return (
-              <div key={m.id} onClick={() => setFormData({ ...formData, mode: m.id })} className={`relative overflow-hidden ${cardClass(active)}`}>
-                <div className="flex items-center gap-2">
-                  <span className={`inline-flex ${active ? 'text-accent' : 'text-muted'}`}>{m.icon}</span>
-                  <p className={`max-w-full truncate text-xs font-black ${active ? 'text-accent' : 'text-foreground'}`}>{m.label}</p>
-                </div>
-                <p className="max-w-full truncate text-[9px] font-medium leading-tight text-muted">{m.desc}</p>
+              <Box key={m.id} onClick={() => setFormData({ ...formData, mode: m.id })} sx={{ position: 'relative', overflow: 'hidden', ...cardSx(active) }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component="span" sx={{ display: 'inline-flex', color: active ? 'primary.main' : 'text.secondary' }}>{m.icon}</Box>
+                  <Typography variant="caption" sx={{ fontSize: 12, fontWeight: 900, color: active ? 'primary.main' : 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{m.label}</Typography>
+                </Box>
+                <Typography variant="caption" sx={{ fontSize: 9, color: 'text.secondary', fontWeight: 'medium', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{m.desc}</Typography>
                 {active && (
-                  <span className="absolute -bottom-2 -right-2 inline-flex rotate-12 text-accent opacity-10">{m.icon}</span>
+                  <Box component="span" sx={{ position: 'absolute', right: -8, bottom: -8, opacity: 0.1, color: 'primary.main', transform: 'rotate(12deg)', display: 'inline-flex' }}>{m.icon}</Box>
                 )}
-              </div>
+              </Box>
             );
           })}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <p className={sectionLabelClass}>{t('rules.form.domains')}</p>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.domains')}</Typography>
             {(domainEntries.length !== visibleDomains.length) && (
-              <p className="text-[10px] font-bold text-muted">
+              <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 'bold' }}>
                 {t('rules.form.domain_filter_count', { shown: String(visibleDomains.length), total: String(domainEntries.length) })}
-              </p>
+              </Typography>
             )}
-          </div>
-          <div className="flex gap-2">
+          </Box>
+          <Box sx={{ position: 'relative' }}>
             <TextField
-              aria-label={t('rules.form.domains')}
-              className="flex-1"
+              type="text"
+              size="small"
               value={domainInput}
-              onChange={setDomainInput}
+              onChange={(e) => setDomainInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddDomain())}
+              placeholder={t('rules.form.domain_placeholder')}
+              fullWidth
+              sx={{ '& .MuiOutlinedInput-root': { ...inputRootSx, pr: 6 } }}
+            />
+            <IconButton
+              type="button"
+              size="small"
+              onClick={handleAddDomain}
+              aria-label={t('rules.form.add_domain')}
+              sx={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', bgcolor: 'primary.main', color: 'primary.contrastText', boxShadow: 3, p: 1, '&:hover': { bgcolor: 'primary.dark' } }}
             >
-              <Input placeholder={t('rules.form.domain_placeholder')} />
-            </TextField>
-            <Button type="button" aria-label={t('rules.form.add_domain')} variant="primary" size="sm" onPress={handleAddDomain}>
               <Plus size={20} />
-            </Button>
-          </div>
+            </IconButton>
+          </Box>
           <TextField
-            aria-label={t('rules.form.domain_filter')}
+            type="text"
+            size="small"
             value={domainFilter}
-            onChange={setDomainFilter}
-          >
-            <Input placeholder={t('rules.form.domain_filter')} />
-          </TextField>
-        </div>
-        <div className="flex max-h-[120px] flex-wrap gap-2 overflow-y-auto rounded-2xl border border-separator bg-surface p-3">
+            onChange={(e) => setDomainFilter(e.target.value)}
+            placeholder={t('rules.form.domain_filter')}
+            fullWidth
+            sx={{ '& .MuiOutlinedInput-root': inputRootSx }}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, maxHeight: 120, overflowY: 'auto', p: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
           {(domainEntries.length === 0) ? (
-            <p className="px-2 text-[11px] italic text-muted">{t('rules.form.no_domains')}</p>
+            <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary', fontStyle: 'italic', px: 1 }}>{t('rules.form.no_domains')}</Typography>
           ) : (visibleDomains.length === 0) ? (
-            <p className="px-2 text-[11px] italic text-muted">{t('rules.form.domain_filter_empty')}</p>
+            <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary', fontStyle: 'italic', px: 1 }}>{t('rules.form.domain_filter_empty')}</Typography>
           ) : (
             visibleDomains.map(({ d, i }) => (
-              <div key={i} className="flex items-center gap-1 rounded-full border border-separator bg-surface px-2.5 py-1 shadow-sm transition-all duration-200 hover:border-danger">
-                <p className="text-[11px] font-bold">{d}</p>
-                <button type="button" aria-label={t('rules.form.remove_domain')} onClick={() => handleRemoveDomain(i)} className="p-0.5 text-muted hover:text-danger">
+              <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '999px', boxShadow: 1, transition: 'all 0.2s', '&:hover': { borderColor: 'error.main' } }}>
+                <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 'bold' }}>{d}</Typography>
+                <IconButton type="button" size="small" onClick={() => handleRemoveDomain(i)} aria-label={t('rules.form.remove_domain')} sx={{ p: 0.25, color: 'text.secondary', '&:hover': { color: 'error.main' } }}>
                   <Delete size={12} />
-                </button>
-              </div>
+                </IconButton>
+              </Box>
             ))
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="pt-1">
+      <Box sx={{ pt: 1 }}>
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
-          onPress={() => setShowAdvanced(!showAdvanced)}
-          className="text-xs font-black uppercase tracking-[0.15em] text-accent"
+          variant="text"
+          size="small"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          sx={{ color: 'primary.main', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: 1, '&:hover': { opacity: 0.8 } }}
         >
           {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           {showAdvanced ? t('rules.form.advanced_hide') : t('rules.form.advanced_show')}
         </Button>
-      </div>
+      </Box>
 
       {showAdvanced && (
-        <div className="flex flex-col gap-6 pt-1">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>{t('rules.form.upstream')}</p>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 1 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.upstream')}</Typography>
               <TextField
-                aria-label={t('rules.form.upstream')}
+                type="text"
+                size="small"
                 value={formData.upstream}
-                onChange={(v) => setFormData({ ...formData, upstream: v })}
-              >
-                <Input placeholder={t('rules.form.upstream_placeholder')} />
-              </TextField>
-            </div>
-            <div className="flex flex-col gap-2">
-              <p className={sectionLabelClass}>{t('rules.form.dns_policy')}</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                onChange={(e) => setFormData({ ...formData, upstream: e.target.value })}
+                placeholder={t('rules.form.upstream_placeholder')}
+                sx={inputSx}
+              />
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.dns_policy')}</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
                 {DNS_OPTIONS.map((option) => {
                   const active = String(formData.dns_mode || '') === option.id;
                   const needsIPv6 = ipv6Option(option.id);
                   const warnIPv6 = needsIPv6 && !ipv6Available;
                   return (
-                    <div key={option.id || 'default'} onClick={() => setFormData({ ...formData, dns_mode: option.id })} className={cardClass(active, { warn: warnIPv6 })}>
-                      <p className="text-xs font-black tracking-[0.05em]">{option.label}</p>
-                      <p className="text-[10px] leading-relaxed opacity-80">{warnIPv6 ? t('network.ipv6_only_will_fail') : option.desc}</p>
-                    </div>
+                    <Box key={option.id || 'default'} onClick={() => setFormData({ ...formData, dns_mode: option.id })} sx={cardSx(active, { warn: warnIPv6 })}>
+                      <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{option.label}</Typography>
+                      <Typography variant="caption" sx={{ fontSize: 10, lineHeight: 1.6, opacity: 0.8 }}>{warnIPv6 ? t('network.ipv6_only_will_fail') : option.desc}</Typography>
+                    </Box>
                   );
                 })}
-              </div>
-            </div>
-          </div>
+              </Box>
+            </Box>
+          </Box>
 
-          <div className="flex flex-col gap-2">
-            <p className={sectionLabelClass}>{t('rules.form.process')}</p>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.process')}</Typography>
             <TextField
-              aria-label={t('rules.form.process')}
+              type="text"
+              size="small"
               value={formData.process || ''}
-              onChange={(v) => setFormData({ ...formData, process: v })}
-            >
-              <Input placeholder={t('rules.form.process_placeholder')} />
-            </TextField>
-            <p className="text-[10px] leading-normal text-muted">{t('rules.form.process_hint')}</p>
-          </div>
+              onChange={(e) => setFormData({ ...formData, process: e.target.value })}
+              placeholder={t('rules.form.process_placeholder')}
+              sx={inputSx}
+            />
+            <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.5 }}>{t('rules.form.process_hint')}</Typography>
+          </Box>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
             {showSniFake && (
-              <div className="flex flex-col gap-2">
-                <p className={sectionLabelClass}>{t('dns.sni_fake')}</p>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                <Typography variant="caption" sx={sectionLabelSx}>{t('dns.sni_fake')}</Typography>
                 <TextField
-                  aria-label={t('dns.sni_fake')}
+                  type="text"
+                  size="small"
                   value={formData.sni_fake}
-                  onChange={(v) => setFormData({ ...formData, sni_fake: v })}
-                >
-                  <Input placeholder={t('rules.form.placeholder_mapped')} />
-                </TextField>
-              </div>
+                  onChange={(e) => setFormData({ ...formData, sni_fake: e.target.value })}
+                  placeholder={t('rules.form.placeholder_mapped')}
+                  sx={inputSx}
+                />
+              </Box>
             )}
             {showEchConfig && (
-              <div className="flex flex-col gap-2">
-                <p className={sectionLabelClass}>{t('proxies.ech_management')}</p>
-                <div className="flex flex-col gap-2">
-                  <div onClick={() => setFormData({ ...formData, ech_profile_id: '' })} className={cardClass(!formData.ech_profile_id)}>
-                    <p className="text-xs font-black tracking-[0.05em]">{t('rules.form.ech_auto')}</p>
-                    <p className="text-[10px] opacity-80">{t('rules.form.ech_auto_hint')}</p>
-                  </div>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                <Typography variant="caption" sx={sectionLabelSx}>{t('proxies.ech_management')}</Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Box onClick={() => setFormData({ ...formData, ech_profile_id: '' })} sx={cardSx(!formData.ech_profile_id)}>
+                    <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{t('rules.form.ech_auto')}</Typography>
+                    <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.8 }}>{t('rules.form.ech_auto_hint')}</Typography>
+                  </Box>
                   {echProfiles.length > 0 && (
-                    <div className="flex max-h-[176px] flex-col gap-2 overflow-y-auto pr-1">
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 176, overflowY: 'auto', pr: 0.5 }}>
                       {echProfiles.map((p) => {
                         const active = formData.ech_profile_id === p.id;
                         return (
-                          <div key={p.id} onClick={() => setFormData({ ...formData, ech_profile_id: p.id })} className={cardClass(active)}>
-                            <p className="text-xs font-black tracking-[0.05em]">{p.name}</p>
-                            <p className="text-[10px] opacity-80">{p.discovery_domain || t('rules.form.manual_ech')}</p>
-                          </div>
+                          <Box key={p.id} onClick={() => setFormData({ ...formData, ech_profile_id: p.id })} sx={cardSx(active)}>
+                            <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{p.name}</Typography>
+                            <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.8 }}>{p.discovery_domain || t('rules.form.manual_ech')}</Typography>
+                          </Box>
                         );
                       })}
-                    </div>
+                    </Box>
                   )}
-                </div>
-              </div>
+                </Box>
+              </Box>
             )}
             {showNat64Config && formData.nat64_enabled && (
-              <div className="mt-8 flex flex-col gap-2">
-                <p className={sectionLabelClass}>{t('rules.form.nat64_profile')}</p>
-                <div className="flex flex-col gap-2">
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 2 }}>
+                <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.nat64_profile')}</Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                   {nat64Profiles.length === 0 ? (
-                    <p className="px-2 text-[10px] font-bold text-muted">
+                    <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 'bold', px: 1 }}>
                       {t('proxies.no_nat64')}
-                    </p>
+                    </Typography>
                   ) : (
-                    <div className="flex max-h-[176px] flex-col gap-2 overflow-y-auto pr-1">
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 176, overflowY: 'auto', pr: 0.5 }}>
                       {nat64Profiles.map((p) => {
                         const active = formData.nat64_profile_id === p.id;
                         const warnIPv6 = !ipv6Available;
                         return (
-                          <div key={p.id} onClick={() => setFormData({ ...formData, nat64_profile_id: p.id })} className={cardClass(active, { warn: warnIPv6 })}>
-                            <p className="text-xs font-black tracking-[0.05em]">{p.name}</p>
-                            <p className="text-[10px] opacity-80">{t('rules.form.prefix_label', { prefix: p.prefix })}</p>
-                          </div>
+                          <Box key={p.id} onClick={() => setFormData({ ...formData, nat64_profile_id: p.id })} sx={cardSx(active, { warn: warnIPv6 })}>
+                            <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{p.name}</Typography>
+                            <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.8 }}>{t('rules.form.prefix_label', { prefix: p.prefix })}</Typography>
+                          </Box>
                         );
                       })}
-                    </div>
+                    </Box>
                   )}
-                </div>
-              </div>
+                </Box>
+              </Box>
             )}
-          </div>
+          </Box>
 
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-separator bg-surface p-4">
-            <div onClick={() => toggleBooleanField('enabled')} className={cardClass(formData.enabled, { row: true, inactiveBg: true })}>
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="max-w-full truncate py-0.5 text-xs font-bold text-foreground">{t('rules.form.enable_rule')}</p>
-                <p className="text-[10px] text-muted">{t('rules.form.enable_hint')}</p>
-              </div>
-              <ToggleSwitch checked={Boolean(formData.enabled)} label={t('rules.form.enable_rule')} />
-            </div>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
+            <Box onClick={() => toggleBooleanField('enabled')} sx={cardSx(formData.enabled, { row: true, inactiveBg: 'action.hover' })}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>{t('rules.form.enable_rule')}</Typography>
+                <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('rules.form.enable_hint')}</Typography>
+              </Box>
+              <Switch size="small" checked={Boolean(formData.enabled)} />
+            </Box>
             {showEchConfig && (
-              <div onClick={() => toggleBooleanField('ech_enabled')} className={cardClass(formData.ech_enabled, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="flex max-w-full items-center gap-1 truncate py-0.5 text-xs font-bold text-foreground">
-                    <span className="inline-flex text-[#06b6d4]"><Lock size={12} /></span>
+              <Box onClick={() => toggleBooleanField('ech_enabled')} sx={cardSx(formData.ech_enabled, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', color: '#06b6d4' }}><Lock size={12} /></Box>
                     {t('rules.form.ech_enable')}
-                  </p>
-                  <p className="text-[10px] text-muted">{t('rules.form.ech_hint')}</p>
-                </div>
-                <ToggleSwitch checked={Boolean(formData.ech_enabled)} label={t('rules.form.ech_enable')} />
-              </div>
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('rules.form.ech_hint')}</Typography>
+                </Box>
+                <Switch size="small" checked={Boolean(formData.ech_enabled)} />
+              </Box>
             )}
             {showNat64Config && (
-              <div onClick={() => toggleBooleanField('nat64_enabled')} className={cardClass(formData.nat64_enabled, { row: true, inactiveBg: true, warn: !ipv6Available })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="flex max-w-full items-center gap-1 truncate py-0.5 text-xs font-bold text-foreground">
-                    <span className="inline-flex text-accent"><Globe size={12} /></span>
+              <Box onClick={() => toggleBooleanField('nat64_enabled')} sx={cardSx(formData.nat64_enabled, { row: true, inactiveBg: 'action.hover', warn: !ipv6Available })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', color: 'secondary.main' }}><Globe size={12} /></Box>
                     {t('rules.form.nat64_enable')}
-                  </p>
-                  <p className="text-[10px] text-muted">{!ipv6Available ? t('network.ipv6_nat64_will_fail') : t('rules.form.nat64_hint')}</p>
-                </div>
-                <ToggleSwitch checked={Boolean(formData.nat64_enabled)} label={t('rules.form.nat64_enable')} />
-              </div>
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{!ipv6Available ? t('network.ipv6_nat64_will_fail') : t('rules.form.nat64_hint')}</Typography>
+                </Box>
+                <Switch size="small" checked={Boolean(formData.nat64_enabled)} />
+              </Box>
             )}
             {showCfPool && (
-              <div onClick={() => toggleBooleanField('use_cf_pool')} className={cardClass(formData.use_cf_pool, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="max-w-full truncate py-0.5 text-xs font-bold text-foreground">{t('rules.form.cf_pool')}</p>
-                  <p className="text-[10px] text-muted">{t('rules.form.cf_pool_hint')}</p>
-                </div>
-                <ToggleSwitch checked={Boolean(formData.use_cf_pool)} label={t('rules.form.cf_pool')} />
-              </div>
+              <Box onClick={() => toggleBooleanField('use_cf_pool')} sx={cardSx(formData.use_cf_pool, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>{t('rules.form.cf_pool')}</Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('rules.form.cf_pool_hint')}</Typography>
+                </Box>
+                <Switch size="small" checked={Boolean(formData.use_cf_pool)} />
+              </Box>
             )}
-          </div>
+          </Box>
 
           {showCfPool && ipPools.length > 0 && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-separator bg-surface p-4">
-              <p className="px-2 text-xs font-bold uppercase tracking-[0.05em] text-muted">
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'text.secondary', px: 1 }}>
                 {t('rules.form.ip_pool_select')}
-              </p>
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1 }}>
                 {ipPools.map((pool: any) => {
                   const active = formData.ip_pool === pool.name;
                   return (
-                    <div
+                    <Box
                       key={pool.name}
                       onClick={() => setFormData({ ...formData, ip_pool: active ? '' : pool.name })}
-                      className={cardClass(active, { row: true, inactiveBg: true })}
+                      sx={cardSx(active, { row: true, inactiveBg: 'action.hover' })}
                     >
-                      <div className="flex min-w-0 flex-col gap-1">
-                        <p className="flex max-w-full items-center truncate py-0.5 text-xs font-bold text-foreground">
-                          <span className="mr-1 inline-flex text-accent"><Globe size={12} /></span>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                          <Box component="span" sx={{ display: 'inline-flex', mr: 0.5, color: 'primary.main' }}><Globe size={12} /></Box>
                           {pool.name}
-                        </p>
-                        <p className="text-[10px] text-muted">
+                        </Typography>
+                        <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
                           {t('rules.form.ip_pool_count', { count: (pool.preferred_ips || []).length })}
-                        </p>
-                      </div>
-                      <ToggleSwitch checked={active} label={pool.name} />
-                    </div>
+                        </Typography>
+                      </Box>
+                      <Switch size="small" checked={active} />
+                    </Box>
                   );
                 })}
-              </div>
-            </div>
+              </Box>
+            </Box>
           )}
 
           {showFragment && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-separator bg-surface p-4">
-              <div className="flex items-center gap-2 text-accent">
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
                 <Monitor size={16} />
-                <p className="text-xs font-bold uppercase tracking-[0.05em]">
+                <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   {t('rules.fragment.title')}
-                </p>
-                <div className="flex-1" />
-                <Button size="sm" variant="ghost" onPress={resetFragment} className="text-[10px]">
+                </Typography>
+                <Box sx={{ flex: 1 }} />
+                <Button size="small" onClick={resetFragment} sx={{ fontSize: 10 }}>
                   {t('rules.fragment.reset')}
                 </Button>
-              </div>
+              </Box>
 
-              <div onClick={() => toggleFragmentField('tcp_only')} className={cardClass(frag.tcp_only, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="flex max-w-full items-center gap-1 truncate py-0.5 text-xs font-bold text-foreground">
-                    <span className="inline-flex text-accent"><Bolt size={12} /></span>
+              <Box onClick={() => toggleFragmentField('tcp_only')} sx={cardSx(frag.tcp_only, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><Bolt size={12} /></Box>
                     {t('rules.fragment.tcp_only')}
-                  </p>
-                </div>
-                <ToggleSwitch checked={frag.tcp_only} label={t('rules.fragment.tcp_only')} />
-              </div>
+                  </Typography>
+                </Box>
+                <Switch size="small" checked={frag.tcp_only} />
+              </Box>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
                 <TextField
+                  size="small" fullWidth type="number"
+                  slotProps={{ htmlInput: { min: 1, max: 8 } }}
+                  label={t('rules.fragment.records')}
                   value={frag.num_records}
-                  onChange={(v) => setFragField('num_records', Number(v))}
-                  aria-label={t('rules.fragment.records')}
-                >
-                  <Label>{t('rules.fragment.records')}</Label>
-                  <Input type="number" min={1} max={8} />
-                </TextField>
+                  onChange={(e) => setFragField('num_records', Number(e.target.value))}
+                />
                 <TextField
+                  size="small" fullWidth type="number"
+                  slotProps={{ htmlInput: { min: 1, max: 16 } }}
+                  label={t('rules.fragment.segments')}
                   value={frag.num_segments}
-                  onChange={(v) => setFragField('num_segments', Number(v))}
-                  aria-label={t('rules.fragment.segments')}
-                >
-                  <Label>{t('rules.fragment.segments')}</Label>
-                  <Input type="number" min={1} max={16} />
-                </TextField>
+                  onChange={(e) => setFragField('num_segments', Number(e.target.value))}
+                />
                 <TextField
+                  size="small" fullWidth type="number"
+                  slotProps={{ htmlInput: { min: 0, max: 500 } }}
+                  label={t('rules.fragment.interval')}
                   value={frag.interval_ms}
-                  onChange={(v) => setFragField('interval_ms', Number(v))}
-                  aria-label={t('rules.fragment.interval')}
-                >
-                  <Label>{t('rules.fragment.interval')}</Label>
-                  <Input type="number" min={0} max={500} />
-                </TextField>
-              </div>
+                  onChange={(e) => setFragField('interval_ms', Number(e.target.value))}
+                />
+              </Box>
 
-              <div onClick={() => toggleFragmentField('randomize')} className={cardClass(frag.randomize, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="flex max-w-full items-center gap-1 truncate py-0.5 text-xs font-bold text-foreground">
-                    <span className="inline-flex text-accent"><RefreshCw size={12} /></span>
+              <Box onClick={() => toggleFragmentField('randomize')} sx={cardSx(frag.randomize, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', display: 'flex', alignItems: 'center', gap: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
+                    <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><RefreshCw size={12} /></Box>
                     {t('rules.fragment.randomize')}
-                  </p>
-                  <p className="max-w-full truncate text-[10px] text-muted">
+                  </Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                     {t('rules.fragment.randomize_hint')}
-                  </p>
-                </div>
-                <ToggleSwitch checked={frag.randomize} label={t('rules.fragment.randomize')} />
-              </div>
+                  </Typography>
+                </Box>
+                <Switch size="small" checked={frag.randomize} />
+              </Box>
 
               {frag.randomize && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
                   <TextField
+                    size="small" fullWidth type="number"
+                    slotProps={{ htmlInput: { min: 1, max: 86400 } }}
+                    label={t('rules.fragment.random_min')}
                     value={frag.random_min_secs}
-                    onChange={(v) => setFragField('random_min_secs', Number(v))}
-                    aria-label={t('rules.fragment.random_min')}
-                  >
-                    <Label>{t('rules.fragment.random_min')}</Label>
-                    <Input type="number" min={1} max={86400} />
-                  </TextField>
+                    onChange={(e) => setFragField('random_min_secs', Number(e.target.value))}
+                  />
                   <TextField
+                    size="small" fullWidth type="number"
+                    slotProps={{ htmlInput: { min: 1, max: 86400 } }}
+                    label={t('rules.fragment.random_max')}
                     value={frag.random_max_secs}
-                    onChange={(v) => setFragField('random_max_secs', Number(v))}
-                    aria-label={t('rules.fragment.random_max')}
-                  >
-                    <Label>{t('rules.fragment.random_max')}</Label>
-                    <Input type="number" min={1} max={86400} />
-                  </TextField>
-                </div>
+                    onChange={(e) => setFragField('random_max_secs', Number(e.target.value))}
+                  />
+                </Box>
               )}
 
-              <div onClick={() => toggleFragmentField('mod_minor_ver')} className={cardClass(frag.mod_minor_ver, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="max-w-full truncate py-0.5 text-xs font-bold text-foreground">
+              <Box onClick={() => toggleFragmentField('mod_minor_ver')} sx={cardSx(frag.mod_minor_ver, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
                     {t('rules.fragment.minorver')}
-                  </p>
-                </div>
-                <ToggleSwitch checked={frag.mod_minor_ver} label={t('rules.fragment.minorver')} />
-              </div>
+                  </Typography>
+                </Box>
+                <Switch size="small" checked={frag.mod_minor_ver} />
+              </Box>
 
-              <div onClick={() => toggleFragmentField('oob')} className={cardClass(frag.oob, { row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="max-w-full truncate py-0.5 text-xs font-bold text-foreground">
+              <Box onClick={() => toggleFragmentField('oob')} sx={cardSx(frag.oob, { row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>
                     {t('rules.fragment.oob')}
-                  </p>
-                </div>
-                <ToggleSwitch checked={frag.oob} label={t('rules.fragment.oob')} />
-              </div>
-            </div>
+                  </Typography>
+                </Box>
+                <Switch size="small" checked={frag.oob} />
+              </Box>
+            </Box>
           )}
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-separator bg-surface p-4">
-            <div className="flex items-center gap-2 text-accent">
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
               <Globe size={16} />
-              <p className="text-xs font-bold uppercase tracking-[0.05em]">
+              <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {t('rules.quic_rewrite.title')}
-              </p>
-            </div>
-            <p className="text-[10px] text-muted">
+              </Typography>
+            </Box>
+            <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
               {t('rules.quic_rewrite.hint')}
-            </p>
+            </Typography>
 
-            <div onClick={toggleQuicAll} className={cardClass(quicAnyEnabled, { row: true, inactiveBg: true })}>
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="py-0.5 text-xs font-bold text-foreground">
+            <Box onClick={toggleQuicAll} sx={cardSx(quicAnyEnabled, { row: true, inactiveBg: 'action.hover' })}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', py: 0.25 }}>
                   {t('rules.quic_rewrite.enable')}
-                </p>
-              </div>
-              <ToggleSwitch checked={quicAnyEnabled} label={t('rules.quic_rewrite.enable')} />
-            </div>
+                </Typography>
+              </Box>
+              <Switch size="small" checked={quicAnyEnabled} />
+            </Box>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
               {QUIC_REWRITE_FIELDS.map((f) => (
-                <div key={f} onClick={() => toggleQuicField(f)} className={cardClass(Boolean(quic[f]), { row: true, inactiveBg: true })}>
-                  <p className="py-0.5 text-xs font-bold text-foreground">
+                <Box key={f} onClick={() => toggleQuicField(f)} sx={cardSx(Boolean(quic[f]), { row: true, inactiveBg: 'action.hover' })}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', py: 0.25 }}>
                     {t(`rules.quic_rewrite.${f}`)}
-                  </p>
-                  <ToggleSwitch checked={Boolean(quic[f])} label={t(`rules.quic_rewrite.${f}`)} />
-                </div>
+                  </Typography>
+                  <Switch size="small" checked={Boolean(quic[f])} />
+                </Box>
               ))}
-            </div>
-          </div>
+            </Box>
+          </Box>
 
           {showCertVerify && (
-            <div className="relative flex flex-col gap-3 rounded-2xl border border-warning bg-surface p-4">
-              <div className="mb-1 flex items-center gap-2 text-warning">
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, border: 1, borderColor: 'warning.main', bgcolor: 'background.paper', borderRadius: 2, position: 'relative' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'warning.main', mb: 1 }}>
                 <AlertCircle size={16} />
-                <p className="text-xs font-bold uppercase tracking-[0.05em]">{t('dns.cert_policy')}</p>
-              </div>
-              <div className="flex flex-col gap-2">
-                <p className="text-[9px] font-bold text-muted">{t('dns.verify_mode')}</p>
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+                <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('dns.cert_policy')}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Typography variant="caption" sx={{ fontSize: 9, fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.verify_mode')}</Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 1 }}>
                   {CERT_VERIFY_MODES.map((cm) => {
                     const active = certVerifyMode === cm.id;
                     return (
-                      <div key={cm.id || 'default'} onClick={() => setCertVerify({ mode: cm.id })} className={cardClass(active, { warn: true, inactiveBg: true })}>
-                        <p className="text-xs font-black tracking-[0.05em]">{cm.label}</p>
-                        <p className="text-[10px] leading-relaxed opacity-80">{cm.desc}</p>
-                      </div>
+                      <Box key={cm.id || 'default'} onClick={() => setCertVerify({ mode: cm.id })} sx={cardSx(active, { warn: true, inactiveBg: 'action.hover' })}>
+                        <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{cm.label}</Typography>
+                        <Typography variant="caption" sx={{ fontSize: 10, lineHeight: 1.6, opacity: 0.8 }}>{cm.desc}</Typography>
+                      </Box>
                     );
                   })}
-                </div>
-              </div>
+                </Box>
+              </Box>
 
-              <div onClick={() => setCertVerify({ allow_unknown_authority: !formData.cert_verify.allow_unknown_authority })} className={cardClass(Boolean(formData.cert_verify.allow_unknown_authority), { warn: true, row: true, inactiveBg: true })}>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="max-w-full truncate py-0.5 text-xs font-bold text-foreground">{t('dns.allow_unknown')}</p>
-                  <p className="text-[10px] text-muted">{t('rules.form.cert_verify_warn')}</p>
-                </div>
-                <ToggleSwitch checked={Boolean(formData.cert_verify.allow_unknown_authority)} label={t('dns.allow_unknown')} />
-              </div>
+              <Box onClick={() => setCertVerify({ allow_unknown_authority: !formData.cert_verify.allow_unknown_authority })} sx={cardSx(Boolean(formData.cert_verify.allow_unknown_authority), { warn: true, row: true, inactiveBg: 'action.hover' })}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25 }}>{t('dns.allow_unknown')}</Typography>
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('rules.form.cert_verify_warn')}</Typography>
+                </Box>
+                <Switch size="small" color="warning" checked={Boolean(formData.cert_verify.allow_unknown_authority)} />
+              </Box>
 
               {certVerifyMode === 'allow_names' && (
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-[9px] font-bold text-muted">{t('dns.allow_names')}</p>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                  <Typography variant="caption" sx={{ fontSize: 9, fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_names')}</Typography>
                   <TextField
-                    aria-label={t('dns.allow_names')}
+                    multiline
+                    rows={4}
+                    size="small"
                     value={joinListInput(formData.cert_verify.names)}
-                    onChange={(v) => setCertVerify({ names: splitListInput(v) })}
-                  >
-                    <TextArea rows={4} placeholder={t('rules.form.placeholder_domains')} className="resize-none text-xs leading-relaxed" />
-                  </TextField>
-                </div>
+                    onChange={(e) => setCertVerify({ names: splitListInput(e.target.value) })}
+                    placeholder={t('rules.form.placeholder_domains')}
+                    sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none' } }}
+                  />
+                </Box>
               )}
 
               {certVerifyMode === 'allow_suffixes' && (
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-[9px] font-bold text-muted">{t('dns.allow_suffixes')}</p>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                  <Typography variant="caption" sx={{ fontSize: 9, fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_suffixes')}</Typography>
                   <TextField
-                    aria-label={t('dns.allow_suffixes')}
+                    multiline
+                    rows={4}
+                    size="small"
                     value={joinListInput(formData.cert_verify.suffixes)}
-                    onChange={(v) => setCertVerify({ suffixes: splitListInput(v) })}
-                  >
-                    <TextArea rows={4} placeholder={t('rules.form.placeholder_suffixes')} className="resize-none text-xs leading-relaxed" />
-                  </TextField>
-                </div>
+                    onChange={(e) => setCertVerify({ suffixes: splitListInput(e.target.value) })}
+                    placeholder={t('rules.form.placeholder_suffixes')}
+                    sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none' } }}
+                  />
+                </Box>
               )}
 
               {certVerifyMode === 'allow_spki' && (
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-[9px] font-bold text-muted">{t('rules.form.allow_spki_list')}</p>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                  <Typography variant="caption" sx={{ fontSize: 9, fontWeight: 'bold', color: 'text.secondary' }}>{t('rules.form.allow_spki_list')}</Typography>
                   <TextField
-                    aria-label={t('rules.form.allow_spki_list')}
+                    multiline
+                    rows={4}
+                    size="small"
                     value={joinListInput(formData.cert_verify.spki_sha256)}
-                    onChange={(v) => setCertVerify({ spki_sha256: splitListInput(v) })}
-                  >
-                    <TextArea rows={4} placeholder={t('rules.form.placeholder_spki')} className="resize-none text-xs leading-relaxed" />
-                  </TextField>
-                </div>
+                    onChange={(e) => setCertVerify({ spki_sha256: splitListInput(e.target.value) })}
+                    placeholder={t('rules.form.placeholder_spki')}
+                    sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none', } }}
+                  />
+                </Box>
               )}
-            </div>
+            </Box>
           )}
-        </div>
+        </Box>
       )}
-    </form>
+    </Box>
   );
 };
 

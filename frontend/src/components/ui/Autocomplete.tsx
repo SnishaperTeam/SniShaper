@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Spinner } from '@heroui/react';
+import {
+  Box,
+  TextField,
+  Popper,
+  Paper,
+  IconButton,
+  CircularProgress,
+  Typography,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { ChevronDown, X } from '../../lib/icons';
 import { useClickOutside } from '../../lib/useClickOutside';
 import { useTranslation } from '../../i18n/I18nContext';
@@ -100,6 +109,9 @@ function Autocomplete<T extends AutocompleteOption>(props: AutocompleteProps<T>)
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // 下拉列表渲染在 Popper(portal)中,必须把 popupRef 一并交给外部点击检测,
+  // 否则点击选项会被误判为"点击外部"
+  const popupRef = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(() =>
@@ -229,11 +241,11 @@ function Autocomplete<T extends AutocompleteOption>(props: AutocompleteProps<T>)
   };
 
   // 核心:点击外部检测。
-  // 仅当点击落在 rootRef 之内区域之外时:收起下拉 + 取消聚焦 + 触发回调。
+  // 仅当点击落在 rootRef / popupRef 之外时:收起下拉 + 取消聚焦 + 触发回调。
   // 捕获阶段原生事件保证:外部元素即使 stopPropagation,也不影响本次判断;
   // blur 尚未发生,此时关闭不会与 React 合成事件的时序互相干扰。
   useClickOutside(
-    [rootRef],
+    [rootRef, popupRef],
     () => {
       if (openRef.current) close('blur');
       if (document.activeElement === inputRef.current) {
@@ -243,104 +255,135 @@ function Autocomplete<T extends AutocompleteOption>(props: AutocompleteProps<T>)
     !disabled,
   );
 
-  const inputPadding = size === 'small' ? 'py-1.5' : 'py-2';
-
   return (
-    <div
+    <Box
       ref={rootRef}
-      className={`relative w-full ${className ?? ''}`}
+      className={className}
       style={style}
+      sx={{ position: 'relative', width: '100%' }}
     >
-      {label && (
-        <label className="mb-1 block text-xs font-medium text-muted">{label}</label>
-      )}
-      <div className="relative flex items-center">
-        <input
-          ref={inputRef}
-          role="combobox"
-          aria-expanded={open}
-          aria-haspopup="listbox"
-          aria-controls={open ? listboxId : undefined}
-          aria-autocomplete="list"
-          aria-label={label}
-          disabled={disabled}
-          className={`w-full rounded-lg border border-separator bg-surface px-3 ${inputPadding} pr-16 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-accent disabled:opacity-50`}
-          placeholder={placeholder}
-          value={inputValue}
-          onChange={handleInputChange}
-          onFocus={handleFocus}
-          onBlur={handleInputBlur}
-          onKeyDown={handleKeyDown}
-        />
-        <div className="absolute right-2 flex items-center gap-1">
-          {loading && <Spinner color="current" size="sm" />}
-          {clearable && value && (
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={t('common.clear')}
-              onMouseDown={preventBlur}
-              onClick={handleClear}
-              className="flex rounded p-1 text-muted hover:text-foreground"
-            >
-              <X size={14} />
-            </button>
-          )}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={t('common.expand_options')}
-            onMouseDown={preventBlur}
-            onClick={handleToggle}
-            className={`flex rounded p-1 text-muted transition-transform duration-200 hover:text-foreground ${open ? 'rotate-180' : ''}`}
-          >
-            <ChevronDown size={16} />
-          </button>
-        </div>
-      </div>
-      {/* shortcut: 下拉为绝对定位(非 portal),放在有 overflow:hidden 的祖先内可能被裁剪;消费者出现裁剪时再改为 createPortal+fixed 定位 */}
-      {open && (
-        <div
+      <TextField
+        fullWidth
+        size={size}
+        label={label}
+        placeholder={placeholder}
+        helperText={helperText}
+        disabled={disabled}
+        value={inputValue}
+        onChange={handleInputChange}
+        onFocus={handleFocus}
+        onBlur={handleInputBlur}
+        onKeyDown={handleKeyDown}
+        slotProps={{
+          htmlInput: {
+            ref: inputRef,
+            role: 'combobox',
+            'aria-expanded': open,
+            'aria-haspopup': 'listbox',
+            'aria-controls': open ? listboxId : undefined,
+            'aria-autocomplete': 'list',
+          },
+          input: {
+            endAdornment: (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                {loading && <CircularProgress size={14} />}
+                {clearable && value && (
+                  <IconButton
+                    size="small"
+                    tabIndex={-1}
+                    aria-label={t('common.clear')}
+                    onMouseDown={preventBlur}
+                    onClick={handleClear}
+                    sx={{ p: 0.5 }}
+                  >
+                    <X size={14} />
+                  </IconButton>
+                )}
+                <IconButton
+                  size="small"
+                  tabIndex={-1}
+                  aria-label={t('common.expand_options')}
+                  onMouseDown={preventBlur}
+                  onClick={handleToggle}
+                  sx={{
+                    p: 0.5,
+                    transition: 'transform 0.2s',
+                    transform: open ? 'rotate(180deg)' : 'none',
+                  }}
+                >
+                  <ChevronDown size={16} />
+                </IconButton>
+              </Box>
+            ),
+          },
+        }}
+      />
+      <Popper
+        open={open}
+        anchorEl={inputRef.current}
+        placement="bottom-start"
+        style={{ zIndex: 1400, width: rootRef.current?.clientWidth }}
+      >
+        <Paper
+          ref={popupRef}
           id={listboxId}
           role="listbox"
-          className="absolute left-0 right-0 z-40 mt-1 max-h-[280px] overflow-y-auto rounded-xl border border-separator bg-surface shadow-lg"
+          elevation={3}
+          sx={{
+            mt: 0.5,
+            maxHeight: 280,
+            overflowY: 'auto',
+            borderRadius: 2,
+            border: 1,
+            borderColor: 'divider',
+          }}
         >
           {loading ? (
-            <div className="flex justify-center p-4">
-              <Spinner size="sm" />
-            </div>
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+              <CircularProgress size={20} />
+            </Box>
           ) : filtered.length === 0 ? (
-            <p className="block p-3 text-xs text-muted">
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', p: 1.5, color: 'text.secondary' }}
+            >
               {resolvedNoOptionsText}
-            </p>
+            </Typography>
           ) : (
             filtered.map((option, index) => {
               const selected = value?.value === option.value;
               const highlighted = index === highlightedIndex;
               return (
-                <div
+                <Box
                   key={option.value}
                   role="option"
                   aria-selected={selected}
                   onMouseDown={preventBlur}
                   onClick={() => select(option)}
-                  className={`cursor-pointer px-3 py-2 text-sm transition-colors ${
-                    highlighted ? 'bg-accent/10 text-foreground' : 'text-foreground'
-                  } ${!highlighted ? 'hover:bg-accent/5' : ''} ${
-                    selected ? 'font-bold text-accent' : ''
-                  }`}
+                  sx={{
+                    px: 1.5,
+                    py: 1,
+                    cursor: 'pointer',
+                    typography: 'body2',
+                    color: 'text.primary',
+                    bgcolor: highlighted
+                      ? (theme: any) => alpha(theme.palette.primary.main, 0.12)
+                      : 'transparent',
+                    '&:hover': {
+                      bgcolor: (theme: any) =>
+                        alpha(theme.palette.primary.main, 0.08),
+                    },
+                    ...(selected && { color: 'primary.main', fontWeight: 700 }),
+                  }}
                 >
                   {getOptionLabel(option)}
-                </div>
+                </Box>
               );
             })
           )}
-        </div>
-      )}
-      {helperText && (
-        <p className="mt-1 text-xs text-muted">{helperText}</p>
-      )}
-    </div>
+        </Paper>
+      </Popper>
+    </Box>
   );
 }
 

@@ -3,8 +3,9 @@ import { Activity, Save } from '../lib/icons';
 import { AddNAT64Profile, UpdateNAT64Profile } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
 import {
-  Button, Input, TextField, Label,
-} from '@heroui/react';
+  Box, Button, TextField, Stack, Typography, FormControlLabel, Switch,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 
 interface NAT64ProfileFormProps {
   initialData?: any;
@@ -52,62 +53,70 @@ const NAT64ProfileForm: React.FC<NAT64ProfileFormProps> = ({ initialData, onSucc
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="flex flex-col items-stretch gap-6 text-foreground">
-        <div className="rounded-2xl border border-accent/20 bg-accent/5 p-3">
-          <div className="flex items-center gap-3">
-            <Activity size={24} className="text-accent" />
-            <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-bold uppercase tracking-[0.05em] text-accent">
+      <Stack direction="column" spacing={3} sx={{ alignItems: 'stretch', color: 'text.primary' }}>
+        <Box sx={{ p: 1.5, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.05), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), borderRadius: 2 }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+            <Activity size={24} color="primary.main" />
+            <Stack direction="column" spacing={0.25}>
+              <Typography variant="body2" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'primary.main' }}>
                 {formData.id ? t('proxies.edit_nat64') : t('proxies.add_nat64')}
-              </p>
-              <p className="text-xs font-medium text-accent opacity-70">
+              </Typography>
+              <Typography variant="caption" color="primary.main" sx={{ opacity: 0.7, fontWeight: 'medium' }}>
                 {t('proxies.nat64_form_subtitle')}
-              </p>
-            </div>
-          </div>
-        </div>
+              </Typography>
+            </Stack>
+          </Stack>
+        </Box>
 
-        <div className="flex flex-col items-stretch gap-4">
-          <TextField
-            aria-label={t('proxies.nat64_form_name')}
-            value={formData.name}
-            onChange={(v) => setFormData({ ...formData, name: v })}
-            isRequired
-          >
-            <Label>{t('proxies.nat64_form_name')}</Label>
-            <Input placeholder={t('proxies.nat64_placeholder_name')} />
-          </TextField>
+        <Stack direction="column" spacing={2} sx={{ alignItems: 'stretch' }}>
+          <Box>
+            <TextField
+              label={t('proxies.nat64_form_name')}
+              size="small"
+              required
+              fullWidth
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder={t('proxies.nat64_placeholder_name')}
+              slotProps={{ input: { style: { borderRadius: 1 } }, inputLabel: { shrink: true } }}
+            />
+          </Box>
 
-          <TextField
-            aria-label={t('proxies.nat64_form_prefix')}
-            value={formData.prefix}
-            onChange={(v) => setFormData({ ...formData, prefix: v })}
-            isRequired
-          >
-            <Label>{t('proxies.nat64_form_prefix')}</Label>
-            <Input placeholder={t('proxies.nat64_placeholder_prefix')} />
-          </TextField>
-        </div>
+          <Box>
+            <TextField
+              label={t('proxies.nat64_form_prefix')}
+              size="small"
+              required
+              fullWidth
+              value={formData.prefix}
+              onChange={(e) => setFormData({ ...formData, prefix: e.target.value })}
+              placeholder={t('proxies.nat64_placeholder_prefix')}
+              slotProps={{ input: { style: { borderRadius: 1, } }, inputLabel: { shrink: true } }}
+            />
+          </Box>
+        </Stack>
 
-        <div className="flex justify-end gap-3 border-t border-separator pt-4">
+        <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end', pt: 2, borderTop: 1, borderColor: 'divider' }}>
           <Button
-            variant="outline"
-            size="sm"
-            onPress={onCancel}
+            variant="text"
+            size="small"
+            onClick={onCancel}
+            sx={{ borderWidth: 1, borderColor: 'divider', borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
           >
             {t('common.cancel')}
           </Button>
           <Button
             type="submit"
-            variant="primary"
-            size="sm"
-            isDisabled={isSubmitting}
+            variant="contained"
+            color="primary"
+            size="small"
+            startIcon={<Save size={14} />}
+            disabled={isSubmitting}
           >
-            <Save size={14} />
             {isSubmitting ? t('common.saving') : t('common.save')}
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </Stack>
     </form>
   );
 };
