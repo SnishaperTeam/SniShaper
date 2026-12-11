@@ -30,13 +30,7 @@ import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
 import { SettingsCtx } from '../App';
-import { Box, Typography, Button, TextField, Switch, LinearProgress, CircularProgress } from '@mui/material';
-import { alpha, keyframes } from '@mui/material/styles';
-
-const shimmer = keyframes`
-  0% { background-position: 0% 0%; }
-  100% { background-position: 200% 0%; }
-`;
+import { Button, Input, TextArea, TextField, Switch, Spinner } from '@heroui/react';
 
 interface TestResult {
   domain: string;
@@ -89,12 +83,12 @@ const getMethodIcon = (method?: string) => {
 
 const getMethodColors = (method?: string) => {
   switch (method) {
-    case 'direct': return { color: 'success.main', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.2)' };
-    case 'domain_fronting': return { color: 'warning.main', bg: 'rgba(234,88,12,0.1)', border: 'rgba(234,88,12,0.2)' };
-    case 'tls_fragment': return { color: 'primary.main', bg: (theme: any) => alpha(theme.palette.primary.main, 0.1), border: (theme: any) => alpha(theme.palette.primary.main, 0.2) };
-    case 'ech': return { color: 'secondary.main', bg: (theme: any) => alpha(theme.palette.secondary.main, 0.1), border: (theme: any) => alpha(theme.palette.secondary.main, 0.2) };
-    case 'quic': return { color: '#06b6d4', bg: 'rgba(6,182,212,0.1)', border: 'rgba(6,182,212,0.2)' };
-    default: return { color: 'error.main', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.2)' };
+    case 'direct': return 'border-success/20 bg-success/10 text-success';
+    case 'domain_fronting': return 'border-[rgba(234,88,12,0.2)] bg-[rgba(234,88,12,0.1)] text-warning';
+    case 'tls_fragment': return 'border-accent/20 bg-accent/10 text-accent';
+    case 'ech': return 'border-[rgba(6,182,212,0.2)] bg-[rgba(6,182,212,0.1)] text-[#06b6d4]';
+    case 'quic': return 'border-[rgba(6,182,212,0.2)] bg-[rgba(6,182,212,0.1)] text-[#06b6d4]';
+    default: return 'border-danger/20 bg-danger/10 text-danger';
   }
 };
 
@@ -348,486 +342,470 @@ const Evolution: React.FC = () => {
   const flowSteps = [t('evolution.steps.tcping'), t('evolution.steps.domain_fronting'), t('evolution.steps.tls_fragment'), t('evolution.steps.ech'), t('evolution.steps.quic'), t('evolution.steps.direct')];
 
   return (
-    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
+      <div className="mb-10 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
             <Bolt size={20} />
-          </Box>
-          <Box>
-            <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('evolution.title')}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>{t('evolution.subtitle')}</Typography>
-          </Box>
-        </Box>
+          </div>
+          <div>
+            <p className="text-2xl font-bold tracking-tight">{t('evolution.title')}</p>
+            <p className="mt-0.5 block text-xs text-muted">{t('evolution.subtitle')}</p>
+          </div>
+        </div>
         {results.length > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.75, borderRadius: 2, color: 'success.main', bgcolor: 'rgba(34,197,94,0.1)', border: 1, borderColor: 'rgba(34,197,94,0.2)' }}>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 rounded-2xl border border-success/20 bg-success/10 px-3 py-1.5 text-success">
               <CheckCircle size={14} />
-              <Typography variant="caption" sx={{ fontWeight: 900 }}>{successCount}</Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.75, borderRadius: 2, color: 'error.main', bgcolor: 'rgba(239,68,68,0.1)', border: 1, borderColor: 'rgba(239,68,68,0.2)' }}>
+              <p className="text-xs font-black">{successCount}</p>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-2xl border border-danger/20 bg-danger/10 px-3 py-1.5 text-danger">
               <Cancel size={14} />
-              <Typography variant="caption" sx={{ fontWeight: 900 }}>{failCount}</Typography>
-            </Box>
-          </Box>
+              <p className="text-xs font-black">{failCount}</p>
+            </div>
+          </div>
         )}
-      </Box>
+      </div>
 
-      <Box sx={{ mb: 3, flexShrink: 0, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      <div className="mb-6 flex shrink-0 flex-wrap gap-2">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
             <Button
               key={tab.id}
-              size="small"
-              onClick={() => setActiveTab(tab.id)}
-              startIcon={tab.icon}
-              sx={{
-                px: 2,
-                py: 1,
-                borderRadius: 2.5,
-                fontWeight: 900,
-                fontSize: '0.875rem',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.2s',
-                color: active ? 'primary.main' : 'text.secondary',
-                bgcolor: active ? (theme) => alpha(theme.palette.primary.main, 0.1) : 'transparent',
-                border: 1,
-                borderColor: active ? (theme) => alpha(theme.palette.primary.main, 0.2) : 'transparent',
-                '&:hover': active ? { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1) } : { color: 'text.primary', bgcolor: 'action.hover' },
-              }}
+              size="sm"
+              variant="ghost"
+              onPress={() => setActiveTab(tab.id)}
+              className={`overflow-hidden text-ellipsis whitespace-nowrap rounded-[1.25rem] px-4 py-2 text-sm font-black transition-all duration-200 ${
+                active
+                  ? 'border border-accent/20 bg-accent/10 text-accent'
+                  : 'border border-transparent text-muted hover:bg-surface-hover hover:text-foreground'
+              }`}
             >
+              {tab.icon}
               {tab.label}
               {tab.count !== undefined && tab.count > 0 && (
-                <Box component="span" sx={{ ml: 0.5, px: 0.75, py: 0.25, borderRadius: '999px', fontSize: 10, fontWeight: 900, minWidth: 18, textAlign: 'center', color: active ? 'primary.main' : 'text.secondary', bgcolor: active ? (theme) => alpha(theme.palette.primary.main, 0.2) : 'action.hover' }}>
+                <span className={`ml-1 min-w-[18px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-black ${
+                  active ? 'bg-accent/20 text-accent' : 'bg-surface-hover text-muted'
+                }`}>
                   {tab.count}
-                </Box>
+                </span>
               )}
             </Button>
           );
         })}
-      </Box>
+      </div>
 
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
-      <Box sx={{ p: 3, width: '100%' }}>
-      <Box sx={{ display: activeTab === 'test' ? 'block' : 'none' }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-              <Box sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1, transition: 'box-shadow 0.3s', '&:hover': { boxShadow: 3 } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+      <div className="min-h-0 w-full grow overflow-y-auto overflow-x-hidden pb-12">
+      <div className="w-full p-6">
+      <div style={{ display: activeTab === 'test' ? 'block' : 'none' }}>
+            <div className="flex flex-col gap-5">
+              <div className="rounded-2xl border border-separator bg-surface p-6 shadow-sm transition-shadow duration-300 hover:shadow-md">
+                <div className="mb-4 flex items-center gap-2">
+                  <span className="flex rounded-lg bg-accent/10 p-1.5 text-accent">
                     <Globe size={14} />
-                  </Box>
-                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.domain_list')}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+                  </span>
+                  <p className="text-sm font-black uppercase tracking-[0.01em] text-muted">{t('evolution.domain_list')}</p>
+                  <p className="ml-auto text-xs text-muted">
                     {t('evolution.domain_count', { count: domainCount })}
-                  </Typography>
-                </Box>
+                  </p>
+                </div>
                 <TextField
-                  multiline
-                  rows={6}
-                  fullWidth
+                  aria-label={t('evolution.domain_list')}
                   value={domains}
-                  onChange={(e) => setDomains(e.target.value)}
-                  placeholder={t('evolution.placeholder')}
-                  disabled={isRunning}
-                  slotProps={{ input: { sx: { fontSize: '0.875rem', p: 2 } } }}
-                  sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'action.hover', borderRadius: 1.5 } }}
-                />
+                  onChange={setDomains}
+                  isDisabled={isRunning}
+                  className="w-full"
+                >
+                  <TextArea rows={6} placeholder={t('evolution.placeholder')} className="w-full resize-none p-2 text-sm leading-relaxed" />
+                </TextField>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 2 }}>
-                  <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: ipv6Available ? 'pointer' : 'not-allowed', opacity: ipv6Available ? 1 : 0.5 }}>
-                    <Switch
-                      checked={enableIPv6}
-                      onChange={(e) => setEnableIPv6(e.target.checked)}
-                      disabled={isRunning}
-                      size="small"
-                    />
-                    <Typography variant="body2" color="text.secondary">
+                <div className="mt-4 flex items-center justify-between">
+                  <div
+                    onClick={() => !isRunning && ipv6Available && setEnableIPv6(!enableIPv6)}
+                    className={`flex items-center gap-2.5 ${ipv6Available ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
+                  >
+                    <Switch aria-label={t('evolution.enable_ipv6')} isSelected={enableIPv6} isDisabled={isRunning}>
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch.Content>
+                    </Switch>
+                    <p className="text-sm text-muted">
                       {t('evolution.enable_ipv6')}
-                      {!ipv6Available && <Box component="span" sx={{ ml: 1, fontSize: 10, color: 'warning.main', fontWeight: 900 }}>({t('network.ipv6_warn_suffix')})</Box>}
-                    </Typography>
-                  </Box>
+                      {!ipv6Available && <span className="ml-2 text-[10px] font-black text-warning">({t('network.ipv6_warn_suffix')})</span>}
+                    </p>
+                  </div>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <div className="flex items-center gap-2">
                     {isRunning ? (
-                      <Button variant="outlined" color="error" size="small" startIcon={<Stop size={16} />} onClick={handleStopTest} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                      <Button variant="danger-soft" size="sm" className="rounded-2xl font-black" onPress={handleStopTest}>
+                        <Stop size={16} />
                         {t('evolution.stop_test')}
                       </Button>
                     ) : (
-                      <Button variant="contained" size="small" startIcon={isOperating ? <CircularProgress size={16} color="primary" /> : <Play size={16} />} onClick={handleStartTest} disabled={isOperating || domains.trim().length === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                      <Button variant="primary" size="sm" className="rounded-2xl font-black" onPress={handleStartTest} isDisabled={isOperating || domains.trim().length === 0}>
+                        {isOperating ? <Spinner size="sm" /> : <Play size={16} />}
                         {t('evolution.start_test')}
                       </Button>
                     )}
-                  </Box>
-                </Box>
+                  </div>
+                </div>
 
                 {isRunning && (
-                  <Box sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.25 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'text.secondary' }}>
-                        <Box sx={{ display: 'flex', color: 'primary.main' }}>
-                          <CircularProgress size={14} color="primary" />
-                        </Box>
-                        <Typography variant="caption" sx={{ fontWeight: 900 }}>{t('evolution.test_progress')}</Typography>
-                      </Box>
-                      <Typography variant="caption" sx={{ fontWeight: 900, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), px: 1, py: 0.25, borderRadius: 0.75, fontSize: 11 }}>
+                  <div className="mt-5 border-t border-separator pt-4">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-muted">
+                        <Spinner size="sm" />
+                        <p className="text-xs font-black">{t('evolution.test_progress')}</p>
+                      </div>
+                      <p className="rounded-xl bg-accent/10 px-2 py-0.5 text-[11px] font-black text-accent">
                         {progress.current} / {progress.total}
-                      </Typography>
-                    </Box>
-                    <LinearProgress
-                      variant="determinate"
-                      value={progressPercent}
-                      sx={{
-                        height: 10,
-                        borderRadius: '999px',
-                        bgcolor: 'action.hover',
-                        border: 1,
-                        borderColor: 'divider',
-                        '& .MuiLinearProgress-bar': {
-                          borderRadius: '999px',
-                          background: (theme) => `linear-gradient(90deg, ${theme.palette.primary.main}, ${theme.palette.primary.light}, ${theme.palette.primary.main})`,
+                      </p>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full border border-separator bg-surface-hover">
+                      <div
+                        className="h-full rounded-full bg-accent animate-[ss-shimmer_2s_linear_infinite]"
+                        style={{
+                          width: `${progressPercent}%`,
+                          background: 'linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, white), var(--accent))',
                           backgroundSize: '200% 100%',
-                          animation: `${shimmer} 2s linear infinite`,
-                        },
-                      }}
-                    />
+                        }}
+                      />
+                    </div>
                     {progress.current > 0 && (
-                      <Typography variant="caption" color="text.secondary" sx={{ mt: 1.25, display: 'block', textAlign: 'center', fontWeight: 900 }}>
+                      <p className="mt-2.5 block text-center text-xs font-black text-muted">
                         {t('evolution.testing_domain', { current: progress.current })}
-                      </Typography>
+                      </p>
                     )}
-                  </Box>
+                  </div>
                 )}
-              </Box>
+              </div>
 
-              <Box sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1, transition: 'box-shadow 0.3s', '&:hover': { boxShadow: 3 } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+              <div className="rounded-2xl border border-separator bg-surface p-6 shadow-sm transition-shadow duration-300 hover:shadow-md">
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="flex rounded-lg bg-accent/10 p-1.5 text-accent">
                     <Wifi size={14} />
-                  </Box>
-                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.ip_list')}</Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  </span>
+                  <p className="text-sm font-black uppercase tracking-[0.01em] text-muted">{t('evolution.ip_list')}</p>
+                  <p className="text-xs text-muted">
                     {t('evolution.ip_count', { count: ipCount })}
-                  </Typography>
-                  <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Button variant="outlined" size="small" startIcon={isResolving ? <CircularProgress size={14} color="primary" /> : <Search size={14} />} onClick={handleQueryIPs} disabled={isResolving || isRunning || domainCount === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                  </p>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="rounded-2xl font-black" onPress={handleQueryIPs} isDisabled={isResolving || isRunning || domainCount === 0}>
+                      {isResolving ? <Spinner size="sm" /> : <Search size={14} />}
                       {t('evolution.query_ips')}
                     </Button>
-                    <Button variant="outlined" size="small" startIcon={<RefreshCw size={14} />} onClick={handleRandomIPs} disabled={isRunning || ipCount === 0} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                    <Button variant="outline" size="sm" className="rounded-2xl font-black" onPress={handleRandomIPs} isDisabled={isRunning || ipCount === 0}>
+                      <RefreshCw size={14} />
                       {t('evolution.random_ips')}
                     </Button>
                     <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<Copy size={14} />}
-                      disabled={ipCount === 0}
-                      onClick={() => {
+                      variant="outline"
+                      size="sm"
+                      className="rounded-2xl font-black"
+                      isDisabled={ipCount === 0}
+                      onPress={() => {
                         navigator.clipboard?.writeText(candidateIPs).then(
                           () => toast.success(t('evolution.ips_copied', { count: ipCount })),
                           () => toast.error(t('evolution.copy_failed'))
                         );
                       }}
-                      sx={{ fontWeight: 900, borderRadius: 1.5 }}
                     >
+                      <Copy size={14} />
                       {t('evolution.copy_ips')}
                     </Button>
-                  </Box>
-                </Box>
+                  </div>
+                </div>
                 <TextField
-                  multiline
-                  rows={5}
-                  fullWidth
+                  aria-label={t('evolution.ip_list')}
                   value={candidateIPs}
-                  onChange={(e) => setCandidateIPs(e.target.value)}
-                  placeholder={t('evolution.ip_placeholder')}
-                  disabled={isRunning}
-                  slotProps={{ input: { sx: { fontSize: '0.875rem', p: 2 } } }}
-                  sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'action.hover', borderRadius: 1.5 } }}
-                />
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  onChange={setCandidateIPs}
+                  isDisabled={isRunning}
+                  className="w-full"
+                >
+                  <TextArea rows={5} placeholder={t('evolution.ip_placeholder')} className="w-full resize-none p-2 text-sm leading-relaxed" />
+                </TextField>
+                <p className="mt-2 block text-xs text-muted">
                   {t('evolution.ip_hint')}
-                </Typography>
-              </Box>
+                </p>
+              </div>
 
-              <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+              <div className="rounded-2xl border border-separator bg-surface p-5 shadow-sm">
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="flex rounded-lg bg-accent/10 p-1.5 text-accent">
                     <Shield size={14} />
-                  </Box>
-                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.fronting_sni')}</Typography>
-                </Box>
+                  </span>
+                  <p className="text-sm font-black uppercase tracking-[0.01em] text-muted">{t('evolution.fronting_sni')}</p>
+                </div>
                 <TextField
-                  fullWidth
+                  aria-label={t('evolution.fronting_sni')}
                   value={frontingSNIs}
-                  onChange={(e) => setFrontingSNIs(e.target.value)}
-                  placeholder={t('evolution.fronting_sni_placeholder')}
-                  disabled={isRunning}
-                  slotProps={{ input: { sx: { fontSize: '0.875rem' } } }}
-                  sx={{ '& .MuiOutlinedInput-root': { bgcolor: 'action.hover', borderRadius: 1.5 } }}
-                />
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  onChange={setFrontingSNIs}
+                  isDisabled={isRunning}
+                  className="w-full"
+                >
+                  <Input className="w-full text-sm" placeholder={t('evolution.fronting_sni_placeholder')} />
+                </TextField>
+                <p className="mt-2 block text-xs text-muted">
                   {t('evolution.fronting_sni_hint')}
-                </Typography>
-              </Box>
+                </p>
+              </div>
 
-              <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                  <Box sx={{ p: 0.75, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+              <div className="rounded-2xl border border-separator bg-surface p-5 shadow-sm">
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="flex rounded-lg bg-accent/10 p-1.5 text-accent">
                     <Wifi size={14} />
-                  </Box>
-                  <Typography variant="body2" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.01em' }}>{t('evolution.test_flow')}</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+                  </span>
+                  <p className="text-sm font-black uppercase tracking-[0.01em] text-muted">{t('evolution.test_flow')}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   {flowSteps.map((step, i) => (
                     <React.Fragment key={step}>
-                      <Typography variant="caption" sx={{ px: 1.25, py: 0.5, bgcolor: 'action.hover', border: 1, borderColor: 'divider', borderRadius: 1, color: 'text.secondary', fontWeight: 500 }}>
+                      <p className="rounded-lg border border-separator bg-surface-hover px-2.5 py-1 text-xs font-medium text-muted">
                         {step}
-                      </Typography>
+                      </p>
                       {i < 5 && (
-                        <Box component="span" sx={{ display: 'inline-flex', alignSelf: 'center', color: 'text.secondary', opacity: 0.4 }}>
+                        <span className="inline-flex self-center text-muted opacity-40">
                           <ArrowForward size={12} />
-                        </Box>
+                        </span>
                       )}
                     </React.Fragment>
                   ))}
-                </Box>
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: 'block' }}>
+                </div>
+                <p className="mt-3 block text-xs text-muted">
                   {t('evolution.test_flow_desc')}
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
+                </p>
+              </div>
+            </div>
+          </div>
 
-          <Box sx={{ display: activeTab === 'rules' ? 'block' : 'none' }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ display: activeTab === 'rules' ? 'block' : 'none' }}>
+            <div className="flex flex-col gap-4">
               {tempRules.length === 0 ? (
-                <Box sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
-                  <Box sx={{ textAlign: 'center', py: 7 }}>
-                    <Box sx={{ width: 64, height: 64, mx: 'auto', mb: 2, borderRadius: 2, bgcolor: 'action.hover', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.disabled', opacity: 0.5 }}>
+                <div className="rounded-2xl border border-separator bg-surface p-6 shadow-sm">
+                  <div className="py-14 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-separator bg-surface-hover text-muted opacity-50">
                       <FileText size={28} />
-                    </Box>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>{t('evolution.empty_rules')}</Typography>
-                    <Typography variant="caption" sx={{ mt: 0.75, color: 'text.disabled' }}>{t('evolution.empty_rules_desc')}</Typography>
-                  </Box>
-                </Box>
+                    </div>
+                    <p className="text-sm font-medium text-muted">{t('evolution.empty_rules')}</p>
+                    <p className="mt-1.5 text-xs text-muted opacity-60">{t('evolution.empty_rules_desc')}</p>
+                  </div>
+                </div>
               ) : (
                 <>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ color: 'primary.main', display: 'flex' }}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="flex text-accent">
                         <FileText size={16} />
-                      </Box>
-                      <Typography variant="body2" sx={{ fontWeight: 900 }}>{t('evolution.temp_rules')}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 0.75 }}>{tempRules.length}</Typography>
-                    </Box>
-                    <Typography variant="caption" color="text.secondary">
+                      </span>
+                      <p className="text-sm font-black">{t('evolution.temp_rules')}</p>
+                      <p className="rounded-lg bg-surface-hover px-2 py-0.5 text-xs text-muted">{tempRules.length}</p>
+                    </div>
+                    <p className="text-xs text-muted">
                       {t('evolution.applied_count', { applied: tempRules.filter(r => r.is_applied || appliedRuleIds.has(r.id)).length, total: tempRules.length })}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
                     {tempRules.map((rule) => {
-                      const mc = getMethodColors(rule.method);
                       const ruleApplied = rule.is_applied || appliedRuleIds.has(rule.id);
                       return (
-                        <Box key={rule.id} sx={{ p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1.5, transition: 'all 0.2s', '&:hover': { borderColor: (theme) => alpha(theme.palette.primary.main, 0.3), boxShadow: 2 } }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                            <Box sx={{ p: 1, borderRadius: 1, color: mc.color, bgcolor: mc.bg, border: 1, borderColor: mc.border, display: 'flex', transition: 'transform 0.2s', '&:hover': { transform: 'scale(1.1)' } }}>
+                        <div key={rule.id} className="rounded-2xl border border-separator bg-surface p-4 transition-all duration-200 hover:border-accent/30 hover:shadow-md">
+                          <div className="flex items-center gap-4">
+                            <span className={`flex rounded-lg border p-1 transition-transform duration-200 hover:scale-110 ${getMethodColors(rule.method)}`}>
                               {getMethodIcon(rule.method)}
-                            </Box>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant="body2" sx={{ fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{rule.name}</Typography>
-                                <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: mc.color, bgcolor: mc.bg, borderColor: mc.border }}>
+                            </span>
+                            <div className="min-w-0 grow">
+                              <div className="flex items-center gap-2">
+                                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-black">{rule.name}</p>
+                                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${getMethodColors(rule.method)}`}>
                                   {getMethodLabel(rule.method)}
-                                </Typography>
+                                </span>
                                 {ruleApplied && (
-                                  <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: 'success.main', bgcolor: 'rgba(34,197,94,0.1)', borderColor: 'rgba(34,197,94,0.2)', display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-success/20 bg-success/10 px-2 py-0.5 text-[10px] font-black text-success">
                                     <CheckSquare size={12} />
                                     {t('evolution.applied')}
-                                  </Typography>
+                                  </span>
                                 )}
-                              </Box>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
-                                <Typography variant="caption" color="text.secondary" sx={{ }}>{rule.domain}</Typography>
+                              </div>
+                              <div className="mt-1 flex items-center gap-3">
+                                <p className="text-xs text-muted">{rule.domain}</p>
                                 {rule.sni_fake && (
                                   <>
-                                    <Typography variant="caption" sx={{ color: 'divider' }}>|</Typography>
-                                    <Typography variant="caption" color="text.secondary" sx={{ }}>{t('evolution.sni')}: {rule.sni_fake}</Typography>
+                                    <p className="text-xs text-muted opacity-40">|</p>
+                                    <p className="text-xs text-muted">{t('evolution.sni')}: {rule.sni_fake}</p>
                                   </>
                                 )}
-                              </Box>
-                            </Box>
-                            <Button size="small" startIcon={<ArrowForward size={12} />} onClick={() => handleApplyRule(rule)} sx={{ fontSize: 12, fontWeight: 900, borderRadius: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.2) } }}>
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="shrink-0 rounded-lg border border-accent/20 bg-accent/10 text-xs font-black text-accent hover:bg-accent/20"
+                              onPress={() => handleApplyRule(rule)}
+                            >
+                              <ArrowForward size={12} />
                               {ruleApplied ? t('evolution.reapply_rule') : t('evolution.convert_to_rule')}
                             </Button>
-                          </Box>
-                        </Box>
+                          </div>
+                        </div>
                       );
                     })}
-                  </Box>
+                  </div>
                 </>
               )}
-            </Box>
-          </Box>
+            </div>
+          </div>
 
-          <Box sx={{ display: activeTab === 'results' ? 'block' : 'none' }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ display: activeTab === 'results' ? 'block' : 'none' }}>
+            <div className="flex flex-col gap-4">
               {results.length === 0 ? (
-                <Box sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
-                  <Box sx={{ textAlign: 'center', py: 7 }}>
-                    <Box sx={{ width: 64, height: 64, mx: 'auto', mb: 2, borderRadius: 2, bgcolor: 'action.hover', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.disabled', opacity: 0.5 }}>
+                <div className="rounded-2xl border border-separator bg-surface p-6 shadow-sm">
+                  <div className="py-14 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-separator bg-surface-hover text-muted opacity-50">
                       <Activity size={28} />
-                    </Box>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>{t('evolution.empty_results')}</Typography>
-                    <Typography variant="caption" sx={{ mt: 0.75, color: 'text.disabled' }}>{t('evolution.empty_results_desc')}</Typography>
-                  </Box>
-                </Box>
+                    </div>
+                    <p className="text-sm font-medium text-muted">{t('evolution.empty_results')}</p>
+                    <p className="mt-1.5 text-xs text-muted opacity-60">{t('evolution.empty_results_desc')}</p>
+                  </div>
+                </div>
               ) : (
                 <>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box sx={{ color: 'primary.main', display: 'flex' }}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="flex text-accent">
                         <Activity size={16} />
-                      </Box>
-                      <Typography variant="body2" sx={{ fontWeight: 900 }}>{t('evolution.test_results')}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 0.75 }}>{results.length}</Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'success.main' }}>
+                      </span>
+                      <p className="text-sm font-black">{t('evolution.test_results')}</p>
+                      <p className="rounded-lg bg-surface-hover px-2 py-0.5 text-xs text-muted">{results.length}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1 text-success">
                         <CheckCircle size={14} />
-                        <Typography variant="caption" sx={{ fontWeight: 900 }}>{t('evolution.success_count', { count: successCount })}</Typography>
-                      </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'error.main' }}>
+                        <p className="text-xs font-black">{t('evolution.success_count', { count: successCount })}</p>
+                      </div>
+                      <div className="flex items-center gap-1 text-danger">
                         <Cancel size={14} />
-                        <Typography variant="caption" sx={{ fontWeight: 900 }}>{t('evolution.fail_count', { count: failCount })}</Typography>
-                      </Box>
-                    </Box>
-                  </Box>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        <p className="text-xs font-black">{t('evolution.fail_count', { count: failCount })}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2">
                     {results.map((result, index) => {
                       const mc = getMethodColors(result.method);
                       return (
-                        <Box
+                        <div
                           key={index}
-                          sx={{
-                            p: 2,
-                            border: 1,
-                            borderRadius: 1.5,
-                            transition: 'all 0.2s',
-                            ...(result.reachable
-                              ? { bgcolor: 'background.paper', borderColor: 'divider', '&:hover': { borderColor: (theme) => alpha(theme.palette.primary.main, 0.3), boxShadow: 2 } }
-                              : { bgcolor: 'rgba(239,68,68,0.05)', borderColor: 'rgba(239,68,68,0.2)', '&:hover': { borderColor: 'rgba(239,68,68,0.4)' } }),
-                          }}
+                          className={`rounded-2xl border p-4 transition-all duration-200 ${
+                            result.reachable
+                              ? 'border-separator bg-surface hover:border-accent/30 hover:shadow-md'
+                              : 'border-danger/20 bg-danger/5 hover:border-danger/40'
+                          }`}
                         >
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Box sx={{ p: 1, borderRadius: 1, display: 'flex', transition: 'transform 0.2s', '&:hover': { transform: 'scale(1.1)' }, color: result.reachable ? mc.color : 'error.main', bgcolor: result.reachable ? mc.bg : 'rgba(239,68,68,0.1)', border: 1, borderColor: result.reachable ? mc.border : 'rgba(239,68,68,0.2)' }}>
+                          <div className="flex items-center gap-3">
+                            <span className={`flex rounded-lg border p-1 transition-transform duration-200 hover:scale-110 ${result.reachable ? mc : 'border-danger/20 bg-danger/10 text-danger'}`}>
                               {getMethodIcon(result.method)}
-                            </Box>
+                            </span>
 
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{result.domain}</Typography>
+                            <div className="min-w-0 grow">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-black">{result.domain}</p>
                                 {result.reachable ? (
                                   <>
-                                    <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: mc.color, bgcolor: mc.bg, borderColor: mc.border }}>
+                                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${mc}`}>
                                       {getMethodLabel(result.method)}
-                                    </Typography>
+                                    </span>
                                     {result.is_cloudflare && (
-                                      <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: 'warning.main', bgcolor: 'rgba(234,88,12,0.1)', borderColor: 'rgba(234,88,12,0.2)' }}>
+                                      <span className="rounded-full border border-warning/20 bg-warning/10 px-2 py-0.5 text-[10px] font-black text-warning">
                                         {t('evolution.cloudflare')}
-                                      </Typography>
+                                      </span>
                                     )}
                                   </>
                                 ) : (
-                                  <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: 'error.main', bgcolor: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.2)' }}>
+                                  <span className="rounded-full border border-danger/20 bg-danger/10 px-2 py-0.5 text-[10px] font-black text-danger">
                                     {t('evolution.unreachable')}
-                                  </Typography>
+                                  </span>
                                 )}
-                              </Box>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5, flexWrap: 'wrap' }}>
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-3">
                                 {result.reachable ? (
                                   <>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
+                                    <div className="flex items-center gap-1 text-muted">
                                       <History size={12} />
-                                      <Typography variant="caption" color="text.secondary" sx={{ py: 0.25, outline: '1px solid transparent' }}>{t('evolution.delay', { ms: Math.round(result.delay / 1000000) })}</Typography>
-                                    </Box>
+                                      <p className="py-0.5 text-xs">{t('evolution.delay', { ms: Math.round(result.delay / 1000000) })}</p>
+                                    </div>
                                     {result.best_ip && (
-                                      <Typography
-                                        variant="caption"
-                                        color="text.secondary"
+                                      <p
                                         onClick={() => copyText(result.best_ip!)}
                                         title={t('evolution.copy_ip')}
-                                        sx={{ py: 0.25, cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
+                                        className="cursor-pointer py-0.5 text-xs text-muted transition-colors hover:text-accent"
                                       >
                                         {result.best_ip}
-                                      </Typography>
+                                      </p>
                                     )}
                                     {result.nat64_source_ip && (
-                                      <Typography variant="caption" color="text.secondary" sx={{ py: 0.25 }}>
+                                      <p className="py-0.5 text-xs text-muted">
                                         NAT64
-                                        <Box
-                                          component="span"
+                                        <span
                                           onClick={() => copyText(result.nat64_source_ip!)}
                                           title={t('evolution.copy_ip')}
-                                          sx={{ cursor: 'pointer', ml: 0.5, '&:hover': { color: 'primary.main' } }}
+                                          className="ml-1 cursor-pointer transition-colors hover:text-accent"
                                         >
                                           ← {result.nat64_source_ip}
-                                        </Box>
-                                      </Typography>
+                                        </span>
+                                      </p>
                                     )}
                                   </>
                                 ) : (
-                                  result.error && <Typography variant="caption" sx={{ color: 'error.main' }}>{result.error}</Typography>
+                                  result.error && <p className="text-xs text-danger">{result.error}</p>
                                 )}
-                              </Box>
-                            </Box>
+                              </div>
+                            </div>
 
-                            <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, opacity: 0.6, transition: 'opacity 0.2s', '&:hover': { opacity: 1 } }}>
+                            <p className="shrink-0 text-xs text-muted opacity-60 transition-opacity duration-200 hover:opacity-100">
                               {new Date(result.timestamp).toLocaleTimeString()}
-                            </Typography>
-                          </Box>
+                            </p>
+                          </div>
 
                           {result.success_ips && result.success_ips.length > 0 && (
-                            <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
-                              <Typography variant="caption" sx={{ mr: 0.5, fontWeight: 900, color: 'text.secondary' }}>{t('evolution.success_ips')}</Typography>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <p className="mr-1 text-xs font-black text-muted">{t('evolution.success_ips')}</p>
                               {result.success_ips.map((ip) => (
-                                <Typography
+                                <p
                                   key={ip}
-                                  variant="caption"
                                   onClick={() => copyText(ip)}
                                   title={t('evolution.copy_ip')}
-                                  sx={{ cursor: 'pointer', px: 1, py: 0.25, borderRadius: '999px', border: 1, borderColor: 'divider', bgcolor: 'action.hover', transition: 'all 0.15s', '&:hover': { color: 'primary.main', borderColor: (theme) => alpha(theme.palette.primary.main, 0.4) } }}
+                                  className="cursor-pointer rounded-full border border-separator bg-surface-hover px-2 py-0.5 text-xs text-muted transition-all duration-150 hover:border-accent/40 hover:text-accent"
                                 >
                                   {ip}
-                                </Typography>
+                                </p>
                               ))}
-                            </Box>
+                            </div>
                           )}
 
                           {result.step_results && result.step_results.length > 0 && (
-                            <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-                              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                            <div className="mt-3 border-t border-separator pt-3">
+                              <div className="flex flex-wrap gap-3">
                                 {result.step_results.map((step, i) => (
-                                  <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: 10, px: 1, py: 0.5, borderRadius: '999px', border: 1, fontWeight: 900, color: step.success ? 'success.main' : 'error.main', bgcolor: step.success ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', borderColor: step.success ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)' }}>
+                                  <span key={i} className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-black ${step.success ? 'border-success/20 bg-success/10 text-success' : 'border-danger/20 bg-danger/10 text-danger'}`}>
                                     {step.success ? <CheckCircle size={12} /> : <Cancel size={12} />}
                                     {getStepLabel(step.step_name)}
-                                  </Box>
+                                  </span>
                                 ))}
-                              </Box>
-                            </Box>
+                              </div>
+                            </div>
                           )}
-                        </Box>
+                        </div>
                       );
                     })}
-                  </Box>
+                  </div>
                 </>
               )}
-            </Box>
-        </Box>
-        </Box>
-      </Box>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <Modal
         isOpen={showRuleModal}
@@ -835,34 +813,34 @@ const Evolution: React.FC = () => {
         title={t('evolution.confirm_title')}
       >
         {selectedRule && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="body2" color="text.secondary">
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted">
               {t('evolution.confirm_desc')}
-            </Typography>
-            <Box sx={{ p: 2, bgcolor: 'action.hover', border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                <Typography variant="body2" sx={{ fontWeight: 900 }}>{selectedRule.name}</Typography>
-                <Typography variant="caption" sx={{ fontSize: 10, px: 1, py: 0.25, borderRadius: '999px', border: 1, fontWeight: 900, color: getMethodColors(selectedRule.method).color, bgcolor: getMethodColors(selectedRule.method).bg, borderColor: getMethodColors(selectedRule.method).border }}>
+            </p>
+            <div className="rounded-2xl border border-separator bg-surface-hover p-4">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="text-sm font-black">{selectedRule.name}</p>
+                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${getMethodColors(selectedRule.method)}`}>
                   {getMethodLabel(selectedRule.method)}
-                </Typography>
-              </Box>
-              <Typography variant="caption" color="text.secondary" sx={{ }}>
+                </span>
+              </div>
+              <p className="text-xs text-muted">
                 {t('evolution.domain')}: {selectedRule.domain}
-                {selectedRule.sni_fake && <Box component="span"> | {t('evolution.sni')}: {selectedRule.sni_fake}</Box>}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end' }}>
-              <Button variant="outlined" size="small" onClick={() => { setShowRuleModal(false); setSelectedRule(null); }} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+                {selectedRule.sni_fake && <span> | {t('evolution.sni')}: {selectedRule.sni_fake}</span>}
+              </p>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" size="sm" className="rounded-2xl font-black" onPress={() => { setShowRuleModal(false); setSelectedRule(null); }}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="contained" size="small" onClick={confirmApplyRule} sx={{ fontWeight: 900, borderRadius: 1.5 }}>
+              <Button variant="primary" size="sm" className="rounded-2xl font-black" onPress={confirmApplyRule}>
                 {t('evolution.confirm_convert')}
               </Button>
-            </Box>
-          </Box>
+            </div>
+          </div>
         )}
       </Modal>
-    </Box>
+    </div>
   );
 };
 

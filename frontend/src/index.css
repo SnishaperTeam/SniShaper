@@ -107,6 +107,12 @@ input[type="number"] {
   to { stroke-dashoffset: -24; }
 }
 
+/* Evolution 测试进度条的流光效果 */
+@keyframes ss-shimmer {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 200% 0%; }
+}
+
 @keyframes ss-card-lift {
   from { transform: translateY(0); box-shadow: 0 1px 0 rgba(127,127,127,0.12); }
   to { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
