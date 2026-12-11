@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Box, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
-  Grid, Chip, Typography, CircularProgress,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
+  Button, Input, TextField, Label, Chip, Spinner,
+} from '@heroui/react';
 import { Plus, Edit, Copy, RefreshCw, Download, CheckCircle, Map, Delete } from '../lib/icons';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
@@ -266,31 +264,35 @@ const Profiles: React.FC = () => {
   };
 
   return (
-    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 4 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
+      <div className="mb-8 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
             <Map size={20} aria-hidden />
-          </Box>
-          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('profiles.title')}</Typography>
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          </div>
+          <p className="text-2xl font-bold tracking-tight">{t('profiles.title')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <Chip
-            size="small"
+            size="sm"
             color={active ? 'success' : 'default'}
-            variant={active ? 'filled' : 'outlined'}
-            label={active ? `${t('profiles.active')}: ${active}` : t('profiles.none_active')}
-          />
-          <Button size="small" variant="outlined" disabled={busy} onClick={() => fileInputRef.current?.click()}>
+            variant={active ? 'soft' : 'tertiary'}
+          >
+            {active ? `${t('profiles.active')}: ${active}` : t('profiles.none_active')}
+          </Chip>
+          <Button size="sm" variant="outline" isDisabled={busy} onPress={() => fileInputRef.current?.click()}>
             {t('profiles.import')}
           </Button>
-          <Button size="small" variant="outlined" disabled={busy || importing} startIcon={<Download size={14} />} onClick={() => importRulesFileRef.current?.click()}>
+          <Button size="sm" variant="outline" isDisabled={busy || importing} onPress={() => importRulesFileRef.current?.click()}>
+            <Download size={14} />
             {t('rules.import_rules')}
           </Button>
-          <Button size="small" variant="outlined" disabled={busy || merging} startIcon={<Copy size={14} />} onClick={() => mergeFileRef.current?.click()}>
+          <Button size="sm" variant="outline" isDisabled={busy || merging} onPress={() => mergeFileRef.current?.click()}>
+            <Copy size={14} />
             {t('rules.merge_config')}
           </Button>
-          <Button size="small" variant="outlined" disabled={busy} startIcon={<Plus size={14} />} onClick={() => openNameDialog('create')}>
+          <Button size="sm" variant="outline" isDisabled={busy} onPress={() => openNameDialog('create')}>
+            <Plus size={14} />
             {t('profiles.create')}
           </Button>
           <input
@@ -302,203 +304,196 @@ const Profiles: React.FC = () => {
           />
           <input ref={importRulesFileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void handleImportRulesFile(e.target.files?.[0]); }} />
           <input ref={mergeFileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void handleMergeFile(e.target.files?.[0]); }} />
-        </Box>
-      </Box>
+        </div>
+      </div>
 
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', pb: 6, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-        <Typography variant="body2" color="text.secondary">{t('profiles.desc')}</Typography>
+      <div className="flex min-h-0 grow flex-col gap-4 overflow-y-auto overflow-x-hidden pb-10">
+        <p className="text-sm text-muted">{t('profiles.desc')}</p>
 
         {loading ? (
-          <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
-            <CircularProgress size={22} />
-          </Box>
+          <div className="flex justify-center py-12">
+            <Spinner size="sm" />
+          </div>
         ) : profiles.length === 0 ? (
-          <Box sx={{ py: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.7, bgcolor: 'background.paper', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-separator bg-surface py-16 text-muted opacity-70">
             <Map size={30} aria-hidden />
-            <Typography variant="body2" sx={{ mt: 1.5 }}>{t('profiles.empty')}</Typography>
-          </Box>
+            <p className="mt-3 text-sm">{t('profiles.empty')}</p>
+          </div>
         ) : (
-          <Grid container spacing={2}>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {profiles.map((p) => (
-              <Grid key={p.name} size={{ xs: 12, md: 6, xl: 4 }}>
-                <Box
-                  sx={{
-                    p: 2.5, bgcolor: 'background.paper', border: 1,
-                    borderColor: p.name === active ? 'primary.main' : 'divider',
-                    borderRadius: 2, boxShadow: 1, transition: 'all 0.2s',
-                    '&:hover': { boxShadow: 3, borderColor: 'primary.main' },
-                    height: '100%', display: 'flex', flexDirection: 'column', gap: 2,
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {p.name}
-                        </Typography>
-                        {p.name === active && (
-                          <CheckCircle size={14} aria-hidden style={{ color: 'var(--mui-palette-primary-main)', flexShrink: 0 }} />
-                        )}
-                      </Box>
-                      {p.updated_at ? (
-                        <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 700, display: 'block', mt: 0.25 }}>
-                          {t('profiles.updated')}: {new Date(p.updated_at).toLocaleString()}
-                        </Typography>
-                      ) : null}
-                    </Box>
-                  </Box>
+              <div
+                key={p.name}
+                className={`flex h-full flex-col gap-4 rounded-2xl border bg-surface p-5 shadow-sm transition-all duration-200 hover:shadow-md ${
+                  p.name === active ? 'border-accent' : 'border-separator hover:border-accent'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-bold">
+                        {p.name}
+                      </p>
+                      {p.name === active && (
+                        <CheckCircle size={14} aria-hidden className="shrink-0 text-accent" />
+                      )}
+                    </div>
+                    {p.updated_at ? (
+                      <p className="mt-0.5 block text-[10px] font-bold text-muted">
+                        {t('profiles.updated')}: {new Date(p.updated_at).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
 
-                  <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 'auto' }}>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={busy || p.name === active}
-                      onClick={() => setSwitchTarget(p.name)}
-                      startIcon={<RefreshCw size={14} />}
-                    >
-                      {t('profiles.switch')}
-                    </Button>
-                    <Button size="small" disabled={busy} onClick={() => openNameDialog('rename', p.name)} startIcon={<Edit size={14} />}>
-                      {t('profiles.rename')}
-                    </Button>
-                    <Button size="small" disabled={busy} onClick={() => openNameDialog('duplicate', p.name)} startIcon={<Copy size={14} />}>
-                      {t('profiles.duplicate')}
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      onClick={() => runAction(async () => {
-                        const path = await ExportProfile(p.name);
-                        if (isAndroid) {
-                          RevealProfileExport(path as unknown as string);
-                        } else if (path) {
-                          toast.success(t('profiles.exported'), String(path));
-                        }
-                      }, isAndroid ? 'profiles.exported' : undefined)}
-                      startIcon={<Download size={14} />}
-                    >
-                      {t('profiles.export')}
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={busy || p.name === active}
-                      onClick={() => setDeleteTarget(p.name)}
-                      startIcon={<Delete size={14} />}
-                    >
-                      {t('common.delete')}
-                    </Button>
-                  </Box>
-                </Box>
-              </Grid>
+                <div className="mt-auto flex flex-wrap gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    isDisabled={busy || p.name === active}
+                    onPress={() => setSwitchTarget(p.name)}
+                  >
+                    <RefreshCw size={14} />
+                    {t('profiles.switch')}
+                  </Button>
+                  <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => openNameDialog('rename', p.name)}>
+                    <Edit size={14} />
+                    {t('profiles.rename')}
+                  </Button>
+                  <Button size="sm" variant="ghost" isDisabled={busy} onPress={() => openNameDialog('duplicate', p.name)}>
+                    <Copy size={14} />
+                    {t('profiles.duplicate')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={busy}
+                    onPress={() => runAction(async () => {
+                      const path = await ExportProfile(p.name);
+                      if (isAndroid) {
+                        RevealProfileExport(path as unknown as string);
+                      } else if (path) {
+                        toast.success(t('profiles.exported'), String(path));
+                      }
+                    }, isAndroid ? 'profiles.exported' : undefined)}
+                  >
+                    <Download size={14} />
+                    {t('profiles.export')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={busy || p.name === active}
+                    onPress={() => setDeleteTarget(p.name)}
+                    className="text-danger"
+                  >
+                    <Delete size={14} />
+                    {t('common.delete')}
+                  </Button>
+                </div>
+              </div>
             ))}
-          </Grid>
+          </div>
         )}
-      </Box>
+      </div>
 
       {/* 切换确认：明确说明安全行为 */}
-      <Dialog open={!!switchTarget} onClose={() => setSwitchTarget(null)}>
-        <DialogTitle>{t('profiles.switch_confirm_title')}</DialogTitle>
-        <DialogContent>
-          <Typography>{t('profiles.switch_confirm_desc', { name: switchTarget || '' })}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSwitchTarget(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" color="primary" onClick={confirmSwitch}>{t('profiles.switch')}</Button>
-        </DialogActions>
-      </Dialog>
+      <Modal isOpen={!!switchTarget} onClose={() => setSwitchTarget(null)} title={t('profiles.switch_confirm_title')} maxWidth="28rem"
+        footer={<>
+          <Button variant="outline" size="sm" onPress={() => setSwitchTarget(null)}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="sm" onPress={confirmSwitch}>{t('profiles.switch')}</Button>
+        </>}>
+        <p className="text-sm">{t('profiles.switch_confirm_desc', { name: switchTarget || '' })}</p>
+      </Modal>
 
       {/* 删除确认：不可撤销的破坏性操作 */}
-      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
-        <DialogTitle>{t('profiles.delete_confirm_title')}</DialogTitle>
-        <DialogContent>
-          <Typography>{t('profiles.delete_confirm_desc', { name: deleteTarget || '' })}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" color="error" onClick={confirmDelete}>{t('common.delete')}</Button>
-        </DialogActions>
-      </Dialog>
+      <Modal isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} title={t('profiles.delete_confirm_title')} maxWidth="28rem"
+        footer={<>
+          <Button variant="outline" size="sm" onPress={() => setDeleteTarget(null)}>{t('common.cancel')}</Button>
+          <Button variant="danger" size="sm" onPress={confirmDelete}>{t('common.delete')}</Button>
+        </>}>
+        <p className="text-sm">{t('profiles.delete_confirm_desc', { name: deleteTarget || '' })}</p>
+      </Modal>
 
       {/* 名称输入（创建 / 重命名 / 复制共用） */}
-      <Dialog open={!!nameDialog} onClose={() => setNameDialog(null)}>
-        <DialogTitle>{nameDialog ? t(nameDialogLabels[nameDialog.mode].title) : ''}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            margin="dense"
-            label={t('profiles.name_label')}
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') submitNameDialog(); }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setNameDialog(null)}>{t('common.cancel')}</Button>
-          <Button variant="contained" onClick={submitNameDialog} disabled={!nameInput.trim()}>
+      <Modal isOpen={!!nameDialog} onClose={() => setNameDialog(null)} title={nameDialog ? t(nameDialogLabels[nameDialog.mode].title) : ''} maxWidth="28rem"
+        footer={<>
+          <Button variant="outline" size="sm" onPress={() => setNameDialog(null)}>{t('common.cancel')}</Button>
+          <Button variant="primary" size="sm" onPress={submitNameDialog} isDisabled={!nameInput.trim()}>
             {nameDialog ? t(nameDialogLabels[nameDialog.mode].action) : ''}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </>}>
+        <TextField
+          aria-label={t('profiles.name_label')}
+          className="w-full"
+          value={nameInput}
+          onChange={setNameInput}
+        >
+          <Label>{t('profiles.name_label')}</Label>
+          <Input autoFocus onKeyDown={(e) => { if (e.key === 'Enter') submitNameDialog(); }} />
+        </TextField>
+      </Modal>
 
       {/* 导入规则命名确认（从 Rules 页搬入） */}
       <Modal isOpen={Boolean(importDraft)} onClose={() => setImportDraft(null)} title={t('rules.import_rules')} subtitle={t('rules.import_profile_hint')} maxWidth="28rem"
         footer={<>
-          <Button type="button" onClick={() => setImportDraft(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
-          <Button type="button" onClick={() => { void handleImportConfirm(); }} variant="contained" color="primary" size="small" disabled={importing || !importDraft?.name.trim()}>
-            {importing ? <CircularProgress size={16} color="inherit" /> : t('rules.import_confirm')}
+          <Button type="button" variant="outline" size="sm" onPress={() => setImportDraft(null)}>{t('common.cancel')}</Button>
+          <Button type="button" variant="primary" size="sm" isDisabled={importing || !importDraft?.name.trim()} onPress={() => { void handleImportConfirm(); }}>
+            {importing ? <Spinner color="current" size="sm" /> : t('rules.import_confirm')}
           </Button>
         </>}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <div className="flex flex-col gap-3">
           <TextField
-            autoFocus
-            fullWidth
-            size="small"
-            label={t('rules.import_profile_name')}
+            aria-label={t('rules.import_profile_name')}
+            className="w-full"
             value={importDraft?.name || ''}
-            onChange={(e) => setImportDraft((prev) => prev ? { ...prev, name: e.target.value } : prev)}
-          />
-          <Typography variant="caption" color="text.secondary">{t('rules.import_profile_hint')}</Typography>
-        </Box>
+            onChange={(v) => setImportDraft((prev) => prev ? { ...prev, name: v } : prev)}
+          >
+            <Label>{t('rules.import_profile_name')}</Label>
+            <Input autoFocus />
+          </TextField>
+          <p className="text-xs text-muted">{t('rules.import_profile_hint')}</p>
+        </div>
       </Modal>
 
       {/* 合并配置冲突处理（从 Rules 页搬入） */}
       <Modal isOpen={Boolean(mergeDraft)} onClose={() => setMergeDraft(null)} title={t('rules.merge_config')} subtitle={t('rules.merge_hint')} maxWidth="36rem"
         footer={<>
-          <Button type="button" onClick={() => setMergeDraft(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
-          <Button type="button" onClick={() => { void handleMergeApply(); }} variant="contained" color="primary" size="small" disabled={merging}>
-            {merging ? <CircularProgress size={16} color="inherit" /> : t('rules.merge_apply')}
+          <Button type="button" variant="outline" size="sm" onPress={() => setMergeDraft(null)}>{t('common.cancel')}</Button>
+          <Button type="button" variant="primary" size="sm" isDisabled={merging} onPress={() => { void handleMergeApply(); }}>
+            {merging ? <Spinner color="current" size="sm" /> : t('rules.merge_apply')}
           </Button>
         </>}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <Typography variant="body2" color="text.secondary">
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted">
             {t('rules.merge_summary_preview', { added: String(mergeDraft?.newGroups.length ?? 0), conflicts: String(mergeDraft?.conflicts.length ?? 0) })}
-          </Typography>
+          </p>
           {(mergeDraft?.conflicts || []).map((c, i) => (
-            <Box key={`${c.current.id}-${i}`} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                <Chip size="small" color="warning" variant="outlined" label={t('rules.merge_conflict')} sx={{ flexShrink: 0 }} />
-                <Typography variant="body2" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{c.incoming.name || c.current.name}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div key={`${c.current.id}-${i}`} className="flex flex-col gap-2 rounded-xl border border-separator p-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Chip size="sm" color="warning" variant="soft" className="shrink-0">
+                  {t('rules.merge_conflict')}
+                </Chip>
+                <p className="break-words text-sm font-bold">{c.incoming.name || c.current.name}</p>
+                <p className="truncate text-xs text-muted">
                   {(Array.isArray(c.incoming.domains) ? c.incoming.domains.slice(0, 3).join(', ') : '')}{Array.isArray(c.incoming.domains) && c.incoming.domains.length > 3 ? '…' : ''}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 1 }}>
-                <Button size="small" variant={c.useIncoming ? 'outlined' : 'contained'}
-                  onClick={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: false } : x) } : prev)}>
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant={c.useIncoming ? 'outline' : 'primary'}
+                  onPress={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: false } : x) } : prev)}>
                   {t('rules.merge_keep_current')}
                 </Button>
-                <Button size="small" variant={c.useIncoming ? 'contained' : 'outlined'}
-                  onClick={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: true } : x) } : prev)}>
+                <Button size="sm" variant={c.useIncoming ? 'primary' : 'outline'}
+                  onPress={() => setMergeDraft((prev) => prev ? { ...prev, conflicts: prev.conflicts.map((x, j) => j === i ? { ...x, useIncoming: true } : x) } : prev)}>
                   {t('rules.merge_use_incoming')}
                 </Button>
-              </Box>
-            </Box>
+              </div>
+            </div>
           ))}
-        </Box>
+        </div>
       </Modal>
-    </Box>
+    </div>
   );
 };
 

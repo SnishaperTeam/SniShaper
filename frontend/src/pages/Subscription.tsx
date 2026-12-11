@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react';
 import {
-  Box, Typography, Button, TextField, IconButton, Grid, Chip, Divider, CircularProgress,
-  InputAdornment,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
+  Button, Input, TextField, Label, Chip, Separator, Spinner,
+} from '@heroui/react';
 import {
   AddCircle, Delete, RefreshCw, Download, CheckCircle, Search, Share, Lock, Stop, Activity,
 } from '../lib/icons';
@@ -349,100 +347,97 @@ const Subscription: React.FC = () => {
   };
 
   return (
-    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 4 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
+    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
+      <div className="mb-8 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
             <Share size={20} />
-          </Box>
-          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('subscriptions.title')}</Typography>
-        </Box>
-        <Button onClick={() => setShowAdd((v) => !v)} variant="outlined" size="small" startIcon={<AddCircle size={14} />}>
+          </div>
+          <p className="text-2xl font-bold tracking-tight">{t('subscriptions.title')}</p>
+        </div>
+        <Button onPress={() => setShowAdd((v) => !v)} variant="outline" size="sm">
+          <AddCircle size={14} />
           {t('subscriptions.add')}
         </Button>
-      </Box>
+      </div>
 
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', pb: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div className="flex min-h-0 grow flex-col gap-8 overflow-y-auto overflow-x-hidden pb-12">
         {showAdd && (
-          <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary' }}>{t('subscriptions.add_hint')}</Typography>
-            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+          <div className="flex flex-col gap-4 rounded-2xl border border-separator bg-surface p-5 shadow-sm">
+            <p className="text-[11px] text-muted">{t('subscriptions.add_hint')}</p>
+            <div className="flex flex-wrap gap-3">
               <TextField
-                size="small"
-                label={t('subscriptions.name')}
+                className="min-w-[14rem] grow"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('subscriptions.name_placeholder')}
-                sx={{ flex: '1 1 14rem', '& input': { fontSize: '0.8rem' } }}
-              />
+                onChange={setName}
+              >
+                <Label>{t('subscriptions.name')}</Label>
+                <Input placeholder={t('subscriptions.name_placeholder')} />
+              </TextField>
               <TextField
-                data-tut="sub-input"
-                size="small"
-                label={t('subscriptions.url')}
+                className="min-w-[22rem] grow-[2]"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://"
-                sx={{ flex: '2 1 22rem', '& input': { fontSize: '0.8rem' } }}
-              />
-              <Button onClick={handleAdd} disabled={adding} variant="contained" size="small" startIcon={adding ? <CircularProgress size={12} /> : <Download size={14} />} sx={{ flexShrink: 0 }}>
+                onChange={setUrl}
+              >
+                <Label>{t('subscriptions.url')}</Label>
+                <Input placeholder="https://" data-tut="sub-input" />
+              </TextField>
+              <Button onPress={handleAdd} isDisabled={adding} variant="primary" size="sm" className="shrink-0 self-end">
+                {adding ? <Spinner size="sm" /> : <Download size={14} />}
                 {adding ? t('subscriptions.importing') : t('subscriptions.import')}
               </Button>
-            </Box>
-          </Box>
+            </div>
+          </div>
         )}
 
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5, color: 'text.secondary' }}>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-2 px-1 text-muted">
             <Share size={18} aria-hidden />
-            <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <p className="text-sm font-bold uppercase tracking-[0.05em]">
               {t('subscriptions.my_subscriptions')}
-            </Typography>
-          </Box>
+            </p>
+          </div>
 
           {/* Rule mode switch: highlight follows the backend-applied entry,
               not the card being viewed, so UI and real config can't drift. */}
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', p: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1 }}>
-            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, p: 0.5, border: 1, borderColor: 'divider', borderRadius: 2 }} role="tablist" aria-label={t('subscriptions.mode_aria')}>
-              <Button
-                role="tab"
-                aria-selected={appliedIsDefault}
-                size="small"
-                disabled={switchingMode}
-                onClick={() => {
-                  const builtin = subs.find((s) => s.builtin);
-                  if (builtin) void activateSubscription(builtin);
-                }}
-                sx={{
-                  px: 2, py: 0.5, borderRadius: 1.5, fontSize: 11, fontWeight: 700,
-                  color: appliedIsDefault ? 'primary.main' : 'text.secondary',
-                  bgcolor: (theme) => (appliedIsDefault ? alpha(theme.palette.primary.main, 0.12) : 'transparent'),
-                  '&:hover': { bgcolor: (theme) => (appliedIsDefault ? alpha(theme.palette.primary.main, 0.12) : 'action.hover') },
-                }}
-              >
-                {switchingMode && appliedIsDefault ? <CircularProgress size={12} sx={{ mr: 0.75 }} /> : null}
-                {t('subscriptions.mode_default')}
-              </Button>
-              <Button
-                role="tab"
-                aria-selected={!appliedIsDefault}
-                size="small"
-                disabled={switchingMode || availableSubs.length === 0}
-                onClick={() => {
-                  const target = availableSubs.find((s) => s.active) || availableSubs[0];
-                  if (target) void activateSubscription(target);
-                }}
-                sx={{
-                  px: 2, py: 0.5, borderRadius: 1.5, fontSize: 11, fontWeight: 700,
-                  color: !appliedIsDefault ? 'primary.main' : 'text.secondary',
-                  bgcolor: (theme) => (!appliedIsDefault ? alpha(theme.palette.primary.main, 0.12) : 'transparent'),
-                  '&:hover': { bgcolor: (theme) => (!appliedIsDefault ? alpha(theme.palette.primary.main, 0.12) : 'action.hover') },
-                }}
-              >
-                {switchingMode && !appliedIsDefault ? <CircularProgress size={12} sx={{ mr: 0.75 }} /> : null}
-                {t('subscriptions.mode_subscription')}
-              </Button>
-            </Box>
-            <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.75 }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-separator bg-surface p-3 shadow-sm">
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-separator p-1" role="tablist" aria-label={t('subscriptions.mode_aria')}>
+              <span role="tab" aria-selected={appliedIsDefault}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={switchingMode}
+                  onPress={() => {
+                    const builtin = subs.find((s) => s.builtin);
+                    if (builtin) void activateSubscription(builtin);
+                  }}
+                  className={`rounded-xl px-4 py-1 text-[11px] font-bold ${
+                    appliedIsDefault ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-hover'
+                  }`}
+                >
+                  {switchingMode && appliedIsDefault ? <Spinner size="sm" /> : null}
+                  {t('subscriptions.mode_default')}
+                </Button>
+              </span>
+              <span role="tab" aria-selected={!appliedIsDefault}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={switchingMode || availableSubs.length === 0}
+                  onPress={() => {
+                    const target = availableSubs.find((s) => s.active) || availableSubs[0];
+                    if (target) void activateSubscription(target);
+                  }}
+                  className={`rounded-xl px-4 py-1 text-[11px] font-bold ${
+                    !appliedIsDefault ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-hover'
+                  }`}
+                >
+                  {switchingMode && !appliedIsDefault ? <Spinner size="sm" /> : null}
+                  {t('subscriptions.mode_subscription')}
+                </Button>
+              </span>
+            </div>
+            <p className="flex items-center gap-1.5 text-[11px] font-bold text-muted">
               {switchingMode ? (
                 <>
                   <Activity size={13} aria-hidden />
@@ -453,123 +448,126 @@ const Subscription: React.FC = () => {
               ) : (
                 t('subscriptions.rules_source_sub', { name: appliedSub?.name || '' })
               )}
-            </Typography>
-          </Box>
+            </p>
+          </div>
 
           {loading ? (
-            <Box sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
-              <CircularProgress size={22} />
-            </Box>
+            <div className="flex justify-center py-16">
+              <Spinner size="sm" />
+            </div>
           ) : subs.length === 0 ? (
-            <Box sx={{ py: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.7, bgcolor: 'background.paper', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-separator bg-surface py-20 text-muted opacity-70">
               <Lock size={30} strokeWidth={1.5} />
-              <Typography variant="body2" sx={{ mt: 1.5 }}>{t('subscriptions.no_subscriptions')}</Typography>
-            </Box>
+              <p className="mt-3 text-sm">{t('subscriptions.no_subscriptions')}</p>
+            </div>
           ) : (
-            <Grid container spacing={2}>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {subs.map((s) => {
                 const sUsed = s.upload + s.download;
                 const sPct = s.total > 0 ? Math.min(100, Math.round((sUsed / s.total) * 100)) : 0;
                 return (
-                  <Grid key={s.id} size={{ xs: 12, md: 6, xl: 4 }}>
-                    <Box
-                      onClick={() => setActiveId(s.id)}
-                      sx={{
-                        p: 2.5, bgcolor: 'background.paper', border: 1,
-                        borderColor: s.active ? 'primary.main' : 'divider',
-                        borderRadius: 2, boxShadow: 1, transition: 'all 0.2s',
-                        cursor: 'pointer',
-                        '&:hover': { boxShadow: 3, borderColor: 'primary.main' },
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {s.name}
-                            </Typography>
-                            {s.active && <CheckCircle size={14} aria-hidden style={{ color: 'var(--mui-palette-primary-main)', flexShrink: 0 }} />}
-                          </Box>
-                          <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', fontWeight: 700, display: 'block', mt: 0.25 }}>
-                            {s.builtin
-                              ? t('subscriptions.builtin_badge')
-                              : t('subscriptions.node_count', { count: s.node_count })}
-                          </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                          {!s.builtin && (
-                            <>
-                              <IconButton
-                                size="small"
+                  <div
+                    key={s.id}
+                    onClick={() => setActiveId(s.id)}
+                    className={`cursor-pointer rounded-2xl border bg-surface p-5 shadow-sm transition-all duration-200 hover:shadow-md ${
+                      s.active ? 'border-accent' : 'border-separator hover:border-accent'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-bold">
+                            {s.name}
+                          </p>
+                          {s.active && <CheckCircle size={14} aria-hidden className="shrink-0 text-accent" />}
+                        </div>
+                        <p className="mt-0.5 block text-[10px] font-bold text-muted">
+                          {s.builtin
+                            ? t('subscriptions.builtin_badge')
+                            : t('subscriptions.node_count', { count: s.node_count })}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {!s.builtin && (
+                          <>
+                            <span onClick={(e) => e.stopPropagation()}>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
                                 aria-label={t('subscriptions.update_aria', { name: s.name })}
-                                disabled={busyId === s.id}
-                                onClick={(e) => { e.stopPropagation(); handleUpdate(s.id); }}
-                                sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
+                                isDisabled={busyId === s.id}
+                                onPress={() => handleUpdate(s.id)}
+                                className="text-muted hover:text-accent"
                               >
                                 <RefreshCw size={15} />
-                              </IconButton>
-                              <IconButton
-                                size="small"
+                              </Button>
+                            </span>
+                            <span onClick={(e) => e.stopPropagation()}>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
                                 aria-label={t('subscriptions.delete_aria', { name: s.name })}
-                                disabled={busyId === s.id}
-                                onClick={(e) => { e.stopPropagation(); handleDelete(s); }}
-                                sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                                isDisabled={busyId === s.id}
+                                onPress={() => handleDelete(s)}
+                                className="text-muted hover:text-danger"
                               >
                                 <Delete size={15} />
-                              </IconButton>
-                            </>
-                          )}
-                        </Box>
-                      </Box>
+                              </Button>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
 
-                      {s.error && (
-                        <Typography variant="caption" sx={{ display: 'block', mt: 1, fontSize: 10, fontWeight: 700, color: 'error.main' }}>
-                          {s.error}
-                        </Typography>
-                      )}
+                    {s.error && (
+                      <p className="mt-2 block text-[10px] font-bold text-danger">
+                        {s.error}
+                      </p>
+                    )}
 
-                      {s.total > 0 && (
-                        <Box sx={{ mt: 2 }}>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.75 }}>
-                            <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 700, color: 'text.secondary' }}>
-                              {t('subscriptions.remaining')}
-                            </Typography>
-                            <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 700 }}>
-                              {formatBytes(s.left < 0 ? 0 : s.left)} / {formatBytes(s.total)}
-                            </Typography>
-                          </Box>
-                          <Box sx={{ height: 5, borderRadius: 3, bgcolor: 'action.hover', overflow: 'hidden' }}>
-                            <Box sx={{
-                              height: '100%', borderRadius: 3,
-                              width: `${sPct}%`,
-                              bgcolor: sPct > 90 ? 'error.main' : sPct > 70 ? 'warning.main' : 'primary.main',
-                              transition: 'width 0.3s',
-                            }} />
-                          </Box>
-                          <Typography variant="caption" sx={{ display: 'block', mt: 0.75, fontSize: 10, color: 'text.secondary', fontWeight: 700 }}>
-                            {t('subscriptions.used', { used: formatBytes(sUsed) })}
-                          </Typography>
-                        </Box>
-                      )}
-
-                      {s.expire_time > 0 && (
-                        <Box sx={{ mt: 1.5 }}>
-                          <Chip
-                            size="small"
-                            label={t('subscriptions.expires', { date: formatDate(s.expire_time) })}
-                            sx={{ fontSize: 10, fontWeight: 700, height: 20 }}
+                    {s.total > 0 && (
+                      <div className="mt-4">
+                        <div className="mb-1.5 flex justify-between">
+                          <p className="text-[10px] font-bold text-muted">
+                            {t('subscriptions.remaining')}
+                          </p>
+                          <p className="text-[10px] font-bold">
+                            {formatBytes(s.left < 0 ? 0 : s.left)} / {formatBytes(s.total)}
+                          </p>
+                        </div>
+                        <div className="h-[5px] overflow-hidden rounded-full bg-surface-hover">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              sPct > 90 ? 'bg-danger' : sPct > 70 ? 'bg-warning' : 'bg-accent'
+                            }`}
+                            style={{ width: `${sPct}%` }}
                           />
-                        </Box>
-                      )}
+                        </div>
+                        <p className="mt-1.5 block text-[10px] font-bold text-muted">
+                          {t('subscriptions.used', { used: formatBytes(sUsed) })}
+                        </p>
+                      </div>
+                    )}
 
-                      {!s.active && (
+                    {s.expire_time > 0 && (
+                      <div className="mt-3">
+                        <Chip size="sm" variant="tertiary">
+                          {t('subscriptions.expires', { date: formatDate(s.expire_time) })}
+                        </Chip>
+                      </div>
+                    )}
+
+                    {!s.active && (
+                      <span onClick={(e) => e.stopPropagation()} className="mt-4 block">
                         <Button
                           fullWidth
-                          size="small"
-                          variant="outlined"
-                          disabled={switchingMode || busyId === s.id || (!s.builtin && s.node_count === 0)}
-                          onClick={(e) => { e.stopPropagation(); void activateSubscription(s); }}
-                          sx={{ mt: 2, fontSize: 11, fontWeight: 700 }}
+                          size="sm"
+                          variant="outline"
+                          isDisabled={switchingMode || busyId === s.id || (!s.builtin && s.node_count === 0)}
+                          onPress={() => void activateSubscription(s)}
+                          className="text-[11px] font-bold"
                         >
                           {switchingMode
                             ? t('subscriptions.mode_switching')
@@ -577,124 +575,126 @@ const Subscription: React.FC = () => {
                               ? t('subscriptions.activate_default')
                               : t('subscriptions.activate')}
                         </Button>
-                      )}
-                    </Box>
-                  </Grid>
+                      </span>
+                    )}
+                  </div>
                 );
               })}
-            </Grid>
+            </div>
           )}
-        </Box>
+        </div>
 
         {activeSub && !activeSub.builtin && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Divider />
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 0.5, flexWrap: 'wrap', gap: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
+          <div className="flex flex-col gap-4">
+            <Separator />
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2 text-muted">
                 <Share size={18} aria-hidden />
-                <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <p className="text-sm font-bold uppercase tracking-[0.05em]">
                   {t('subscriptions.node_selection')}
-                </Typography>
-              </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {batch.running && (
                   <>
-                    <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: 'primary.main', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <CircularProgress size={11} thickness={5} />
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold text-accent">
+                      <Spinner size="sm" />
                       {t('subscriptions.test_progress', { done: batch.done, total: batch.total })}
-                    </Typography>
+                    </p>
                     <Button
-                      size="small"
-                      variant="outlined"
-                      color="error"
-                      startIcon={<Stop size={13} />}
-                      onClick={cancelBatch}
-                      sx={{ fontSize: 11, fontWeight: 700, minWidth: 0 }}
+                      size="sm"
+                      variant="danger-soft"
+                      className="min-w-0 text-[11px] font-bold"
+                      onPress={cancelBatch}
                     >
+                      <Stop size={13} />
                       {t('subscriptions.stop_test')}
                     </Button>
                   </>
                 )}
                 <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={batch.running || visibleNodes.length === 0}
-                  onClick={() => void handleTestAll('group')}
-                  sx={{ fontSize: 11, fontWeight: 700 }}
+                  size="sm"
+                  variant="outline"
+                  isDisabled={batch.running || visibleNodes.length === 0}
+                  onPress={() => void handleTestAll('group')}
+                  className="text-[11px] font-bold"
                 >
                   {t('subscriptions.test_group')}
                 </Button>
                 <Button
-                  size="small"
-                  variant="contained"
-                  disabled={batch.running || activeSub.nodes.length === 0}
-                  onClick={() => void handleTestAll('all')}
-                  sx={{ fontSize: 11, fontWeight: 700 }}
+                  size="sm"
+                  variant="primary"
+                  isDisabled={batch.running || activeSub.nodes.length === 0}
+                  onPress={() => void handleTestAll('all')}
+                  className="text-[11px] font-bold"
                 >
                   {t('subscriptions.test_all')}
                 </Button>
-                <TextField
-                  size="small"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('subscriptions.search_placeholder')}
-                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search size={14} /></InputAdornment> } }}
-                  sx={{ width: 220, '& input': { fontSize: '0.78rem' } }}
-                />
-              </Box>
-            </Box>
+                <div className="relative w-56">
+                  <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                  <TextField
+                    aria-label={t('subscriptions.search_placeholder')}
+                    className="w-full"
+                    value={search}
+                    onChange={setSearch}
+                  >
+                    <Input className="w-full py-1.5 pl-9" placeholder={t('subscriptions.search_placeholder')} />
+                  </TextField>
+                </div>
+              </div>
+            </div>
 
             {activeSub.groups.length > 1 && (
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <div className="flex flex-wrap gap-2">
                 {activeSub.groups.map((g) => (
                   <Button
                     key={g.name}
-                    size="small"
-                    variant={g.name === activeGroup ? 'contained' : 'outlined'}
-                    onClick={() => setActiveGroup(g.name)}
-                    sx={{ fontSize: 11, fontWeight: 700 }}
+                    size="sm"
+                    variant={g.name === activeGroup ? 'primary' : 'outline'}
+                    onPress={() => setActiveGroup(g.name)}
+                    className="text-[11px] font-bold"
                   >
                     {g.name}
                   </Button>
                 ))}
-              </Box>
+              </div>
             )}
 
             {activeSub.groups.length > 0 && (
-              <Box sx={{ px: 0.5 }}>
-                <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: 'text.secondary' }}>
+              <div className="px-1">
+                <p className="text-[11px] font-bold text-muted">
                   {t('subscriptions.current_selection', { name: activeSub.selection[activeGroup] || t('subscriptions.not_selected') })}
-                </Typography>
-              </Box>
+                </p>
+              </div>
             )}
 
             {visibleNodes.length === 0 ? (
-              <Box sx={{ py: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.7, bgcolor: 'background.paper', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+              <div className="flex flex-col items-center rounded-2xl border border-dashed border-separator bg-surface py-16 text-muted opacity-70">
                 <Share size={28} strokeWidth={1.5} />
-                <Typography variant="body2" sx={{ mt: 1.5 }}>{t('subscriptions.no_nodes')}</Typography>
-              </Box>
+                <p className="mt-3 text-sm">{t('subscriptions.no_nodes')}</p>
+              </div>
             ) : (
-              <Box>
+              <div>
                 {visibleNodes.map((n) => renderResultBadge(activeSub.id, n))}
-              </Box>
+              </div>
             )}
-          </Box>
+          </div>
         )}
 
         {activeSub && activeSub.builtin && appliedIsDefault && (
-          <Box sx={{ p: 2.5, display: 'flex', alignItems: 'center', gap: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
-            <CheckCircle size={18} aria-hidden style={{ color: 'var(--mui-palette-success-main)', flexShrink: 0 }} />
-            <Box>
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>{t('subscriptions.default_rules_active')}</Typography>
-              <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary' }}>
+          <div className="flex items-center gap-3 rounded-2xl border border-separator bg-surface p-5">
+            <CheckCircle size={18} aria-hidden className="shrink-0 text-success" />
+            <div>
+              <p className="text-sm font-bold">{t('subscriptions.default_rules_active')}</p>
+              <p className="text-[11px] text-muted">
                 {t('subscriptions.default_rules_desc')}
-              </Typography>
-            </Box>
-          </Box>
+              </p>
+            </div>
+          </div>
         )}
-      </Box>
+      </div>
 
-    </Box>
+    </div>
   );
 };
 

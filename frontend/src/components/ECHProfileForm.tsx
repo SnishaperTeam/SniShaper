@@ -5,10 +5,8 @@ import {
 import { UpsertECHProfile, FetchECHConfig, GetDNSNodes } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
 import {
-  Box, Button, TextField, Stack, Typography, LinearProgress,
-  Alert, FormControlLabel, Switch,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
+  Button, Input, TextArea, TextField, Label, Alert, Spinner, Switch,
+} from '@heroui/react';
 
 interface ECHProfileFormProps {
   initialData?: any;
@@ -90,133 +88,125 @@ const ECHProfileForm: React.FC<ECHProfileFormProps> = ({ initialData, onSuccess,
 
   return (
     <form onSubmit={handleSubmit}>
-      <Stack direction="column" spacing={3} sx={{ alignItems: 'stretch', color: 'text.primary' }}>
-        <Box sx={{ p: 1.5, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.05), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), borderRadius: 2 }}>
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
-            <Shield size={24} color="primary.main" />
-            <Stack direction="column" spacing={0.25}>
-              <Typography variant="body2" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'primary.main' }}>
+      <div className="flex flex-col items-stretch gap-6 text-foreground">
+        <div className="rounded-2xl border border-accent/20 bg-accent/5 p-3">
+          <div className="mb-3 flex items-center gap-3">
+            <Shield size={24} className="text-accent" />
+            <div className="flex flex-col gap-0.5">
+              <p className="text-sm font-bold uppercase tracking-[0.05em] text-accent">
                 {t('ech_form.title')}
-              </Typography>
-              <Typography variant="caption" color="primary.main" sx={{ opacity: 0.7, fontWeight: 'medium' }}>
+              </p>
+              <p className="text-xs font-medium text-accent opacity-70">
                 {t('ech_form.subtitle')}
-              </Typography>
-            </Stack>
-          </Stack>
+              </p>
+            </div>
+          </div>
 
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          <div className="flex items-center gap-3">
             <TextField
-              label={t('ech_form.domain_placeholder')}
-              size="small"
+              aria-label={t('ech_form.domain_placeholder')}
+              className="flex-1"
               value={formData.discovery_domain}
-              onChange={(e) => setFormData({ ...formData, discovery_domain: e.target.value })}
-              placeholder={t('ech_form.domain_placeholder')}
-              slotProps={{ input: { style: { borderRadius: 1 } }, inputLabel: { shrink: true } }}
-            />
-            <Button
-              variant="contained"
-              color="primary"
-              size="small"
-              startIcon={isFetching ? <LinearProgress sx={{ width: 24 }} /> : <Search size={14} />}
-              onClick={handleFetch}
-              disabled={isFetching}
+              onChange={(v) => setFormData({ ...formData, discovery_domain: v })}
             >
+              <Input placeholder={t('ech_form.domain_placeholder')} />
+            </TextField>
+            <Button
+              variant="primary"
+              size="sm"
+              onPress={handleFetch}
+              isDisabled={isFetching}
+            >
+              {isFetching ? <Spinner color="current" size="sm" /> : <Search size={14} />}
               {isFetching ? t('ech_form.probing') : t('ech_form.probe_and_resolve')}
             </Button>
-          </Stack>
+          </div>
 
           {fetchError && (
-            <Alert severity="error" sx={{ mb: 1, p: 1 }}>
-              {fetchError}
+            <Alert className="mt-2" status="danger">
+              <Alert.Indicator />
+              <Alert.Content>{fetchError}</Alert.Content>
             </Alert>
           )}
           {fetchSuccess && (
-            <Alert severity="success" sx={{ mb: 1, p: 1 }}>
-              {t('ech_form.probe_success')}
+            <Alert className="mt-2" status="success">
+              <Alert.Indicator />
+              <Alert.Content>{t('ech_form.probe_success')}</Alert.Content>
             </Alert>
           )}
-        </Box>
+        </div>
 
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} sx={{ pt: 1 }}>
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <TextField
-              label={t('ech_form.config_name')}
-              size="small"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder={t('ech_form.name_placeholder')}
-              slotProps={{ input: { style: { borderRadius: 1 } }, inputLabel: { shrink: true } }}
-            />
-          </Box>
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <TextField
-              label={t('ech_form.doh_source')}
-              size="small"
-              value={formData.doh_upstream}
-              onChange={(e) => setFormData({ ...formData, doh_upstream: e.target.value })}
-              slotProps={{ input: { style: { borderRadius: 1 } }, inputLabel: { shrink: true } }}
-            />
-          </Box>
-        </Stack>
-
-        <Box sx={{ pt: 0.75, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.primary' }}>
-            {t('ech_form.raw_content')}
-            <Box component="span" sx={{ color: 'error.main' }}>*</Box>
-          </Typography>
+        <div className="grid grid-cols-1 gap-6 pt-1 md:grid-cols-2">
           <TextField
-            multiline
-            minRows={4}
-            required
+            aria-label={t('ech_form.config_name')}
+            value={formData.name}
+            onChange={(v) => setFormData({ ...formData, name: v })}
+            isRequired
+          >
+            <Label>{t('ech_form.config_name')}</Label>
+            <Input placeholder={t('ech_form.name_placeholder')} />
+          </TextField>
+          <TextField
+            aria-label={t('ech_form.doh_source')}
+            value={formData.doh_upstream}
+            onChange={(v) => setFormData({ ...formData, doh_upstream: v })}
+          >
+            <Label>{t('ech_form.doh_source')}</Label>
+            <Input />
+          </TextField>
+        </div>
+
+        <div className="flex flex-col gap-2 pt-1">
+          <p className="text-sm font-bold text-foreground">
+            {t('ech_form.raw_content')}
+            <span className="text-danger">*</span>
+          </p>
+          <TextField
+            aria-label={t('ech_form.raw_content')}
             value={formData.config}
-            onChange={(e) => setFormData({ ...formData, config: e.target.value })}
-            placeholder={t('ech_form.raw_placeholder')}
-            sx={{
-              '& textarea': { fontSize: '0.9rem', lineHeight: 1.5 },
-              '& .MuiOutlinedInput-root': { borderRadius: 1 },
-            }}
-          />
-        </Box>
+            onChange={(v) => setFormData({ ...formData, config: v })}
+            isRequired
+          >
+            <TextArea rows={4} placeholder={t('ech_form.raw_placeholder')} className="text-[0.9rem] leading-normal" />
+          </TextField>
+        </div>
 
-        <Box sx={{ pt: 0.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <FormControlLabel
-            sx={{ gap: 1, marginLeft: 0, marginRight: 0 }}
-            control={
-              <Switch
-                checked={formData.auto_update}
-                onChange={(e) => setFormData({ ...formData, auto_update: e.target.checked })}
-                color="primary"
-                size="small"
-              />
-            }
-            label={t('ech_form.auto_sync')}
-          />
-          <Typography variant="caption" color="text.secondary">
+        <div className="flex items-center gap-3 pt-1">
+          <Switch
+            aria-label={t('ech_form.auto_sync')}
+            isSelected={Boolean(formData.auto_update)}
+            onChange={(isSelected) => setFormData({ ...formData, auto_update: isSelected })}
+          >
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+          </Switch>
+          <span className="text-sm">{t('ech_form.auto_sync')}</span>
+          <p className="text-xs text-muted">
             {t('ech_form.auto_sync_hint')}
-          </Typography>
-        </Box>
+          </p>
+        </div>
 
-        <Box sx={{ pt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <div className="flex justify-end gap-3 border-t border-separator pt-3">
           <Button
-            variant="text"
-            size="small"
-            onClick={onCancel}
-            sx={{ borderWidth: 1, borderColor: 'divider', borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+            variant="outline"
+            size="sm"
+            onPress={onCancel}
           >
             {t('common.cancel')}
           </Button>
           <Button
             type="submit"
-            variant="contained"
-            color="primary"
-            size="small"
-            startIcon={<Save size={14} />}
+            variant="primary"
+            size="sm"
           >
+            <Save size={14} />
             {t('common.save')}
           </Button>
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </form>
   );
 };
