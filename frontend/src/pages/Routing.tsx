@@ -15,7 +15,9 @@ import {
 } from '../api/bindings';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
-import { Button } from '@heroui/react';
+import { Box, Typography, Button } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { keyframes } from '@emotion/react';
 
 interface FlowEntry {
   id: string;
@@ -24,6 +26,8 @@ interface FlowEntry {
   modeClass: string;
   modeDisplay: string;
 }
+
+const pulse = keyframes`0%,100%{opacity:1}50%{opacity:0.4}`;
 
 const Routing: React.FC = () => {
   const { t } = useTranslation();
@@ -44,15 +48,15 @@ const Routing: React.FC = () => {
         const { domain, mode } = data;
         if (!domain || !mode) return;
 
-        let modeClass = 'bg-success';
+        let modeClass = 'success.main';
         let modeDisplay = mode.toUpperCase();
         const lowerMode = mode.toLowerCase();
 
         if (lowerMode.includes('direct') || lowerMode.includes('tcp')) {
-            modeClass = 'bg-[rgba(107,114,128,0.9)]'; modeDisplay = 'DIRECT';
+            modeClass = 'rgba(107,114,128,0.9)'; modeDisplay = 'DIRECT';
         }
-        else if (lowerMode.includes('transparent')) modeClass = 'bg-danger';
-        else if (lowerMode.includes('mitm') || lowerMode.includes('proxy')) modeClass = 'bg-warning';
+        else if (lowerMode.includes('transparent')) modeClass = 'error.main';
+        else if (lowerMode.includes('mitm') || lowerMode.includes('proxy')) modeClass = 'warning.main';
 
         setFlows(prev => {
             const newFlow: FlowEntry = {
@@ -75,125 +79,132 @@ const Routing: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
-      <div className="mb-8 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
+    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ pt: 4, mb: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <Activity size={20} />
-          </div>
-          <p className="text-2xl font-bold tracking-tight">{t('routing.title')}</p>
-        </div>
-      </div>
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('routing.title')}</Typography>
+        </Box>
+      </Box>
 
-      <div className="flex min-h-0 w-full grow flex-col gap-8 overflow-y-auto overflow-x-hidden pb-12">
-      <div className="flex h-[340px] flex-col overflow-hidden rounded-2xl border border-separator bg-surface">
-        <div className="flex shrink-0 items-center justify-between border-b border-separator px-6 py-4">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-muted">
-                <span className="inline-flex animate-pulse text-success"><Activity size={14} /></span>
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 340 }}>
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary', fontWeight: 700, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                <Box sx={{ display: 'inline-flex', color: 'success.main', animation: `${pulse} 1.5s ease-in-out infinite` }}><Activity size={14} /></Box>
                 {t('routing.traffic_flow')}
-            </p>
-        </div>
-        <div className="relative flex grow flex-wrap content-start gap-3 overflow-y-auto p-4">
+            </Box>
+        </Box>
+        <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 1.5, position: 'relative' }}>
             {flows.length === 0 && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted opacity-40">
+                <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', opacity: 0.4 }}>
                     <Share size={40} strokeWidth={1} />
-                    <p className="mt-3 text-xs font-bold uppercase tracking-[0.1em]">{t('routing.waiting_traffic')}</p>
-                </div>
+                    <Typography variant="caption" sx={{ mt: 1.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t('routing.waiting_traffic')}</Typography>
+                </Box>
             )}
             {flows.map((flow) => (
-                <div
+                <Box
                     key={flow.id}
-                    className="flex min-w-0 max-w-full grow basis-[200px] items-center gap-2 rounded-full border border-separator bg-surface-hover px-3 py-1.5 shadow-sm"
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, bgcolor: 'action.hover', border: 1, borderColor: 'divider', borderRadius: '999px', boxShadow: 1, minWidth: 0, flexGrow: 1, flexBasis: 200, maxWidth: '100%' }}
                 >
-                    <p className="max-w-[240px] truncate py-0.5 text-xs font-bold" title={flow.domain}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', py: 0.25, outline: '1px solid transparent' }} title={flow.domain}>
                         {flow.domain}
-                    </p>
-                    <p className="text-[0.625rem] text-muted">➔</p>
-                    <p className={`rounded-full px-2 py-0.5 text-[0.5625rem] font-black uppercase text-white shadow-sm ${flow.modeClass}`}>
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.625rem' }}>➔</Typography>
+                    <Typography variant="caption" sx={{ px: 1, py: 0.25, borderRadius: '999px', fontSize: '0.5625rem', fontWeight: 900, textTransform: 'uppercase', color: 'common.white', bgcolor: flow.modeClass, boxShadow: 1 }}>
                         {flow.modeDisplay}
-                    </p>
-                </div>
+                    </Typography>
+                </Box>
             ))}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
-        <div className="flex flex-col gap-4">
-             <div className="flex items-center gap-2 px-1">
-                <span className="inline-flex text-accent"><RefreshCcw size={18} /></span>
-                <p className="text-sm font-bold uppercase tracking-[0.05em] text-muted">{t('routing.strategy')}</p>
-             </div>
-             <div className="flex flex-col gap-6 rounded-2xl border border-separator bg-surface p-4">
-                <div className="flex flex-col gap-3">
-                    <p className="px-1 text-[0.625rem] font-black uppercase tracking-[0.2em] text-muted">{t('routing.mode_switch')}</p>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', xl: 'repeat(3, 1fr)' }, gap: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5 }}>
+                <Box sx={{ display: 'inline-flex', color: 'primary.main' }}><RefreshCcw size={18} /></Box>
+                <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'text.secondary' }}>{t('routing.strategy')}</Typography>
+             </Box>
+             <Box sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, p: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Typography variant="caption" sx={{ fontSize: '0.625rem', fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.2em', px: 0.5 }}>{t('routing.mode_switch')}</Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 1.5 }}>
                         {[
-                            { id: '', label: t('routing.modes.off'), icon: Power, color: 'text-muted' },
-                            { id: 'default', label: t('routing.modes.smart'), icon: Bolt, color: 'text-success' }
+                            { id: '', label: t('routing.modes.off'), icon: Power, color: 'text.secondary' },
+                            { id: 'default', label: t('routing.modes.smart'), icon: Bolt, color: 'success.main' }
                         ].map((opt) => {
                             const active = config.mode === opt.id;
                             return (
                                 <Button
                                     key={opt.id}
-                                    onPress={() => setConfig({ ...config, mode: opt.id })}
-                                    variant="outline"
-                                    className={`flex flex-col items-center gap-2 rounded-2xl p-3 ${
-                                      active ? 'border-accent bg-accent/5 text-accent shadow-sm' : `border-separator bg-surface hover:border-accent/30 ${opt.color}`
-                                    }`}
+                                    onClick={() => setConfig({ ...config, mode: opt.id })}
+                                    variant="outlined"
+                                    sx={{
+                                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, p: 1.5, borderRadius: 2,
+                                        borderColor: active ? 'primary.main' : 'divider',
+                                        bgcolor: active ? (theme) => alpha(theme.palette.primary.main, 0.05) : 'background.paper',
+                                        color: active ? 'primary.main' : 'text.secondary',
+                                        boxShadow: active ? 1 : 'none',
+                                        '&:hover': { borderColor: active ? 'primary.main' : (theme) => alpha(theme.palette.primary.main, 0.3) },
+                                    }}
                                 >
-                                    <span className={`flex size-7 items-center justify-center rounded-lg bg-surface-hover ${active ? 'text-accent' : opt.color}`}>
+                                    <Box sx={{ width: 28, height: 28, borderRadius: 1, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'center', color: active ? 'primary.main' : opt.color }}>
                                         <opt.icon size={16} />
-                                    </span>
-                                    <span className="text-[0.625rem] font-black uppercase tracking-[0.1em]">{opt.label}</span>
+                                    </Box>
+                                    <Typography variant="caption" sx={{ fontSize: '0.625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em' }}>{opt.label}</Typography>
                                 </Button>
                             );
                         })}
-                    </div>
-                </div>
+                    </Box>
+                </Box>
 
-                <div className="flex items-center justify-between border-t border-separator pt-4">
-                    <div className="min-w-0">
-                        <p className="truncate text-sm font-bold">{t('routing.gfwlist_check')}</p>
-                        <p className="mt-0.5 truncate text-[0.6875rem] text-muted">
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: 1, borderColor: 'divider', pt: 2 }}>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('routing.gfwlist_check')}</Typography>
+                        <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'block', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {status.enabled ? t('routing.preloaded', { count: status.domain_count }) : t('routing.inactive')}
-                        </p>
-                    </div>
-                </div>
+                        </Typography>
+                    </Box>
+                </Box>
                 <Button
-                    onPress={handleSave}
-                    variant="primary"
-                    className="w-full rounded-2xl py-3 font-black shadow-lg transition-transform duration-150 hover:scale-[1.01] active:scale-[0.99]"
+                    onClick={handleSave}
+                    variant="contained"
+                    color="primary"
+                    fullWidth
+                    sx={{ py: 1.5, borderRadius: 2, fontWeight: 900, boxShadow: (theme) => `0 8px 16px ${alpha(theme.palette.primary.main, 0.2)}`, transition: 'transform 0.15s', '&:hover': { transform: 'scale(1.01)' }, '&:active': { transform: 'scale(0.99)' } }}
                 >
                     {t('routing.save_apply')}
                 </Button>
-             </div>
-        </div>
+             </Box>
+        </Box>
 
-        <div className="flex flex-col gap-4">
-             <div className="flex items-center gap-2 px-1">
-                <span className="inline-flex text-success"><Shield size={18} /></span>
-                <p className="text-sm font-bold uppercase tracking-[0.05em] text-muted">{t('routing.features')}</p>
-             </div>
-             <div className="flex flex-col gap-4">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5 }}>
+                <Box sx={{ display: 'inline-flex', color: 'success.main' }}><Shield size={18} /></Box>
+                <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'text.secondary' }}>{t('routing.features')}</Typography>
+             </Box>
+             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {[
-                    { icon: Bolt, title: t('routing.feature_smart'), color: 'text-success', bg: 'bg-success/10', desc: t('routing.feature_smart_desc') },
-                    { icon: RefreshCcw, title: t('routing.feature_priority'), color: 'text-accent', bg: 'bg-accent/10', desc: t('routing.feature_priority_desc') }
+                    { icon: Bolt, title: t('routing.feature_smart'), color: 'success.main', desc: t('routing.feature_smart_desc') },
+                    { icon: RefreshCcw, title: t('routing.feature_priority'), color: 'secondary.main', desc: t('routing.feature_priority_desc') }
                 ].map((item, i) => (
-                    <div key={i} className="flex gap-4 rounded-2xl border border-separator bg-surface p-4 transition-colors duration-150 hover:border-accent/40">
-                        <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl bg-surface-hover ${item.color}`}>
+                    <Box key={i} sx={{ p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, display: 'flex', gap: 2, transition: 'border-color 0.15s', '&:hover': { borderColor: (theme) => alpha(theme.palette.primary.main, 0.4) } }}>
+                        <Box sx={{ flexShrink: 0, width: 40, height: 40, borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'action.hover', color: item.color }}>
                             <item.icon size={20} />
-                        </span>
-                        <div>
-                            <p className="text-sm font-bold">{item.title}</p>
-                            <p className="mt-1 block text-[0.6875rem] font-medium leading-[1.6] text-muted">{item.desc}</p>
-                        </div>
-                    </div>
+                        </Box>
+                        <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{item.title}</Typography>
+                            <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'block', mt: 0.5, lineHeight: 1.6, fontWeight: 500 }}>{item.desc}</Typography>
+                        </Box>
+                    </Box>
                 ))}
-             </div>
-        </div>
-      </div>
-      </div>
-    </div>
+             </Box>
+        </Box>
+      </Box>
+      </Box>
+    </Box>
   );
 };
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Button, ProgressBar, Spinner } from '@heroui/react';
+import { Box, Button, Grid, Typography, LinearProgress } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useTranslation } from '../i18n/I18nContext';
 import {
   Globe, Link as LinkIcon, Users, Shield, Heart, RefreshCw,
@@ -28,6 +29,9 @@ interface UpdateResult {
   message: string;
   error_detail?: string;
 }
+
+const softBg = (token: string, opacity: number) => (theme: any) =>
+  alpha(theme.palette[token.split('.')[0]][token.split('.')[1]], opacity);
 
 const fmtSize = (bytes: number) => {
   if (!bytes || bytes <= 0) return '---';
@@ -109,11 +113,11 @@ const About: React.FC = () => {
     return off;
   }, []);
 
-  const channelMap: Record<string, { key: string; cls: string }> = {
-    alpha: { key: 'about.channel_alpha', cls: 'text-danger bg-danger/10' },
-    beta: { key: 'about.channel_beta', cls: 'text-warning bg-warning/10' },
-    rc: { key: 'about.channel_rc', cls: 'text-accent bg-accent/10' },
-    stable: { key: 'about.channel_stable', cls: 'text-success bg-success/10' },
+  const channelMap: Record<string, { key: string; color: string }> = {
+    alpha: { key: 'about.channel_alpha', color: 'error.main' },
+    beta: { key: 'about.channel_beta', color: 'warning.main' },
+    rc: { key: 'about.channel_rc', color: 'primary.main' },
+    stable: { key: 'about.channel_stable', color: 'success.main' },
   };
   const channelConf = channelMap[releaseChannel] || channelMap.stable;
 
@@ -199,169 +203,203 @@ const About: React.FC = () => {
   };
 
   const features = [
-    { icon: <Lock size={20} />, title: t('about.feature_ech'), desc: t('about.feature_ech_desc'), cls: 'bg-accent/10 text-accent' },
-    { icon: <Bolt size={20} />, title: t('about.feature_fast'), desc: t('about.feature_fast_desc'), cls: 'bg-success/10 text-success' },
-    { icon: <Code2 size={20} />, title: t('about.feature_open'), desc: t('about.feature_open_desc'), cls: 'bg-warning/10 text-warning' },
+    { icon: <Lock size={20} />, title: t('about.feature_ech'), desc: t('about.feature_ech_desc'), color: 'primary.main' },
+    { icon: <Bolt size={20} />, title: t('about.feature_fast'), desc: t('about.feature_fast_desc'), color: 'success.main' },
+    { icon: <Code2 size={20} />, title: t('about.feature_open'), desc: t('about.feature_open_desc'), color: 'warning.main' },
   ];
 
   const communityCards = [
-    { onClick: handleOpenAdaptation, icon: <Megaphone size={24} />, title: t('about.site_adaptation'), desc: t('about.site_adaptation_desc'), action: t('about.participate_now'), cls: 'text-accent', full: false },
-    { onClick: handleOpenDevPlan, icon: <Map size={24} />, title: t('about.development_plan'), desc: t('about.development_plan_desc'), action: t('about.view_plan'), cls: 'text-success', full: false },
-    { onClick: handleOpenMatrix, icon: <Users size={24} />, title: t('about.matrix'), desc: t('about.matrix_desc'), action: t('about.join_group'), cls: 'text-warning', full: true },
+    { onClick: handleOpenAdaptation, icon: <Megaphone size={24} />, title: t('about.site_adaptation'), desc: t('about.site_adaptation_desc'), action: t('about.participate_now'), color: 'primary.main', full: false },
+    { onClick: handleOpenDevPlan, icon: <Map size={24} />, title: t('about.development_plan'), desc: t('about.development_plan_desc'), action: t('about.view_plan'), color: 'success.main', full: false },
+    { onClick: handleOpenMatrix, icon: <Users size={24} />, title: t('about.matrix'), desc: t('about.matrix_desc'), action: t('about.join_group'), color: 'warning.main', full: true },
   ];
 
   const infoCards = [
-    { icon: <Heart size={22} />, title: t('about.contributors'), value: contributors, cls: 'bg-success/10 text-success', valueCls: 'text-foreground' },
-    { icon: <Users size={22} />, title: t('about.maintainers'), value: 'JetCPP Team, SniShaper Team', cls: 'bg-warning/10 text-warning', valueCls: 'text-foreground' },
-    { icon: <Globe size={22} />, title: t('about.website'), value: 'jetcpp.ccwu.cc', cls: 'bg-accent/10 text-accent', valueCls: 'text-accent', onClick: handleOpenWebsite },
-    { icon: <RefreshCcw size={22} />, title: 'GitHub', value: 'SnishaperTeam/SniShaper', cls: 'bg-surface-hover text-foreground', valueCls: 'text-foreground', onClick: handleOpenGitHub }
+    { icon: <Heart size={22} />, title: t('about.contributors'), value: contributors, color: 'success.main', valueColor: 'text.primary' },
+    { icon: <Users size={22} />, title: t('about.maintainers'), value: 'JetCPP Team, SniShaper Team', color: 'warning.main', valueColor: 'text.primary' },
+    { icon: <Globe size={22} />, title: t('about.website'), value: 'jetcpp.ccwu.cc', color: 'primary.main', valueColor: 'primary.main', onClick: handleOpenWebsite },
+    { icon: <RefreshCcw size={22} />, title: 'GitHub', value: 'SnishaperTeam/SniShaper', color: 'text.primary', valueColor: 'text.primary', onClick: handleOpenGitHub }
   ];
 
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-y-auto overflow-x-hidden">
-      <div className="mx-auto w-full max-w-4xl grow p-8">
-        <div className="relative mb-10 overflow-hidden rounded-3xl border border-separator bg-surface p-8">
-          <div className="pointer-events-none absolute inset-0 opacity-50" style={{ background: 'radial-gradient(ellipse at top right, var(--accent-soft), transparent 50%)' }} />
-          <div className="relative flex flex-col items-center text-center">
-            <div className="relative mb-6">
-              <div className="absolute inset-0 rounded-full bg-accent/20 blur-3xl" />
-              <img src={logoUrl} alt="SniShaper logo" className="relative size-28 object-contain" style={{ filter: 'drop-shadow(0 10px 30px rgba(33, 150, 243, 0.3))' }} />
-            </div>
-            <h1 className="mb-1 text-4xl font-black tracking-tight">SniShaper</h1>
-            <p className="mb-4 text-lg font-medium text-muted">{t('about.title')}</p>
-            <div className="inline-flex items-center gap-3 rounded-full border border-accent/20 bg-accent/10 px-5 py-2.5">
+    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden' }}>
+      <Box sx={{ flex: 1, p: 4, maxWidth: '64rem', mx: 'auto', width: '100%' }}>
+        <Box sx={{ position: 'relative', mb: 6, p: 4, borderRadius: 3, border: 1, borderColor: 'divider', overflow: 'hidden', background: (theme) => `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.05)}, ${theme.palette.background.paper}, ${alpha(theme.palette.primary.main, 0.05)})` }}>
+          <Box sx={{ position: 'absolute', inset: 0, opacity: 0.5, background: (theme) => `radial-gradient(ellipse at top right, ${alpha(theme.palette.primary.main, 0.08)}, transparent 50%)` }} />
+          <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+            <Box sx={{ position: 'relative', mb: 3 }}>
+              <Box sx={{ position: 'absolute', inset: 0, borderRadius: '50%', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.2), filter: 'blur(24px)' }} />
+              <Box component="img" src={logoUrl} alt="SniShaper logo" sx={{ position: 'relative', width: 112, height: 112, objectFit: 'contain', filter: 'drop-shadow(0 10px 30px rgba(33, 150, 243, 0.3))' }} />
+            </Box>
+            <Typography variant="h1" sx={{ fontSize: '2.25rem', fontWeight: 900, color: 'text.primary', mb: 0.5, letterSpacing: '-0.025em' }}>SniShaper</Typography>
+            <Typography sx={{ fontSize: '1.125rem', fontWeight: 500, color: 'text.secondary', mb: 2 }}>{t('about.title')}</Typography>
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, px: 2.5, py: 1.25, borderRadius: '999px', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2) }}>
               <Shield size={16} aria-hidden />
-              <p className="text-sm font-bold text-accent">{t('about.version')}: {version}</p>
-              <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold tracking-[0.03em] ${channelConf.cls}`}>
+              <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>{t('about.version')}: {version}</Typography>
+              <Box component="span" sx={{ px: 1, py: 0.25, borderRadius: '999px', fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.03em', color: channelConf.color, bgcolor: (theme) => {
+                const parts = channelConf.color.split('.');
+                return alpha((theme.palette as any)[parts[0]]?.[parts[1]] ?? theme.palette.primary.main, 0.12);
+              } }}>
                 {t(channelConf.key)}
-              </span>
-            </div>
-          </div>
-        </div>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
 
-        <div className="mb-10 rounded-2xl border border-separator bg-surface p-6">
-          <p className="text-center text-[0.9375rem] leading-relaxed text-muted">{t('about.description')}</p>
-        </div>
+        <Box sx={{ mb: 5, p: 3, borderRadius: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider' }}>
+          <Typography sx={{ color: 'text.secondary', textAlign: 'center', lineHeight: 1.625, fontSize: '0.9375rem' }}>{t('about.description')}</Typography>
+        </Box>
 
-        <div className="mb-10">
-          <h2 className="mb-5 flex items-center gap-2 text-lg font-bold">
-            <span className="inline-flex text-accent"><Sparkles size={20} aria-hidden /></span>
+        <Box sx={{ mb: 5 }}>
+          <Typography variant="h2" sx={{ fontSize: '1.125rem', fontWeight: 700, color: 'text.primary', mb: 2.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><Sparkles size={20} aria-hidden /></Box>
             {t('about.features')}
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          </Typography>
+          <Grid container spacing={2}>
             {features.map((f, i) => (
-              <div key={i} className="h-full rounded-2xl border border-separator bg-surface p-6">
-                <div className={`flex size-11 items-center justify-center rounded-2xl ${f.cls}`}>{f.icon}</div>
-                <p className="mt-4 font-bold">{f.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{f.desc}</p>
-              </div>
+              <Grid key={i} size={{ xs: 12, md: 4 }}>
+                <Box sx={{ height: '100%', p: 3, borderRadius: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 2, bgcolor: softBg(f.color, 0.1), color: f.color }}>{f.icon}</Box>
+                  <Typography sx={{ mt: 2, fontWeight: 700, color: 'text.primary' }}>{f.title}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, lineHeight: 1.625 }}>{f.desc}</Typography>
+                </Box>
+              </Grid>
             ))}
-          </div>
-        </div>
+          </Grid>
+        </Box>
 
-        <div className="mb-10">
-          <h2 className="mb-5 flex items-center gap-2 text-lg font-bold">
-            <span className="inline-flex text-danger"><Heart size={20} aria-hidden /></span>
+        <Box sx={{ mb: 5 }}>
+          <Typography variant="h2" sx={{ fontSize: '1.125rem', fontWeight: 700, color: 'text.primary', mb: 2.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box component="span" sx={{ display: 'inline-flex', color: 'error.main' }}><Heart size={20} aria-hidden /></Box>
             {t('about.community')}
-          </h2>
-          <div className="grid grid-cols-1 gap-5">
+          </Typography>
+          <Grid container spacing={2.5}>
             {communityCards.map((c, i) => (
-              <div
-                key={i}
-                role="button"
-                tabIndex={0}
-                onClick={c.onClick}
-                onKeyDown={(e) => e.key === 'Enter' && c.onClick()}
-                aria-label={c.title}
-                className={`group cursor-pointer rounded-2xl border border-separator bg-surface p-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lg ${
-                  c.full ? '' : 'md:max-w-[calc(50%-0.625rem)]'
-                }`}
-              >
-                <div className="flex items-start gap-4">
-                  <div className={`flex items-center justify-center rounded-2xl bg-surface-hover p-3 ${c.cls}`}>{c.icon}</div>
-                  <div className="min-w-0 grow">
-                    <p className="mb-3 flex max-w-full items-center gap-2 overflow-hidden text-base font-bold text-ellipsis">
-                      {c.title}
-                      <span className={`inline-flex text-muted opacity-0 transition-opacity duration-300 group-hover:opacity-100`}><ExternalLink size={14} /></span>
-                    </p>
-                    <p className="mb-3 text-sm leading-relaxed text-muted">{c.desc}</p>
-                    <span className={`inline-flex items-center gap-1.5 text-sm font-bold ${c.cls}`}>
-                      {c.action}
-                      <ExternalLink size={14} />
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <Grid key={i} size={{ xs: 12, md: c.full ? 12 : 6 }}>
+                <Box
+                  role="button"
+                  tabIndex={0}
+                  onClick={c.onClick}
+                  onKeyDown={(e) => e.key === 'Enter' && c.onClick()}
+                  aria-label={c.title}
+                  sx={{
+                    p: 3,
+                    borderRadius: 2,
+                    cursor: 'pointer',
+                    border: 1,
+                    borderColor: 'divider',
+                    transition: 'all 0.3s',
+                    background: (theme: any) => `linear-gradient(135deg, ${alpha(theme.palette[c.color.split('.')[0]][c.color.split('.')[1]], 0.05)}, ${theme.palette.background.paper})`,
+                    '--reveal': 0,
+                    '--chip-bg': softBg(c.color, 0.1),
+                    '&:hover': {
+                      borderColor: softBg(c.color, 0.3),
+                      boxShadow: 8,
+                      transform: 'translateY(-2px)',
+                      '--reveal': 1,
+                      '--chip-bg': softBg(c.color, 0.15),
+                    },
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 1.5, borderRadius: 2, bgcolor: 'var(--chip-bg)', color: c.color, transition: 'background-color 0.3s' }}>{c.icon}</Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: 'text.primary', mb: 0.75, display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                        {c.title}
+                        <Box component="span" sx={{ display: 'inline-flex', color: 'text.secondary', opacity: 'var(--reveal, 0)', transition: 'opacity 0.3s' }}><ExternalLink size={14} /></Box>
+                      </Typography>
+                      <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1.5, lineHeight: 1.625 }}>{c.desc}</Typography>
+                      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: '0.875rem', fontWeight: 700, color: c.color }}>
+                        {c.action}
+                        <ExternalLink size={14} />
+                      </Box>
+                    </Box>
+                  </Box>
+                </Box>
+              </Grid>
             ))}
-          </div>
-        </div>
+          </Grid>
+        </Box>
 
-        <div className="mb-10 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <Grid container spacing={2.5} sx={{ mb: 5 }}>
           {infoCards.map((c, i) => (
-            <div
-              key={i}
-              {...(c.onClick ? { role: 'button', tabIndex: 0, onClick: c.onClick, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && c.onClick() } : {})}
-              className={`rounded-2xl border border-separator bg-surface p-5 transition-all duration-300 hover:border-accent/30 hover:shadow-lg ${c.onClick ? 'cursor-pointer' : ''}`}
-            >
-              <div className="flex items-start gap-4">
-                <div className={`flex items-center justify-center rounded-2xl p-3 ${c.cls}`}>{c.icon}</div>
-                <div className="min-w-0 grow">
-                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.05em] text-muted">{c.title}</p>
-                  <p className={`text-[0.9375rem] font-semibold leading-snug ${c.valueCls}`}>{c.value}</p>
-                </div>
-              </div>
-            </div>
+            <Grid key={i} size={{ xs: 12, md: 6 }}>
+              <Box
+                {...(c.onClick ? { role: 'button', tabIndex: 0, onClick: c.onClick, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && c.onClick() } : {})}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 2,
+                  bgcolor: 'background.paper',
+                  border: 1,
+                  borderColor: 'divider',
+                  transition: 'all 0.3s',
+                  ...(c.onClick ? { cursor: 'pointer' } : {}),
+                  '--chip-bg': softBg(c.color, 0.1),
+                  '&:hover': {
+                    borderColor: softBg(c.color, 0.3),
+                    boxShadow: 8,
+                    '--chip-bg': softBg(c.color, 0.15),
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 1.5, borderRadius: 2, bgcolor: 'var(--chip-bg)', color: c.color, transition: 'background-color 0.3s' }}>{c.icon}</Box>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', mb: 0.75 }}>{c.title}</Typography>
+                    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600, color: c.valueColor, lineHeight: 1.375 }}>{c.value}</Typography>
+                  </Box>
+                </Box>
+              </Box>
+            </Grid>
           ))}
-        </div>
+        </Grid>
 
-        <div className="mb-10 flex flex-wrap justify-center gap-4">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 6 }}>
           {/* In-app updater. Desktop: extract & restart; Android: the bridge
               downloads the release APK into the cache and hands it to the
               system package installer (ApkUpdater.kt). */}
           {pendingUpdate ? (
-            <Button onPress={() => handleInstall(pendingUpdate)} variant="primary" size="lg">
-              <RefreshCw size={18} />
+            <Button onClick={() => handleInstall(pendingUpdate)} variant="contained" size="large" startIcon={<RefreshCw size={18} />}>
               {isAndroid ? t('about.install_pending_update') : t('about.restart_to_update')}
             </Button>
           ) : (
-            <Button onPress={handleCheckUpdate} variant="primary" size="lg" isDisabled={checkingUpdate}>
-              {checkingUpdate ? <Spinner size="sm" /> : <RefreshCw size={18} />}
+            <Button onClick={handleCheckUpdate} variant="contained" size="large" loading={checkingUpdate} loadingPosition="start" startIcon={checkingUpdate ? undefined : <RefreshCw size={18} />}>
               {checkingUpdate ? t('about.checking') : t('about.check_update')}
             </Button>
           )}
-          <Button onPress={handleOpenWebsite} variant="outline" size="lg"><Globe size={18} />{t('about.website')}</Button>
-          <Button onPress={handleOpenGitHub} variant="outline" size="lg"><LinkIcon size={18} />GitHub</Button>
-          <Button onPress={handleOpenMatrix} variant="outline" size="lg"><Users size={18} />{t('about.matrix')}</Button>
-        </div>
+          <Button onClick={handleOpenWebsite} variant="outlined" size="large" startIcon={<Globe size={18} />}>{t('about.website')}</Button>
+          <Button onClick={handleOpenGitHub} variant="outlined" size="large" startIcon={<LinkIcon size={18} />}>GitHub</Button>
+          <Button onClick={handleOpenMatrix} variant="outlined" size="large" startIcon={<Users size={18} />}>{t('about.matrix')}</Button>
+        </Box>
 
-        <footer className="pb-4 text-center">
-          <p className="block text-xs text-muted">Copyleft 🄯 © 2025-2026 SniShaper Team and JetCPP Team. {t('about.rights_reserved')}</p>
-          <p className="mt-2 block text-[0.6875rem] text-muted opacity-60">{t('about.made_with')} ❤️ {t('about.by_community')}</p>
-        </footer>
-      </div>
+        <Box component="footer" sx={{ textAlign: 'center', pb: 2 }}>
+          <Typography variant="caption" sx={{ display: 'block', fontSize: '0.75rem', color: 'text.secondary' }}>Copyleft 🄯 © 2025-2026 SniShaper Team and JetCPP Team. {t('about.rights_reserved')}</Typography>
+          <Typography variant="caption" sx={{ display: 'block', fontSize: '0.6875rem', color: 'text.secondary', opacity: 0.6, mt: 1 }}>{t('about.made_with')} ❤️ {t('about.by_community')}</Typography>
+        </Box>
+      </Box>
 
       <Modal isOpen={showUpdateModal} onClose={() => setShowUpdateModal(false)} title={t('about.update_available')}>
-        <div className="flex flex-col gap-4">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {updateInfo && (
             <>
-              <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/10 p-4">
-                <span className="mt-0.5 inline-flex shrink-0 text-accent"><Download size={20} aria-hidden /></span>
-                <div className="min-w-0">
-                  <p className="mb-1 text-sm font-bold">{t('about.update_available')}</p>
-                  <p className="text-xs break-all text-muted">
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 2, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), border: 1, borderColor: (theme) => alpha(theme.palette.primary.main, 0.2), borderRadius: 2 }}>
+                <Box component="span" sx={{ display: 'inline-flex', color: 'primary.main', flexShrink: 0, mt: 0.25 }}><Download size={20} aria-hidden /></Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: 'text.primary', mb: 0.5 }}>{t('about.update_available')}</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', wordBreak: 'break-all' }}>
                     {updateInfo.release_name || updateInfo.latest_version}
-                  </p>
-                  <p className="mt-1 text-[0.6875rem] uppercase tracking-[0.04em] text-muted">
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.6875rem', color: 'text.secondary', mt: 0.5, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     {updateInfo.channel} · {updateInfo.latest_version}
-                  </p>
-                </div>
-              </div>
+                  </Typography>
+                </Box>
+              </Box>
 
               {updateInfo.assets && updateInfo.assets.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.05em] text-muted">
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     {t('about.choose_download')}
-                  </p>
+                  </Typography>
                   {updateInfo.assets.map((asset) => {
                     const isArchive = asset.kind === 'zip' || asset.kind === '7z';
                     const archiveLabel =
@@ -370,77 +408,71 @@ const About: React.FC = () => {
                           asset.kind === 'apk' ? 'about.asset_apk' : 'about.asset_exe';
                     const isDownloading = downloadingRef.current === asset.name;
                     return (
-                      <div key={asset.name} className="flex items-center justify-between gap-3 rounded-2xl border border-separator bg-surface-hover p-3">
-                        <div className="flex min-w-0 grow items-center gap-3">
-                          <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${isArchive ? 'bg-warning/10 text-warning' : 'bg-accent/10 text-accent'}`}>
+                      <Box key={asset.name} sx={{ p: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.default' }}>
+                        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', minWidth: 0, flex: 1 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 1, flexShrink: 0, bgcolor: isArchive ? 'rgba(234,179,8,0.12)' : 'rgba(33,150,243,0.12)', color: isArchive ? 'warning.main' : 'primary.main' }}>
                             {isArchive ? <FolderOpen size={18} /> : <Download size={18} />}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="block text-xs font-bold break-all text-foreground">
+                          </Box>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'text.primary', wordBreak: 'break-all', display: 'block' }}>
                               {asset.name}
-                            </p>
-                            <p className="block text-[0.6875rem] text-muted">
+                            </Typography>
+                            <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'block' }}>
                               {t(archiveLabel)} · {t('about.asset_size')}: {fmtSize(asset.size)}
-                            </p>
-                          </div>
-                        </div>
+                            </Typography>
+                          </Box>
+                        </Box>
                         {isDownloading ? (
-                          <div className="flex w-32 shrink-0 flex-col items-end gap-1">
-                            <div className="flex w-full items-center gap-2">
-                              <ProgressBar value={downloadProgress} className="grow" aria-label={t('about.downloading')}>
-                                <ProgressBar.Track>
-                                  <ProgressBar.Fill />
-                                </ProgressBar.Track>
-                              </ProgressBar>
-                              <p className="shrink-0 text-[0.6875rem] text-muted">
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5, minWidth: 120, flexShrink: 0 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+                              <LinearProgress variant="determinate" value={downloadProgress} sx={{ flex: 1 }} />
+                              <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', flexShrink: 0 }}>
                                 {downloadProgress}%
-                              </p>
-                            </div>
-                            <p className="flex gap-2 text-[0.6875rem] text-muted">
-                              <span>{fmtSize(downloadReceived)} / {fmtSize(downloadTotal)}</span>
-                              {downloadSpeed > 0 && <span className="text-accent">{fmtSpeed(downloadSpeed)}</span>}
-                            </p>
-                          </div>
+                              </Typography>
+                            </Box>
+                            <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'flex', gap: 1 }}>
+                              <Box component="span">{fmtSize(downloadReceived)} / {fmtSize(downloadTotal)}</Box>
+                              {downloadSpeed > 0 && <Box component="span" sx={{ color: 'primary.main' }}>{fmtSpeed(downloadSpeed)}</Box>}
+                            </Typography>
+                          </Box>
                         ) : (
-                          <Button size="sm" variant="outline" className="shrink-0" onPress={() => handleDownload(asset)}>
-                            <Download size={14} />
+                          <Button size="small" variant="outlined" startIcon={<Download size={14} />} sx={{ flexShrink: 0 }} onClick={() => handleDownload(asset)}>
                             {t('about.download')}
                           </Button>
                         )}
-                      </div>
+                      </Box>
                     );
                   })}
-                </div>
+                </Box>
               ) : (
-                <div className="flex flex-col items-center gap-2 py-4 text-muted">
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, py: 2, color: 'text.secondary' }}>
                   <AlertCircle size={28} />
-                  <p className="text-[0.8125rem] font-bold">{t('about.no_assets')}</p>
-                  <p className="text-center text-xs text-muted">{t('about.no_assets_desc')}</p>
-                  <Button size="sm" variant="outline" className="mt-2" onPress={() => OpenURL('https://github.com/SnishaperTeam/SniShaper/releases')}>
-                    <ExternalLink size={14} />
+                  <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>{t('about.no_assets')}</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', textAlign: 'center' }}>{t('about.no_assets_desc')}</Typography>
+                  <Button size="small" variant="outlined" sx={{ mt: 1 }} startIcon={<ExternalLink size={14} />} onClick={() => OpenURL('https://github.com/SnishaperTeam/SniShaper/releases')}>
                     {t('about.open_github')}
                   </Button>
-                </div>
+                </Box>
               )}
 
-              <div className="flex justify-end gap-3">
-                <Button onPress={() => setShowUpdateModal(false)} variant="outline">{t('common.cancel')}</Button>
-              </div>
+              <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end' }}>
+                <Button onClick={() => setShowUpdateModal(false)} variant="outlined">{t('common.cancel')}</Button>
+              </Box>
             </>
           )}
-        </div>
+        </Box>
       </Modal>
 
       <Modal isOpen={showRestartPrompt} onClose={() => setShowRestartPrompt(false)} title={t('about.download_done')}>
-        <div className="flex flex-col gap-4">
-          <p className="text-[0.8125rem] leading-relaxed text-muted">{t('about.restart_prompt_desc')}</p>
-          <div className="flex justify-end gap-3">
-            <Button variant="primary" onPress={() => pendingUpdate && handleInstall(pendingUpdate)}>{t('about.restart_now')}</Button>
-            <Button variant="outline" onPress={() => setShowRestartPrompt(false)}>{t('about.restart_later')}</Button>
-          </div>
-        </div>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', lineHeight: 1.625 }}>{t('about.restart_prompt_desc')}</Typography>
+          <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end' }}>
+            <Button variant="contained" onClick={() => pendingUpdate && handleInstall(pendingUpdate)}>{t('about.restart_now')}</Button>
+            <Button variant="outlined" onClick={() => setShowRestartPrompt(false)}>{t('about.restart_later')}</Button>
+          </Box>
+        </Box>
       </Modal>
-    </div>
+    </Box>
   );
 };
 

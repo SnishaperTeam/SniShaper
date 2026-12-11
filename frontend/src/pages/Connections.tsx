@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useDeferredValue } from 'react
 import { Link, Search, Copy } from '../lib/icons';
 import { GetActiveConnections } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
-import { TextField, Input, Chip, Tooltip, Spinner } from '@heroui/react';
+import {
+  Box, Typography, TextField, InputAdornment, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Chip, Tooltip, CircularProgress,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 
 // Wails 绑定按 Go JSON tag 序列化（proxy.ConnInfo），字段为 snake_case。
 interface ConnInfo {
@@ -82,107 +86,108 @@ const Connections: React.FC = () => {
   const totalDown = conns.reduce((s, c) => s + (c.bytes_down || 0), 0);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-center gap-3">
+    <Box sx={{ p: 3, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
         <Link size={22} aria-hidden />
-        <h1 className="text-2xl font-bold">{t('connections.title')}</h1>
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }}>{t('connections.title')}</Typography>
         <Chip
-          size="sm"
-          variant="soft"
-          color="accent"
-        >
-          {t('connections.count', { n: conns.length })}
-        </Chip>
+          size="small"
+          label={t('connections.count', { n: conns.length })}
+          sx={{ bgcolor: (theme: any) => alpha(theme.palette.primary.main, 0.12), color: 'primary.main', fontWeight: 700 }}
+        />
         {conns.length > 0 && (
-          <p className="text-sm tabular-nums text-muted">
+          <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
             ↑ {formatBytes(totalUp)} · ↓ {formatBytes(totalDown)}
-          </p>
+          </Typography>
         )}
-        <div className="grow" />
-        <div className="relative w-60">
-          <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <TextField
-            aria-label={t('connections.search_placeholder')}
-            className="w-full"
-            value={search}
-            onChange={setSearch}
-          >
-            <Input className="w-full py-1.5 pl-9" placeholder={t('connections.search_placeholder')} />
-          </TextField>
-        </div>
-      </div>
+        <Box sx={{ flexGrow: 1 }} />
+        <TextField
+          size="small"
+          placeholder={t('connections.search_placeholder')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          sx={{ width: 240 }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search size={16} aria-hidden />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+      </Box>
 
       {!loaded ? (
-        <div className="flex justify-center py-16">
-          <Spinner size="sm" />
-        </div>
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress size={28} />
+        </Box>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-muted">
-          <p>{conns.length === 0 ? t('connections.empty') : t('connections.no_match')}</p>
-        </div>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, py: 8, color: 'text.secondary' }}>
+          <Typography>{conns.length === 0 ? t('connections.empty') : t('connections.no_match')}</Typography>
+        </Box>
       ) : (
-        <div className="grow overflow-auto">
-          <table className="w-full border-collapse text-sm" aria-label={t('connections.title')}>
-            <thead>
-              <tr className="sticky top-0 border-b border-separator bg-surface text-left text-xs font-bold uppercase tracking-wide text-muted">
-                <th className="px-3 py-2">{t('connections.col_host')}</th>
-                <th className="px-3 py-2">{t('connections.col_dst')}</th>
-                <th className="px-3 py-2">{t('connections.col_rule')}</th>
-                <th className="px-3 py-2">{t('connections.col_mode')}</th>
-                <th className="px-3 py-2 text-right">{t('connections.col_up')}</th>
-                <th className="px-3 py-2 text-right">{t('connections.col_down')}</th>
-                <th className="px-3 py-2 text-right">{t('connections.col_age')}</th>
-                <th className="px-3 py-2">{t('connections.col_state')}</th>
-                <th className="px-3 py-2" aria-label={t('connections.copy_detail')} />
-              </tr>
-            </thead>
-            <tbody>
+        <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
+          <Table stickyHeader size="small" aria-label={t('connections.title')}>
+            <TableHead>
+              <TableRow>
+                <TableCell>{t('connections.col_host')}</TableCell>
+                <TableCell>{t('connections.col_dst')}</TableCell>
+                <TableCell>{t('connections.col_rule')}</TableCell>
+                <TableCell>{t('connections.col_mode')}</TableCell>
+                <TableCell align="right">{t('connections.col_up')}</TableCell>
+                <TableCell align="right">{t('connections.col_down')}</TableCell>
+                <TableCell align="right">{t('connections.col_age')}</TableCell>
+                <TableCell>{t('connections.col_state')}</TableCell>
+                <TableCell padding="checkbox" aria-label={t('connections.copy_detail')} />
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {filtered.map((c) => (
-                <tr key={c.id} className="border-b border-separator transition-colors duration-150 hover:bg-surface-hover">
-                  <td className="max-w-[260px] truncate px-3 py-2" title={c.host || undefined}>
+                <TableRow key={c.id} hover>
+                  <TableCell sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.host || undefined}>
                     {c.host || '—'}
-                  </td>
-                  <td className="max-w-[200px] truncate px-3 py-2 tabular-nums" title={c.dst_addr || undefined}>
+                  </TableCell>
+                  <TableCell sx={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }} title={c.dst_addr || undefined}>
                     {c.dst_addr || '—'}
-                  </td>
-                  <td className="px-3 py-2">{c.rule || '—'}</td>
-                  <td className="px-3 py-2">{c.mode || '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatBytes(c.bytes_up)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatBytes(c.bytes_down)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatAge(c.started_at, now, t)}</td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>{c.rule || '—'}</TableCell>
+                  <TableCell>{c.mode || '—'}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_up)}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_down)}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatAge(c.started_at, now, t)}</TableCell>
+                  <TableCell>
                     <Chip
-                      size="sm"
+                      size="small"
+                      label={c.state === 'active' ? t('connections.state_active') : (c.state || '—')}
                       color={c.state === 'active' ? 'success' : 'default'}
-                      variant={c.state === 'active' ? 'soft' : 'tertiary'}
-                    >
-                      {c.state === 'active' ? t('connections.state_active') : (c.state || '—')}
-                    </Chip>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Tooltip delay={0}>
-                      <span
+                      variant={c.state === 'active' ? 'filled' : 'outlined'}
+                      sx={{ height: 20, fontSize: '0.7rem' }}
+                    />
+                  </TableCell>
+                  <TableCell padding="checkbox">
+                    <Tooltip title={t('connections.copy_detail')}>
+                      <Box
+                        component="span"
                         role="button"
                         tabIndex={0}
                         aria-label={t('connections.copy_detail')}
                         onClick={() => copyDetail(c)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') copyDetail(c); }}
-                        className={`inline-flex cursor-pointer ${copiedId === c.id ? 'text-success' : 'text-muted hover:text-accent'}`}
+                        sx={{ cursor: 'pointer', display: 'inline-flex', color: copiedId === c.id ? 'success.main' : 'text.secondary', '&:hover': { color: 'primary.main' } }}
                       >
                         <Copy size={15} aria-hidden />
-                      </span>
-                      <Tooltip.Content showArrow>
-                        <p>{t('connections.copy_detail')}</p>
-                      </Tooltip.Content>
+                      </Box>
                     </Tooltip>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
-    </div>
+    </Box>
   );
 };
 

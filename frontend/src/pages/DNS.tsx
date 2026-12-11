@@ -13,8 +13,9 @@ import { splitListInput, joinListInput } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 
 import {
-  Button, Input, TextArea, TextField, Switch, Spinner,
-} from '@heroui/react';
+  Box, Typography, Button, IconButton, TextField, Switch, CircularProgress,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 
 interface CertVerifyConfig {
   mode: string; names: string[]; suffixes: string[]; spki_sha256: string[]; allow_unknown_authority: boolean;
@@ -35,11 +36,10 @@ const DNSNodeItem: React.FC<{
   onTest: (id: string) => void; testResult: any; isTesting: boolean;
 }> = ({ node, index, total, onEdit, onDelete, onMoveUp, onMoveDown, onTest, testResult, isTesting }) => {
   const { t } = useTranslation();
-  const tagBase = 'rounded-full border px-2 py-0.5 text-[9px] font-bold leading-[1.6]';
-  const tags: { label: string; cls: string }[] = [];
-  if (node.ech_enabled) tags.push({ label: 'ECH', cls: 'border-[rgba(6,182,212,0.2)] bg-[rgba(6,182,212,0.1)] text-[#06b6d4]' });
-  if (node.quic) tags.push({ label: 'QUIC', cls: 'border-success/20 bg-success/10 text-success' });
-  if (node.sni) tags.push({ label: `${t('evolution.sni')}: ${node.sni}`, cls: 'border-accent/20 bg-accent/10 text-accent' });
+  const tags: { label: string; color: string; bg: string | ((t: any) => string); border: string | ((t: any) => string) }[] = [];
+  if (node.ech_enabled) tags.push({ label: 'ECH', color: '#06b6d4', bg: 'rgba(6,182,212,0.1)', border: 'rgba(6,182,212,0.2)' });
+  if (node.quic) tags.push({ label: 'QUIC', color: 'secondary.main', bg: (theme: any) => alpha(theme.palette.secondary.main, 0.1), border: (theme: any) => alpha(theme.palette.secondary.main, 0.2) });
+  if (node.sni) tags.push({ label: `${t('evolution.sni')}: ${node.sni}`, color: 'primary.main', bg: (theme: any) => alpha(theme.palette.primary.main, 0.1), border: (theme: any) => alpha(theme.palette.primary.main, 0.2) });
 
   const vMode = node.cert_verify?.mode;
   if (vMode) {
@@ -48,86 +48,82 @@ const DNSNodeItem: React.FC<{
       'allow_names': t('dns.modes.names'), 'allow_suffixes': t('dns.modes.suffixes'),
       'allow_spki': t('dns.modes.spki'), 'chain_only': t('dns.modes.chain')
     };
-    tags.push({ label: `${t('dns.verify_mode')}: ${modeLabels[vMode] || vMode}`, cls: 'border-[rgba(210,153,34,0.2)] bg-[rgba(210,153,34,0.1)] text-warning' });
+    tags.push({ label: `${t('dns.verify_mode')}: ${modeLabels[vMode] || vMode}`, color: 'warning.main', bg: 'rgba(210,153,34,0.1)', border: 'rgba(210,153,34,0.2)' });
   }
-  if (node.cert_verify?.allow_unknown_authority) tags.push({ label: t('dns.allow_unknown'), cls: 'border-danger/20 bg-danger/10 text-danger' });
+  if (node.cert_verify?.allow_unknown_authority) tags.push({ label: t('dns.allow_unknown'), color: 'error.main', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.2)' });
 
   return (
-    <div className="flex min-w-0 items-center gap-4 border-b border-separator px-4 py-3 transition-colors duration-200 hover:bg-surface-hover">
-      <div className="flex shrink-0 flex-col items-center gap-1">
-        <span className={`inline-flex ${index === 0 ? 'opacity-20' : ''}`}>
-          <Button isIconOnly size="sm" variant="ghost" aria-label={t('dns.move_up')} onPress={() => onMoveUp(node.id, index)} isDisabled={index === 0} className="text-muted hover:text-accent">
-            <ChevronUp size={14} />
-          </Button>
-        </span>
-        <p className="w-5 text-center text-xs font-black text-muted">{index + 1}</p>
-        <span className={`inline-flex ${index === total - 1 ? 'opacity-20' : ''}`}>
-          <Button isIconOnly size="sm" variant="ghost" aria-label={t('dns.move_down')} onPress={() => onMoveDown(node.id, index)} isDisabled={index === total - 1} className="text-muted hover:text-accent">
-            <ChevronDown size={14} />
-          </Button>
-        </span>
-      </div>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1.5, px: 2, borderBottom: 1, borderColor: 'divider', transition: 'background-color 0.2s', '&:hover': { bgcolor: 'action.hover' }, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
+        <IconButton size="small" aria-label={t('dns.move_up')} onClick={() => onMoveUp(node.id, index)} disabled={index === 0} sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' }, '&.Mui-disabled': { opacity: 0.2 } }}>
+          <ChevronUp size={14} />
+        </IconButton>
+        <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', width: 20, textAlign: 'center' }}>{index + 1}</Typography>
+        <IconButton size="small" aria-label={t('dns.move_down')} onClick={() => onMoveDown(node.id, index)} disabled={index === total - 1} sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' }, '&.Mui-disabled': { opacity: 0.2 } }}>
+          <ChevronDown size={14} />
+        </IconButton>
+      </Box>
 
-      <div className="min-w-0 grow">
-        <div className="flex items-center gap-2">
-          <span className={`size-2 shrink-0 rounded-full ${node.enabled ? 'bg-success shadow-[0_0_6px_rgba(34,197,94,0.4)]' : 'bg-muted'}`} />
-          <p className="max-w-full truncate py-0.5 text-sm font-bold">{node.name || t('common.unknown')}</p>
-        </div>
-        <p className="mt-0.5 block max-w-full truncate text-xs text-muted">{node.url}</p>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, bgcolor: node.enabled ? 'success.main' : 'text.disabled', boxShadow: node.enabled ? '0 0 6px rgba(34,197,94,0.4)' : 'none' }} />
+          <Typography variant="body2" sx={{ fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{node.name || t('common.unknown')}</Typography>
+        </Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{node.url}</Typography>
         {tags.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <Box sx={{ display: 'flex', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
             {tags.map((tag, i) => (
-              <span key={i} className={`${tagBase} ${tag.cls}`}>
+              <Typography key={i} variant="caption" sx={{ fontSize: 9, fontWeight: 700, px: 1, py: 0.25, borderRadius: '999px', border: 1, color: tag.color, bgcolor: tag.bg, borderColor: tag.border, lineHeight: 1.6 }}>
                 {tag.label}
-              </span>
+              </Typography>
             ))}
-          </div>
+          </Box>
         )}
         {node.ips && node.ips.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1.5">
+          <Box sx={{ display: 'flex', gap: 0.75, mt: 0.5, flexWrap: 'wrap' }}>
             {node.ips.map((ip, i) => (
-              <span key={i} className="rounded-md border border-separator bg-surface-hover px-2 py-0.5 text-[9px] text-muted">
+              <Typography key={i} variant="caption" sx={{ fontSize: 9, bgcolor: 'action.hover', px: 1, py: 0.25, borderRadius: 1, border: 1, borderColor: 'divider', color: 'text.secondary' }}>
                 {ip}
-              </span>
+              </Typography>
             ))}
-          </div>
+          </Box>
         )}
-      </div>
+      </Box>
 
-      <div className="flex w-28 shrink-0 justify-end">
+      <Box sx={{ flexShrink: 0, width: 112, display: 'flex', justifyContent: 'flex-end' }}>
         {isTesting ? (
-          <div className="flex items-center gap-1.5 text-accent">
-            <Spinner size="sm" />
-            <p className="text-xs font-bold">{t('dns.test')}...</p>
-          </div>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'primary.main' }}>
+            <CircularProgress size={14} color="primary" />
+            <Typography variant="caption" sx={{ fontWeight: 'bold' }}>{t('dns.test')}...</Typography>
+          </Box>
         ) : testResult ? (
           testResult.success ? (
-            <div className="flex flex-col items-end gap-0.5">
-              <div className="flex items-center gap-1 text-success">
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.25 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'success.main' }}>
                 <CheckCircle size={12} />
-                <p className="text-xs font-black">{testResult.latency}</p>
-              </div>
-              <p className="max-w-28 truncate text-xs text-muted">{testResult.ips?.[0]}</p>
-            </div>
+                <Typography variant="caption" sx={{ fontWeight: 900 }}>{testResult.latency}</Typography>
+              </Box>
+              <Typography variant="caption" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 112 }}>{testResult.ips?.[0]}</Typography>
+            </Box>
           ) : (
-            <div className="flex items-center gap-1 text-danger" title={testResult.error}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'error.main' }} title={testResult.error}>
               <AlertCircle size={12} />
-              <p className="text-xs font-bold">{testResult.error || t('common.failed')}</p>
-            </div>
+              <Typography variant="caption" sx={{ fontWeight: 'bold' }}>{testResult.error || t('common.failed')}</Typography>
+            </Box>
           )
         ) : null}
-      </div>
+      </Box>
 
-      <div className="flex shrink-0 gap-1">
-        <Button size="sm" variant="ghost" onPress={() => onTest(node.id)} isDisabled={isTesting}>{t('dns.test')}</Button>
-        <Button isIconOnly size="sm" variant="ghost" aria-label={t('common.edit')} onPress={() => onEdit(node)} className="text-muted hover:bg-surface-hover hover:text-accent">
+      <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+        <Button size="small" variant="text" onClick={() => onTest(node.id)} disabled={isTesting}>{t('dns.test')}</Button>
+        <IconButton size="small" aria-label={t('common.edit')} onClick={() => onEdit(node)} sx={{ color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'primary.main' } }}>
           <Edit size={14} />
-        </Button>
-        <Button isIconOnly size="sm" variant="ghost" aria-label={t('common.delete')} onPress={() => onDelete(node.id)} className="text-muted hover:text-danger">
+        </IconButton>
+        <IconButton size="small" aria-label={t('common.delete')} color="error" onClick={() => onDelete(node.id)}>
           <Delete size={14} />
-        </Button>
-      </div>
-    </div>
+        </IconButton>
+      </Box>
+    </Box>
   );
 };
 
@@ -151,169 +147,121 @@ const DNSNodeForm: React.FC<{ initialData?: DNSNode | null; onSubmit: (data: any
     onSubmit({ ...form, ips });
   };
 
-  const sectionLabelClass = 'text-[0.625rem] font-black uppercase tracking-[0.1em] text-muted';
+  const inputSx = {
+    '& .MuiOutlinedInput-root': {
+      bgcolor: 'action.hover',
+      '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
+    },
+  };
 
   return (
     <form id="dns-form" onSubmit={handleSubmit}>
-      <div className="flex flex-col gap-8">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-          <div className="flex flex-col gap-2">
-            <p className={sectionLabelClass}>
-              <span className="mr-1 inline-flex items-center gap-1">
-                <Antenna size={10} className="text-accent" />
-              </span>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', xl: 'repeat(3, 1fr)' }, gap: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mr: 0.5 }}>
+                <Antenna size={10} color="primary.main" />
+              </Box>
               {t('dns.node_name')}
-            </p>
-            <TextField
-              id="dns-name"
-              aria-label={t('dns.node_name')}
-              value={form.name}
-              onChange={(v) => setForm({ ...form, name: v })}
-              isRequired
-            >
-              <Input />
-            </TextField>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p className={sectionLabelClass}>
-              <span className="mr-1 inline-flex items-center gap-1">
-                <Globe size={10} className="text-accent" />
-              </span>
+            </Typography>
+            <TextField id="dns-name" type="text" required size="small" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} sx={inputSx} />
+          </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mr: 0.5 }}>
+                <Globe size={10} color="primary.main" />
+              </Box>
               {t('dns.doh_url')}
-            </p>
-            <TextField
-              id="dns-url"
-              aria-label={t('dns.doh_url')}
-              value={form.url}
-              onChange={(v) => setForm({ ...form, url: v })}
-              isRequired
-            >
-              <Input />
-            </TextField>
-          </div>
-        </div>
+            </Typography>
+            <TextField id="dns-url" type="text" required size="small" value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} sx={{ ...inputSx, '& input': { } }} />
+          </Box>
+        </Box>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-          <div className="flex flex-col gap-2">
-            <p className={sectionLabelClass}>{t('dns.sni_fake')}</p>
-            <TextField
-              aria-label={t('dns.sni_fake')}
-              value={form.sni || ''}
-              onChange={(v) => setForm({ ...form, sni: v })}
-            >
-              <Input />
-            </TextField>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p className={sectionLabelClass}>{t('dns.bootstrap_ips')}</p>
-            <TextField
-              aria-label={t('dns.bootstrap_ips')}
-              value={ipInput}
-              onChange={setIpInput}
-            >
-              <TextArea rows={2} className="resize-none text-xs leading-relaxed" />
-            </TextField>
-          </div>
-        </div>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', xl: 'repeat(3, 1fr)' }, gap: 3 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t('dns.sni_fake')}</Typography>
+            <TextField type="text" size="small" value={form.sni || ''} onChange={e => setForm({ ...form, sni: e.target.value })} sx={inputSx} />
+          </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="caption" sx={{ fontWeight: 900, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{t('dns.bootstrap_ips')}</Typography>
+            <TextField multiline rows={2} size="small" value={ipInput} onChange={e => setIpInput(e.target.value)} sx={{ ...inputSx, '& textarea': { } }} />
+          </Box>
+        </Box>
 
-        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-separator bg-surface p-4 md:grid-cols-3">
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 1.5, p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
           {[
             { label: t('common.enabled'), field: 'enabled' },
             { label: 'ECH', field: 'ech_enabled' },
             { label: 'QUIC', field: 'quic' },
           ].map(({ label, field }) => (
-            <div
-              key={field}
-              onClick={() => setForm({ ...form, [field]: !form[field] })}
-              className="flex min-w-0 cursor-pointer items-center justify-between rounded-2xl border border-separator px-4 py-3 transition-all duration-200 hover:border-accent"
-            >
-              <p className="max-w-full truncate py-0.5 text-xs font-bold">{label}</p>
-              <Switch aria-label={label} isSelected={Boolean(form[field])} className="shrink-0">
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                </Switch.Content>
-              </Switch>
-            </div>
+            <Box key={field} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 2, border: 1, borderColor: 'divider', px: 2, py: 1.5, cursor: 'pointer', '&:hover': { borderColor: 'primary.main' }, transition: 'all 0.2s', minWidth: 0 }}>
+              <Typography variant="caption" sx={{ fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{label}</Typography>
+              <Switch size="small" checked={Boolean(form[field])} onChange={(e) => setForm({ ...form, [field]: e.target.checked })} sx={{ flexShrink: 0 }} />
+            </Box>
           ))}
-        </div>
+        </Box>
 
-        <div className="flex flex-col gap-6 pt-2">
-          <div className="relative flex flex-col gap-3 rounded-2xl border border-warning bg-surface p-4">
-            <div className="mb-2 flex items-center gap-2 text-warning">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 1 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, border: 1, borderColor: 'warning.main', bgcolor: 'background.paper', borderRadius: 2, position: 'relative' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'warning.main', mb: 1 }}>
               <AlertCircle size={16} />
-              <p className="text-xs font-bold uppercase tracking-[0.05em]">{t('dns.cert_policy')}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold text-muted">{t('dns.verify_mode')}</p>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+              <Typography variant="caption" sx={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('dns.cert_policy')}</Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.verify_mode')}</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 1 }}>
                 {CERT_VERIFY_MODES.map((cm) => {
                   const active = (form.cert_verify?.mode || '') === cm.id;
                   return (
-                    <Button
-                      key={cm.id || 'default'}
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => setForm({ ...form, cert_verify: { ...form.cert_verify, mode: cm.id } })}
-                      className={`justify-start rounded-lg border px-3 py-2 text-left transition-all duration-200 ${
-                        active ? 'border-warning bg-[rgba(210,153,34,0.1)] text-warning' : 'border-separator bg-surface-hover text-muted hover:border-warning hover:text-foreground'
-                      }`}
+                    <Button key={cm.id || 'default'} type="button" size="small"
+                      onClick={() => setForm({ ...form, cert_verify: { ...form.cert_verify, mode: cm.id } })}
+                      sx={{
+                        justifyContent: 'flex-start',
+                        textAlign: 'left',
+                        borderRadius: 1,
+                        border: 1,
+                        px: 1.5,
+                        py: 1,
+                        transition: 'all 0.2s',
+                        bgcolor: active ? 'rgba(210,153,34,0.1)' : 'action.hover',
+                        borderColor: active ? 'warning.main' : 'divider',
+                        color: active ? 'warning.main' : 'text.secondary',
+                        '&:hover': { borderColor: 'warning.main', color: 'text.primary', bgcolor: active ? 'rgba(210,153,34,0.1)' : 'action.hover' },
+                      }}
                     >
-                      <span className="text-xs font-black tracking-[0.05em]">{cm.label}</span>
+                      <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{cm.label}</Typography>
                     </Button>
                   );
                 })}
-              </div>
-            </div>
+              </Box>
+            </Box>
 
-            <div
-              onClick={() => setForm({ ...form, cert_verify: { ...form.cert_verify, allow_unknown_authority: !form.cert_verify?.allow_unknown_authority } })}
-              className={`flex min-w-0 cursor-pointer items-center justify-between rounded-2xl border px-4 py-3 transition-all duration-200 ${
-                form.cert_verify?.allow_unknown_authority
-                  ? 'border-warning bg-[rgba(210,153,34,0.1)]'
-                  : 'border-separator bg-surface-hover hover:border-warning'
-              }`}
-            >
-              <p className="max-w-full truncate py-0.5 text-xs font-bold">{t('dns.allow_unknown')}</p>
-              <Switch aria-label={t('dns.allow_unknown')} isSelected={Boolean(form.cert_verify?.allow_unknown_authority)} className="shrink-0">
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                </Switch.Content>
-              </Switch>
-            </div>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 2, border: 1, px: 2, py: 1.5, transition: 'all 0.2s', cursor: 'pointer', bgcolor: form.cert_verify?.allow_unknown_authority ? 'rgba(210,153,34,0.1)' : 'action.hover', borderColor: form.cert_verify?.allow_unknown_authority ? 'warning.main' : 'divider', '&:hover': { borderColor: 'warning.main' }, minWidth: 0 }}>
+              <Typography variant="caption" sx={{ fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{t('dns.allow_unknown')}</Typography>
+              <Switch size="small" checked={Boolean(form.cert_verify?.allow_unknown_authority)} onChange={(e) => setForm({ ...form, cert_verify: { ...form.cert_verify, allow_unknown_authority: e.target.checked } })} color="warning" sx={{ flexShrink: 0 }} />
+            </Box>
 
             {(form.cert_verify?.mode === 'allow_names') && (
-              <div className="flex flex-col gap-2">
-                <p className="text-xs font-bold text-muted">{t('dns.allow_names')}</p>
-                <TextField
-                  aria-label={t('dns.allow_names')}
-                  value={joinListInput(form.cert_verify?.names)}
-                  onChange={(v) => setForm({ ...form, cert_verify: { ...form.cert_verify, names: splitListInput(v) } })}
-                >
-                  <TextArea rows={3} className="resize-none text-xs leading-relaxed" />
-                </TextField>
-              </div>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_names')}</Typography>
+                <TextField multiline rows={3} size="small" value={joinListInput(form.cert_verify?.names)}
+                  onChange={(e) => setForm({ ...form, cert_verify: { ...form.cert_verify, names: splitListInput(e.target.value) } })}
+                  sx={inputSx} />
+              </Box>
             )}
 
             {(form.cert_verify?.mode === 'allow_suffixes') && (
-              <div className="flex flex-col gap-2">
-                <p className="text-xs font-bold text-muted">{t('dns.allow_suffixes')}</p>
-                <TextField
-                  aria-label={t('dns.allow_suffixes')}
-                  value={joinListInput(form.cert_verify?.suffixes)}
-                  onChange={(v) => setForm({ ...form, cert_verify: { ...form.cert_verify, suffixes: splitListInput(v) } })}
-                >
-                  <TextArea rows={3} className="resize-none text-xs leading-relaxed" />
-                </TextField>
-              </div>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_suffixes')}</Typography>
+                <TextField multiline rows={3} size="small" value={joinListInput(form.cert_verify?.suffixes)}
+                  onChange={(e) => setForm({ ...form, cert_verify: { ...form.cert_verify, suffixes: splitListInput(e.target.value) } })}
+                  sx={inputSx} />
+              </Box>
             )}
-          </div>
-        </div>
-      </div>
+          </Box>
+        </Box>
+      </Box>
     </form>
   );
 };
@@ -388,47 +336,52 @@ const DNS: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
-      <div className="mb-10 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-2.5 text-accent">
+    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <Antenna size={20} />
-          </div>
-          <p className="text-2xl font-bold tracking-tight">{t('dns.title')}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button onPress={handleTestAll} variant="outline" size="sm"><Bolt size={14} />{t('dns.test_all')}</Button>
-          <Button onPress={handleAdd} variant="primary" size="sm"><Plus size={16} strokeWidth={3} />{t('dns.add_node')}</Button>
-        </div>
-      </div>
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('dns.title')}</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button onClick={handleTestAll} variant="outlined" size="small" startIcon={<Bolt size={14} />}>{t('dns.test_all')}</Button>
+          <Button onClick={handleAdd} variant="contained" color="primary" size="small" startIcon={<Plus size={16} strokeWidth={3} />}>{t('dns.add_node')}</Button>
+        </Box>
+      </Box>
 
-      <div className="min-h-0 w-full grow overflow-y-auto overflow-x-hidden pb-12">
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-separator bg-surface p-5">
-        <div className="flex items-center gap-2 text-accent">
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
+      <Box sx={{ mb: 3, border: 1, borderColor: 'divider', borderRadius: 2, p: 2.5, bgcolor: 'background.paper', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
           <Globe size={16} />
-          <p className="text-xs font-bold uppercase tracking-[0.05em]">{t('dns.default_resolve.title')}</p>
-        </div>
-        <p className="text-[10px] text-muted">{t('dns.default_resolve.hint')}</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('dns.default_resolve.title')}</Typography>
+        </Box>
+        <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>{t('dns.default_resolve.hint')}</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
           {defaultModeOptions.map((option) => {
             const active = defaultDNSMode === option.id;
             return (
-              <div key={option.id || 'doh'} onClick={() => void handleDefaultMode(option.id)} className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-3 transition-all duration-200 ${
-                active ? 'border-accent bg-accent/10' : 'border-transparent hover:border-muted/50'
-              }`}>
-                <p className={`text-xs font-black ${active ? 'text-accent' : 'text-foreground'}`}>{option.label}</p>
-                <p className="text-[10px] leading-relaxed text-muted">{option.desc}</p>
-              </div>
+              <Box key={option.id || 'doh'} onClick={() => void handleDefaultMode(option.id)} sx={{
+                display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.5, borderRadius: 1.5, cursor: 'pointer',
+                border: 1,
+                borderColor: active ? 'primary.main' : 'divider',
+                bgcolor: active ? (theme) => alpha(theme.palette.primary.main, 0.08) : 'transparent',
+                transition: 'all 0.2s',
+                '&:hover': { borderColor: active ? 'primary.main' : 'text.disabled' }
+              }}>
+                <Typography variant="caption" sx={{ fontWeight: 900, color: active ? 'primary.main' : 'text.primary' }}>{option.label}</Typography>
+                <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.6 }}>{option.desc}</Typography>
+              </Box>
             );
           })}
-        </div>
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-separator bg-surface">
+        </Box>
+      </Box>
+      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' }}>
         {nodes.length === 0 ? (
-          <div className="flex flex-col items-center py-12 text-muted opacity-50">
+          <Box sx={{ py: 12, color: 'text.secondary', opacity: 0.5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <Antenna size={48} strokeWidth={1} />
-            <p className="mt-3 text-sm">{t('dns.no_nodes')}</p>
-          </div>
+            <Typography variant="body2" sx={{ mt: 1.5 }}>{t('dns.no_nodes')}</Typography>
+          </Box>
         ) : (
           nodes.map((node, idx) => (
             <DNSNodeItem key={node.id} node={node} index={idx} total={nodes.length}
@@ -437,13 +390,13 @@ const DNS: React.FC = () => {
               testResult={testResults[node.id]} isTesting={testingIds.has(node.id)} />
           ))
         )}
-      </div>
-      </div>
+      </Box>
+      </Box>
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingNode ? t('dns.edit_node') : t('dns.add_node')} maxWidth="2xl"
         footer={<>
-          <Button type="button" onPress={() => setIsModalOpen(false)} variant="outline" size="sm">{t('common.cancel')}</Button>
-          <Button type="submit" form="dns-form" variant="primary" size="sm"><Shield size={16} />
+          <Button type="button" onClick={() => setIsModalOpen(false)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="submit" form="dns-form" variant="contained" color="primary" size="small" startIcon={<Shield size={16} />}>
             {editingNode ? t('dns.edit_node') : t('dns.add_node')}
           </Button>
         </>}>
@@ -452,14 +405,14 @@ const DNS: React.FC = () => {
 
       <Modal isOpen={Boolean(pendingDeleteNode)} onClose={() => setPendingDeleteNode(null)} title={t('dns.delete_node')} subtitle={t('dns.delete_hint')} maxWidth="md"
         footer={<>
-          <Button type="button" onPress={() => setPendingDeleteNode(null)} variant="outline" size="sm">{t('common.cancel')}</Button>
-          <Button type="button" onPress={handleDelete} variant="danger" size="sm">{t('common.confirm')}</Button>
+          <Button type="button" onClick={() => setPendingDeleteNode(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={handleDelete} variant="contained" color="error" size="small">{t('common.confirm')}</Button>
         </>}>
-        <p className="text-sm text-muted">
-          {t('common.delete')} <span className="mx-1 font-bold text-foreground">{pendingDeleteNode?.name || t('common.unknown')}</span>{t('dns.delete_warning')}
-        </p>
+        <Typography variant="body2" color="text.secondary">
+          {t('common.delete')} <Box component="span" sx={{ mx: 0.5, fontWeight: 'bold', color: 'text.primary' }}>{pendingDeleteNode?.name || t('common.unknown')}</Box>{t('dns.delete_warning')}
+        </Typography>
       </Modal>
-    </div>
+    </Box>
   );
 };
 
