@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Chip, ProgressCircle, Tooltip } from '@heroui/react';
+import { alpha } from '@mui/material/styles';
+import { Box, Typography, Button, IconButton, Chip, CircularProgress, Tooltip } from '@mui/material';
 import { Megaphone, History, RefreshCw, ExternalLink, X, Info } from '../lib/icons';
 import Modal from './Modal';
 import { GetNotices, OpenURL } from '../api/bindings';
@@ -30,18 +31,6 @@ const levelColor = (level: string): 'info' | 'warning' | 'error' => {
   if (level === 'critical') return 'error';
   if (level === 'important') return 'warning';
   return 'info';
-};
-
-const LEVEL_VAR: Record<string, string> = {
-  info: 'var(--accent)',
-  warning: 'var(--warning)',
-  error: 'var(--danger)',
-};
-
-const LEVEL_CHIP: Record<string, 'accent' | 'warning' | 'danger'> = {
-  info: 'accent',
-  warning: 'warning',
-  error: 'danger',
 };
 
 const isExpired = (notice: any): boolean => {
@@ -126,101 +115,118 @@ const NoticeCenter: React.FC = () => {
 
   return (
     <>
-      <div className="mb-2 flex flex-col gap-2">
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: 2 }}>
         {banner && (
-          <div
-            className="relative flex items-start gap-2 overflow-hidden rounded-lg border p-2 pl-3"
-            style={{
-              borderColor: `color-mix(in oklab, ${LEVEL_VAR[levelColor(banner.level)]} 35%, transparent)`,
-              background: `color-mix(in oklab, ${LEVEL_VAR[levelColor(banner.level)]} 8%, transparent)`,
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 1.5,
+              p: 1.5,
+              pl: 2,
+              borderRadius: 2,
+              border: 1,
+              borderColor: (theme) => alpha(theme.palette[levelColor(banner.level)].main, 0.35),
+              bgcolor: (theme) => alpha(theme.palette[levelColor(banner.level)].main, 0.08),
+              position: 'relative',
+              overflow: 'hidden',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                bgcolor: `${levelColor(banner.level)}.main`,
+              },
             }}
           >
-            <span
-              aria-hidden
-              className="absolute bottom-0 left-0 top-0 w-[3px]"
-              style={{ background: LEVEL_VAR[levelColor(banner.level)] }}
-            />
-            <span className="mt-0.5 shrink-0" style={{ color: LEVEL_VAR[levelColor(banner.level)] }}>
+            <Box sx={{ color: `${levelColor(banner.level)}.main`, mt: 0.25, flexShrink: 0 }}>
               <Megaphone size={18} />
-            </span>
-            <div className="min-w-0 grow">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <p className="text-sm font-bold tracking-tight">{pick(banner, 'title')}</p>
+            </Box>
+            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
+                  {pick(banner, 'title')}
+                </Typography>
                 {banner.pinned && (
-                  <Chip size="sm" variant="secondary" color={LEVEL_CHIP[levelColor(banner.level)]} className="h-[18px] text-[10px]">
-                    {t('notices.pinned')}
-                  </Chip>
+                  <Chip label={t('notices.pinned')} size="small" color={levelColor(banner.level)} variant="outlined" sx={{ height: 18, fontSize: 10 }} />
                 )}
                 {unread.length > 1 && (
-                  <span className="text-xs text-muted">
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                     {t('notices.more_unread', { count: unread.length - 1 })}
-                  </span>
+                  </Typography>
                 )}
-              </div>
-              <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs leading-relaxed text-muted">
+              </Box>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  lineHeight: 1.6,
+                  mt: 0.5,
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
                 {pick(banner, 'body')}
-              </p>
+              </Typography>
               {banner.link && (
                 <Button
-                  size="sm"
-                  variant="tertiary"
-                  className="mt-1 min-w-0 px-1 text-[11px] font-bold"
-                  onPress={() => openLink(banner.link)}
+                  size="small"
+                  variant="text"
+                  onClick={() => openLink(banner.link)}
+                  sx={{ mt: 0.5, px: 0.5, minWidth: 0, fontSize: 11, fontWeight: 700 }}
+                  endIcon={<ExternalLink size={12} />}
                 >
                   {banner.link_text || t('notices.link_default')}
-                  <ExternalLink size={12} />
                 </Button>
               )}
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <Tooltip delay={0}>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+              <Tooltip title={t('notices.view_all')} arrow>
                 <Button
-                  size="sm"
-                  variant="tertiary"
-                  className="whitespace-nowrap text-[11px] font-bold"
-                  onPress={openHistory}
+                  size="small"
+                  variant="text"
+                  onClick={openHistory}
+                  sx={{ fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}
+                  startIcon={<History size={14} />}
                 >
-                  <History size={14} />
                   {t('notices.view_all')}
                 </Button>
-                <Tooltip.Content>
-                  <p>{t('notices.view_all')}</p>
-                </Tooltip.Content>
               </Tooltip>
-              <Tooltip delay={0}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="tertiary"
-                  aria-label={t('notices.mark_read')}
-                  onPress={() => markRead([banner.id])}
-                >
+              <Tooltip title={t('notices.mark_read')} arrow>
+                <IconButton size="small" onClick={() => markRead([banner.id])} aria-label={t('notices.mark_read')}>
                   <X size={14} />
-                </Button>
-                <Tooltip.Content>
-                  <p>{t('notices.mark_read')}</p>
-                </Tooltip.Content>
+                </IconButton>
               </Tooltip>
-            </div>
-          </div>
+            </Box>
+          </Box>
         )}
 
         {!banner && notices.length > 0 && (
-          <div className="flex justify-end">
-            <Button size="sm" variant="tertiary" className="gap-1 text-[11px] text-muted" onPress={openHistory}>
-              <Megaphone size={13} />
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button
+              size="small"
+              variant="text"
+              onClick={openHistory}
+              sx={{ fontSize: 11, color: 'text.secondary', gap: 0.5 }}
+              startIcon={<Megaphone size={13} />}
+            >
               {t('notices.history_entry', { count: activeCount })}
             </Button>
-          </div>
+          </Box>
         )}
 
         {payload?.stale && (
-          <div className="flex items-center gap-1.5 text-warning">
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'warning.main' }}>
             <Info size={13} />
-            <span className="text-xs">{t('notices.stale')}</span>
-          </div>
+            <Typography variant="caption">{t('notices.stale')}</Typography>
+          </Box>
         )}
-      </div>
+      </Box>
 
       <Modal
         isOpen={showHistory}
@@ -230,70 +236,86 @@ const NoticeCenter: React.FC = () => {
         maxWidth="46rem"
         footer={
           <>
-            <Button size="sm" variant="tertiary" isDisabled={loading} onPress={() => load(true)}>
-              {loading ? <ProgressCircle isIndeterminate aria-label={t('common.loading')} className="size-3" /> : <RefreshCw size={14} />}
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => load(true)}
+              disabled={loading}
+              startIcon={loading ? <CircularProgress size={12} /> : <RefreshCw size={14} />}
+            >
               {t('notices.refresh')}
             </Button>
-            <Button size="sm" variant="primary" onPress={() => setShowHistory(false)}>
+            <Button size="small" variant="contained" onClick={() => setShowHistory(false)}>
               {t('notices.close')}
             </Button>
           </>
         }
       >
         {notices.length === 0 ? (
-          <div className="py-6 text-center text-muted">
+          <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
             <Megaphone size={28} />
-            <p className="mt-3 text-sm">{loading ? t('common.loading') : t('notices.empty')}</p>
-          </div>
+            <Typography variant="body2" sx={{ mt: 1.5 }}>
+              {loading ? t('common.loading') : t('notices.empty')}
+            </Typography>
+          </Box>
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             {notices.map((notice) => {
               const expired = isExpired(notice);
               const color = levelColor(notice.level);
               return (
-                <div
+                <Box
                   key={notice.id}
-                  className="relative rounded-lg border border-separator border-l-[3px] bg-background p-2.5 pl-3"
-                  style={{
-                    borderLeftColor: expired ? 'var(--separator)' : LEVEL_VAR[color],
+                  sx={{
+                    p: 1.75,
+                    pl: 2,
+                    borderRadius: 2,
+                    border: 1,
+                    borderColor: 'divider',
+                    borderLeft: 3,
+                    borderLeftColor: expired ? 'divider' : `${color}.main`,
+                    bgcolor: 'background.default',
                     opacity: expired ? 0.55 : 1,
+                    position: 'relative',
                   }}
                 >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-bold tracking-tight">{pick(notice, 'title')}</p>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
+                      {pick(notice, 'title')}
+                    </Typography>
                     {notice.pinned && !expired && (
-                      <Chip size="sm" variant="secondary" color={LEVEL_CHIP[color]} className="h-[18px] text-[10px]">
-                        {t('notices.pinned')}
-                      </Chip>
+                      <Chip label={t('notices.pinned')} size="small" color={color} variant="outlined" sx={{ height: 18, fontSize: 10 }} />
                     )}
                     {expired && (
-                      <Chip size="sm" variant="secondary" className="h-[18px] text-[10px]">
-                        {t('notices.expired')}
-                      </Chip>
+                      <Chip label={t('notices.expired')} size="small" variant="outlined" sx={{ height: 18, fontSize: 10 }} />
                     )}
-                    <span className="grow" />
-                    <span className="text-xs tabular-nums text-muted">
+                    <Box sx={{ flexGrow: 1 }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                       {formatTime(notice.published_at, language)}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 whitespace-pre-wrap text-[0.8125rem] leading-relaxed text-muted">
+                    </Typography>
+                  </Box>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 0.75, lineHeight: 1.7, whiteSpace: 'pre-wrap', fontSize: '0.8125rem' }}
+                  >
                     {pick(notice, 'body')}
-                  </p>
+                  </Typography>
                   {notice.link && (
                     <Button
-                      size="sm"
-                      variant="tertiary"
-                      className="mt-1 min-w-0 px-1 text-[11px] font-bold"
-                      onPress={() => openLink(notice.link)}
+                      size="small"
+                      variant="text"
+                      onClick={() => openLink(notice.link)}
+                      sx={{ mt: 0.5, px: 0.5, minWidth: 0, fontSize: 11, fontWeight: 700 }}
+                      endIcon={<ExternalLink size={12} />}
                     >
                       {notice.link_text || t('notices.link_default')}
-                      <ExternalLink size={12} />
                     </Button>
                   )}
-                </div>
+                </Box>
               );
             })}
-          </div>
+          </Box>
         )}
       </Modal>
     </>

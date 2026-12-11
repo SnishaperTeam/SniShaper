@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import {
   Delete, Shield, Bolt, Lock, History, AddCircle, Globe, Activity, AlertCircle
 } from '../lib/icons';
@@ -6,7 +6,10 @@ import {
   GetECHProfiles, DeleteECHProfile, GetNAT64Profiles, DeleteNAT64Profile, TestNAT64Profile,
   GetMigrationServer, SetMigrationServer, TestMigration
 } from '../api/bindings';
-import { Button, Input, TextField } from '@heroui/react';
+import {
+  Box, Typography, Button, IconButton, TextField, Grid, useColorScheme,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import Modal from '../components/Modal';
 import ECHProfileForm from '../components/ECHProfileForm';
 import NAT64ProfileForm from '../components/NAT64ProfileForm';
@@ -16,6 +19,7 @@ import { SettingsCtx } from '../App';
 
 const Proxies: React.FC = () => {
   const { t } = useTranslation();
+  const { mode } = useColorScheme();
   const { cache } = useContext(SettingsCtx);
   const ipv6Available = cache.ipv6Available !== false;
   const [echProfiles, setEchProfiles] = useState<any[]>([]);
@@ -43,7 +47,8 @@ const Proxies: React.FC = () => {
     setMigrationServerInput(String(ms || ''));
   };
 
-  const handleTestNAT64 = async (profile: any) => {
+  const handleTestNAT64 = async (profile: any, e: React.MouseEvent) => {
+    e.stopPropagation();
     const id = profile.id;
     setTestingMap((prev) => ({ ...prev, [id]: true }));
     setTestResults((prev) => ({ ...prev, [id]: '' }));
@@ -68,14 +73,16 @@ const Proxies: React.FC = () => {
 
   const handleAddProfile = () => { setEditingProfile(null); setIsModalOpen(true); };
   const handleEditProfile = (profile: any) => { setEditingProfile(profile); setIsModalOpen(true); };
-  const handleDeleteProfile = async (id: string) => {
+  const handleDeleteProfile = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (confirm(t('proxies.delete_confirm'))) { await DeleteECHProfile(id); loadData(); }
   };
   const handleFormSuccess = () => { setIsModalOpen(false); loadData(); };
 
   const handleAddNAT64 = () => { setEditingNAT64(null); setIsNAT64ModalOpen(true); };
   const handleEditNAT64 = (profile: any) => { setEditingNAT64(profile); setIsNAT64ModalOpen(true); };
-  const handleDeleteNAT64 = async (id: string) => {
+  const handleDeleteNAT64 = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (confirm(t('proxies.delete_nat64_confirm'))) { await DeleteNAT64Profile(id); loadData(); }
   };
   const handleNAT64FormSuccess = () => { setIsNAT64ModalOpen(false); loadData(); };
@@ -110,195 +117,204 @@ const Proxies: React.FC = () => {
     }
   };
 
+  const cardHoverSx = (enabled: boolean) => enabled
+    ? { cursor: 'pointer', '&:hover': { boxShadow: 3, borderColor: 'primary.main' } }
+    : { cursor: 'default' };
+
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
-      <div className="mb-6 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
-        <div className="flex items-center gap-2.5">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-1.5 text-accent">
+    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <Shield size={20} />
-          </div>
-          <h2 className="text-xl font-bold tracking-tight">{t('proxies.title')}</h2>
-        </div>
-      </div>
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('proxies.title')}</Typography>
+        </Box>
+      </Box>
 
-      <div className="min-h-0 w-full grow overflow-x-hidden overflow-y-auto pb-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-1.5 px-1 text-muted">
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5, color: 'text.secondary' }}>
           <Globe size={18} aria-hidden />
-          <p className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider">
+          <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: 1 }}>
             {t('proxies.migration_service')}
-          </p>
-        </div>
+          </Typography>
+        </Box>
 
-        <div className="flex flex-col gap-4 rounded-xl border border-separator bg-surface p-5 shadow-sm">
-          <p className="text-[11px] text-muted">{t('proxies.migration_service_desc')}</p>
-          <div className="flex items-center gap-3">
+        <Box sx={{ p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2, boxShadow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Typography variant="caption" sx={{ fontSize: 11, color: 'text.secondary' }}>{t('proxies.migration_service_desc')}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <TextField
-              className="grow"
+              type="text"
+              size="small"
               value={migrationServerInput}
-              onChange={setMigrationServerInput}
-              aria-label={t('proxies.migration_service_hint')}
-            >
-              <Input
-                className="w-full text-xs font-medium"
-                placeholder={t('proxies.migration_service_hint')}
-              />
-            </TextField>
-            <Button isDisabled={migrationSaving} variant="outline" size="sm" className="shrink-0" onPress={handleSaveMigration}>
+              onChange={(e) => setMigrationServerInput(e.target.value)}
+              placeholder={t('proxies.migration_service_hint')}
+              sx={{ flex: 1, '& input': { fontSize: '0.75rem', fontWeight: 500 } }}
+            />
+            <Button onClick={handleSaveMigration} disabled={migrationSaving} variant="outlined" size="small" sx={{ flexShrink: 0 }}>
               {migrationSaving ? '...' : t('common.save')}
             </Button>
-            <Button isDisabled={migrationTesting} variant="outline" size="sm" className="shrink-0" onPress={handleTestMigration}>
+            <Button onClick={handleTestMigration} disabled={migrationTesting} variant="outlined" size="small" sx={{ flexShrink: 0 }}>
               {migrationTesting ? t('proxies.testing') : t('proxies.test_connect')}
             </Button>
-          </div>
-        </div>
-      </div>
+          </Box>
+        </Box>
+      </Box>
 
-      <div className="mt-10 flex flex-col gap-4">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5 text-muted">
+      <Box sx={{ mt: 5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
             <Shield size={18} aria-hidden />
-            <p className="text-sm font-bold uppercase tracking-wider">{t('proxies.ech_management')}</p>
-          </div>
-          <Button variant="outline" size="sm" onPress={handleAddProfile}>
-            <AddCircle size={14} />
+            <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('proxies.ech_management')}</Typography>
+          </Box>
+          <Button onClick={handleAddProfile} variant="outlined" size="small" startIcon={<AddCircle size={14} />}>
             {t('proxies.add_ech')}
           </Button>
-        </div>
+        </Box>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Grid container spacing={2}>
           {echProfiles.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center rounded-xl border border-dashed border-separator bg-surface py-12 text-muted opacity-70">
-              <Lock size={32} strokeWidth={1.5} />
-              <p className="mt-3 text-sm">{t('proxies.no_ech')}</p>
-            </div>
+            <Grid size={12}>
+              <Box sx={{ py: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.7, bgcolor: 'background.paper', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+                <Lock size={32} strokeWidth={1.5} />
+                <Typography variant="body2" sx={{ mt: 1.5 }}>{t('proxies.no_ech')}</Typography>
+              </Box>
+            </Grid>
           ) : (
             echProfiles.map((p) => (
-              <div
-                key={p.id}
-                onClick={() => handleEditProfile(p)}
-                className="ss-card-hover flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-separator bg-surface p-5 shadow-sm hover:border-accent hover:shadow-lg"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
-                    <Bolt size={18} fill="currentColor" aria-hidden />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{p.name}</p>
-                    <div className="mt-0.5 flex items-center gap-1 text-muted">
-                      <History size={10} aria-hidden />
-                      <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-bold">
-                        {p.auto_update ? t('proxies.auto_sync') : t('proxies.static_config')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <span onClick={(e) => e.stopPropagation()}>
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="tertiary"
+              <Grid key={p.id} size={{ xs: 12, md: 6, xl: 4 }}>
+                <Box
+                  onClick={() => handleEditProfile(p)}
+                  sx={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
+                    p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2,
+                    boxShadow: 1, transition: 'all 0.2s',
+                    ...cardHoverSx(true),
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+                    <Box sx={{ width: 40, height: 40, borderRadius: 2, bgcolor: 'rgba(34,197,94,0.1)', color: 'success.main', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Bolt size={18} fill="currentColor" aria-hidden />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{p.name}</Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25, color: 'text.secondary' }}>
+                        <History size={10} aria-hidden />
+                        <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                          {p.auto_update ? t('proxies.auto_sync') : t('proxies.static_config')}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Box>
+                  <IconButton
+                    size="small"
                     aria-label={t('proxies.delete_aria', { name: p.name })}
-                    className="shrink-0 text-muted hover:bg-danger/10 hover:text-danger"
-                    onPress={() => handleDeleteProfile(p.id)}
+                    onClick={(e) => handleDeleteProfile(p.id, e)}
+                    sx={{ color: 'text.secondary', flexShrink: 0, '&:hover': { color: 'error.main', bgcolor: 'action.hover' } }}
                   >
                     <Delete size={18} />
-                  </Button>
-                </span>
-              </div>
+                  </IconButton>
+                </Box>
+              </Grid>
             ))
           )}
-        </div>
-      </div>
+        </Grid>
+      </Box>
 
-      <div className="mt-10 flex flex-col gap-4">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5 text-muted">
+      <Box sx={{ mt: 5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
             <Globe size={18} aria-hidden />
-            <p className="text-sm font-bold uppercase tracking-wider">{t('proxies.nat64_management')}</p>
-          </div>
-          <Button variant="outline" size="sm" onPress={handleAddNAT64}>
-            <AddCircle size={14} />
+            <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t('proxies.nat64_management')}</Typography>
+          </Box>
+          <Button onClick={handleAddNAT64} variant="outlined" size="small" startIcon={<AddCircle size={14} />}>
             {t('proxies.add_nat64')}
           </Button>
-        </div>
+        </Box>
 
         {!ipv6Available && (
-            <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2 text-warning">
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1, borderRadius: 2, bgcolor: 'rgba(245,158,11,0.05)', border: 1, borderColor: 'rgba(245,158,11,0.3)', color: 'warning.main', minWidth: 0 }}>
               <AlertCircle size={14} aria-hidden />
-              <p className="overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-[11px] font-bold">
+              <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', py: 0.25, outline: '1px solid transparent' }}>
                 {t('network.ipv6_disabled_title')}：{t('network.ipv6_disabled_desc')}
-              </p>
-            </div>
+              </Typography>
+            </Box>
         )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Grid container spacing={2}>
           {nat64Profiles.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center rounded-xl border border-dashed border-separator bg-surface py-12 text-muted opacity-70">
-              <Activity size={32} strokeWidth={1.5} />
-              <p className="mt-3 text-sm">{t('proxies.no_nat64')}</p>
-            </div>
+            <Grid size={12}>
+              <Box sx={{ py: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.7, bgcolor: 'background.paper', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
+                <Activity size={32} strokeWidth={1.5} />
+                <Typography variant="body2" sx={{ mt: 1.5 }}>{t('proxies.no_nat64')}</Typography>
+              </Box>
+            </Grid>
           ) : (
             nat64Profiles.map((p) => (
-              <div
-                key={p.id}
-                onClick={() => handleEditNAT64(p)}
-                className="ss-card-hover flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-separator bg-surface p-5 shadow-sm hover:border-accent hover:shadow-lg"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                    <Globe size={18} aria-hidden />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold">{p.name}</p>
-                    <div className="mt-0.5 flex min-w-0 items-center gap-1 text-muted">
-                      <Activity size={10} aria-hidden />
-                      <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-bold">
-                        {t('rules.form.prefix_label', { prefix: p.prefix })}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {testResults[p.id] && (
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${testResults[p.id] === t('common.failed')
-                        ? 'border-danger/20 bg-danger/10 text-danger'
-                        : 'border-success/20 bg-success/10 text-success'}`}
-                    >
-                      {testResults[p.id]}
-                    </span>
-                  )}
-                  <span onClick={(e) => e.stopPropagation()}>
+              <Grid key={p.id} size={{ xs: 12, md: 6, xl: 4 }}>
+                <Box
+                  onClick={() => handleEditNAT64(p)}
+                  sx={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2,
+                    p: 2.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2,
+                    boxShadow: 1, transition: 'all 0.2s',
+                    ...cardHoverSx(true),
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+                    <Box sx={{ width: 40, height: 40, borderRadius: 2, bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), color: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Globe size={18} aria-hidden />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{p.name}</Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25, color: 'text.secondary', minWidth: 0 }}>
+                        <Activity size={10} aria-hidden />
+                        <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                          {t('rules.form.prefix_label', { prefix: p.prefix })}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                    {testResults[p.id] && (
+                      <Box
+                        component="span"
+                        sx={{
+                          fontSize: 10, fontWeight: 700, px: 1, py: 0.25, borderRadius: 1, border: 1,
+                          color: testResults[p.id] === t('common.failed') ? 'error.main' : 'success.main',
+                          borderColor: testResults[p.id] === t('common.failed') ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)',
+                          bgcolor: testResults[p.id] === t('common.failed') ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)',
+                        }}
+                      >
+                        {testResults[p.id]}
+                      </Box>
+                    )}
                     <Button
-                      size="sm"
-                      variant="outline"
-                      isDisabled={testingMap[p.id]}
-                      className="min-w-0 shrink-0 text-[10px] font-bold"
-                      onPress={() => handleTestNAT64(p)}
+                      size="small"
+                      variant="outlined"
+                      disabled={testingMap[p.id]}
+                      onClick={(e) => handleTestNAT64(p, e)}
+                      sx={{ fontSize: 10, fontWeight: 700, minWidth: 0, flexShrink: 0 }}
                     >
                       {testingMap[p.id] ? t('proxies.testing') : t('proxies.test_connect')}
                     </Button>
-                  </span>
-                  <span onClick={(e) => e.stopPropagation()}>
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="tertiary"
+                    <IconButton
+                      size="small"
                       aria-label={t('proxies.delete_aria', { name: p.name })}
-                      className="shrink-0 text-muted hover:bg-danger/10 hover:text-danger"
-                      onPress={() => handleDeleteNAT64(p.id)}
+                      onClick={(e) => handleDeleteNAT64(p.id, e)}
+                      sx={{ color: 'text.secondary', flexShrink: 0, '&:hover': { color: 'error.main', bgcolor: 'action.hover' } }}
                     >
                       <Delete size={16} />
-                    </Button>
-                  </span>
-                </div>
-              </div>
+                    </IconButton>
+                  </Box>
+                </Box>
+              </Grid>
             ))
           )}
-        </div>
-      </div>
-      </div>
+        </Grid>
+      </Box>
+      </Box>
 
       <Modal
         isOpen={isModalOpen}
@@ -319,7 +335,7 @@ const Proxies: React.FC = () => {
       >
         <NAT64ProfileForm initialData={editingNAT64} onSuccess={handleNAT64FormSuccess} onCancel={() => setIsNAT64ModalOpen(false)} />
       </Modal>
-    </div>
+    </Box>
   );
 };
 

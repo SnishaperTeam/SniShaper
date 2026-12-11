@@ -11,6 +11,7 @@ import {
   Download,
   Lock
 } from '../lib/icons';
+import { alpha } from '@mui/material/styles';
 import {
   GetProxyMode,
   IsProxyRunning,
@@ -41,20 +42,22 @@ import { SettingsCtx } from '../App';
 import Modal from '../components/Modal';
 import NoticeCenter from '../components/NoticeCenter';
 import { toast } from '../lib/toast';
-import { extractErrorMessage, safePromise } from '../lib/utils';
+import { formatSpeed, extractErrorMessage, safePromise } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 import {
-  Alert,
+  Box,
+  Typography,
   Button,
-  CloseButton,
-  Header,
-  ListBox,
+  Grid,
+  FormControl,
   Select,
-  Spinner,
+  MenuItem,
+  ListSubheader,
   Tooltip,
-} from '@heroui/react';
-
-const SMART_IFACE_KEY = '__smart__';
+  CircularProgress,
+  Alert,
+  AlertTitle,
+} from '@mui/material';
 
 const Dashboard: React.FC = () => {
   const { t } = useTranslation();
@@ -368,391 +371,359 @@ const Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-0 w-full grow flex-col overflow-hidden">
-      <div className="mb-6 flex shrink-0 flex-wrap items-end justify-between gap-4 pt-8">
-        <div className="flex items-center gap-2.5">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-1.5 text-accent">
+    <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <Box sx={{ pt: 4, flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <Cpu size={20} />
-          </div>
-          <h2 className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-xl font-bold tracking-tight">
-            {t('dashboard.title')}
-          </h2>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+          {t('dashboard.title')}
+        </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           <Button
             data-tut="proxy-toggle"
-            isPending={isOperating}
-            variant={proxyRunning ? 'danger' : 'primary'}
-            size="sm"
-            onPress={handleToggleProxy}
+            onClick={handleToggleProxy}
+            loading={isOperating}
+            color={proxyRunning ? 'error' : 'primary'}
+            size="small"
+            startIcon={!isOperating && (proxyRunning ? <Square size={14} /> : <Play size={14} />)}
           >
-            {({ isPending }) => (
-              <>
-                {isPending ? <Spinner color="current" size="sm" /> : proxyRunning ? <Square size={14} /> : <Play size={14} />}
-                {!isPending && (proxyRunning ? t('dashboard.proxy_stop') : t('dashboard.proxy_start'))}
-              </>
-            )}
+            {!isOperating && (proxyRunning ? t('dashboard.proxy_stop') : t('dashboard.proxy_start'))}
           </Button>
           {/* System proxy is a Windows registry feature; Android routes via VpnService instead. */}
           {!isAndroid && (
             <Button
               data-tut="sys-proxy"
-              isPending={isOperating}
-              variant="outline"
-              size="sm"
-              className={sysProxyEnabled ? 'border-success/60 bg-success/15 text-success' : ''}
-              onPress={handleToggleSysProxy}
+              onClick={handleToggleSysProxy}
+              loading={isOperating}
+              variant={sysProxyEnabled ? 'contained' : 'outlined'}
+              color={sysProxyEnabled ? 'success' : undefined}
+              size="small"
+              startIcon={!isOperating && <Globe size={14} />}
             >
-              {({ isPending }) => (
-                <>
-                  {isPending ? <Spinner color="current" size="sm" /> : <Globe size={14} />}
-                  {t('dashboard.sys_proxy')}: {sysProxyEnabled ? t('common.on') : t('common.off')}
-                </>
-              )}
+              {t('dashboard.sys_proxy')}: {sysProxyEnabled ? t('common.on') : t('common.off')}
             </Button>
           )}
           <Button
-            isPending={isTUNBusy}
-            isDisabled={isTUNBusy || !tunStatus.supported}
-            variant="outline"
-            size="sm"
-            className={tunStatus.running ? 'border-warning/60 bg-warning/15 text-warning' : ''}
-            onPress={handleToggleTUN}
+            onClick={handleToggleTUN}
+            loading={isTUNBusy}
+            disabled={isTUNBusy || !tunStatus.supported}
+            variant={tunStatus.running ? 'contained' : 'outlined'}
+            color={tunStatus.running ? 'warning' : undefined}
+            size="small"
+            startIcon={!isTUNBusy && <Globe size={14} />}
           >
-            {({ isPending }) => (
-              <>
-                {isPending ? <Spinner color="current" size="sm" /> : <Globe size={14} />}
-                {t('dashboard.tun_status')}: {tunStatus.running ? t('common.on') : t('common.off')}
-              </>
-            )}
+            {t('dashboard.tun_status')}: {tunStatus.running ? t('common.on') : t('common.off')}
           </Button>
           {/* Outbound interface picker: desktop-only (Android has no
               user-selectable physical interface for TUN). */}
           {!isAndroid && (
-          <Tooltip delay={0}>
-            <div className="flex items-center gap-1.5">
-              <Select
-                aria-label={t('dashboard.outbound_interface')}
-                className="min-w-60 max-w-[340px] text-[0.8125rem]"
-                value={outboundInterface || SMART_IFACE_KEY}
-                onChange={(value) => handleInterfaceChange(value === SMART_IFACE_KEY ? '' : String(value))}
-                isDisabled={ifaceBusy || interfaces.length === 0}
-              >
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    <ListBox.Item id={SMART_IFACE_KEY} textValue={t('dashboard.outbound_interface_smart')}>
-                      <Globe size={14} />
-                      {t('dashboard.outbound_interface_smart')}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                    {physicalInterfaces.length > 0 && (
-                    <ListBox.Section>
-                      <Header className="text-[0.6875rem] uppercase tracking-wider">
-                        {t('dashboard.outbound_interface')}
-                      </Header>
-                      {physicalInterfaces.map((iface: any) => (
-                        <ListBox.Item key={iface.index} id={iface.name} textValue={ifaceLabel(iface)}>
-                          <span className="min-w-0 overflow-hidden text-ellipsis">{ifaceLabel(iface)}</span>
-                          {iface.smart_selected && (
-                            <span className="shrink-0 text-[0.6875rem] text-warning">
-                              {t('dashboard.outbound_interface_auto_pick')}
-                            </span>
-                          )}
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
-                      ))}
-                    </ListBox.Section>
-                    )}
-                    {virtualInterfaces.length > 0 && (
-                    <ListBox.Section>
-                      <Header className="text-[0.6875rem] uppercase tracking-wider">
-                        {t('dashboard.outbound_interface_virtual')}
-                      </Header>
-                      {virtualInterfaces.map((iface: any) => (
-                        <ListBox.Item key={iface.index} id={iface.name} textValue={ifaceLabel(iface)}>
-                          <span className="min-w-0 overflow-hidden text-ellipsis">{ifaceLabel(iface)}</span>
-                          {iface.smart_selected && (
-                            <span className="shrink-0 text-[0.6875rem] text-warning">
-                              {t('dashboard.outbound_interface_auto_pick')}
-                            </span>
-                          )}
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
-                      ))}
-                    </ListBox.Section>
-                    )}
-                    {ownInterfaces.length > 0 && (
-                    <ListBox.Section>
-                      <Header className="text-[0.6875rem] uppercase tracking-wider">
-                        {t('dashboard.outbound_interface_own')}
-                      </Header>
-                      {ownInterfaces.map((iface: any) => (
-                        <ListBox.Item key={iface.index} id={iface.name} textValue={ifaceLabel(iface)} isDisabled>
-                          {ifaceLabel(iface)}
-                        </ListBox.Item>
-                      ))}
-                    </ListBox.Section>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              {ifaceBusy && <Spinner size="sm" />}
-            </div>
-            <Tooltip.Content showArrow placement="bottom">
-              <p>{t('dashboard.outbound_interface_hint')}</p>
-            </Tooltip.Content>
+          <Tooltip title={t('dashboard.outbound_interface_hint')} arrow placement="bottom">
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <FormControl size="small" sx={{ minWidth: 240, maxWidth: 340 }}>
+                <Select
+                  value={outboundInterface}
+                  onChange={(event) => handleInterfaceChange(String(event.target.value))}
+                  disabled={ifaceBusy || interfaces.length === 0}
+                  displayEmpty
+                  inputProps={{ 'aria-label': t('dashboard.outbound_interface') }}
+                  renderValue={(value) => {
+                    const selected = String(value ?? '');
+                    if (!selected) return t('dashboard.outbound_interface_smart');
+                    const iface = interfaces.find((item: any) => item?.name === selected);
+                    return iface ? ifaceLabel(iface) : selected;
+                  }}
+                  sx={{
+                    fontSize: '0.8125rem',
+                    '& .MuiSelect-select': { py: 0.5 },
+                  }}
+                >
+                  <MenuItem value="">
+                    <Globe size={14} />
+                    <Box component="span" sx={{ ml: 1 }}>{t('dashboard.outbound_interface_smart')}</Box>
+                  </MenuItem>
+                  {physicalInterfaces.length > 0 && (
+                    <ListSubheader sx={{ fontSize: '0.6875rem', lineHeight: 2, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      {t('dashboard.outbound_interface')}
+                    </ListSubheader>
+                  )}
+                  {physicalInterfaces.map((iface: any) => (
+                    <MenuItem key={iface.index} value={iface.name} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ifaceLabel(iface)}</Box>
+                      {iface.smart_selected && (
+                        <Box component="span" sx={{ fontSize: '0.6875rem', color: 'warning.main', flexShrink: 0 }}>
+                          {t('dashboard.outbound_interface_auto_pick')}
+                        </Box>
+                      )}
+                    </MenuItem>
+                  ))}
+                  {virtualInterfaces.length > 0 && (
+                    <ListSubheader sx={{ fontSize: '0.6875rem', lineHeight: 2, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      {t('dashboard.outbound_interface_virtual')}
+                    </ListSubheader>
+                  )}
+                  {virtualInterfaces.map((iface: any) => (
+                    <MenuItem key={iface.index} value={iface.name} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ifaceLabel(iface)}</Box>
+                      {iface.smart_selected && (
+                        <Box component="span" sx={{ fontSize: '0.6875rem', color: 'warning.main', flexShrink: 0 }}>
+                          {t('dashboard.outbound_interface_auto_pick')}
+                        </Box>
+                      )}
+                    </MenuItem>
+                  ))}
+                  {ownInterfaces.length > 0 && (
+                    <ListSubheader sx={{ fontSize: '0.6875rem', lineHeight: 2, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      {t('dashboard.outbound_interface_own')}
+                    </ListSubheader>
+                  )}
+                  {ownInterfaces.map((iface: any) => (
+                    <MenuItem key={iface.index} value={iface.name} disabled>
+                      {ifaceLabel(iface)}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {ifaceBusy && <CircularProgress size={16} />}
+            </Box>
           </Tooltip>
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       <NoticeCenter />
 
       {migrationReport && !migrationDismissed &&
         ((migrationReport.changes?.length || 0) + (migrationReport.warnings?.length || 0) + (migrationReport.errors?.length || 0) > 0) && (
         <Alert
-          className="mx-4 mb-4"
-          status={migrationReport.errors?.length ? 'danger' : migrationReport.warnings?.length ? 'warning' : 'accent'}
+          severity={migrationReport.errors?.length ? 'error' : migrationReport.warnings?.length ? 'warning' : 'info'}
+          onClose={() => setMigrationDismissed(true)}
+          sx={{ mx: 3, mb: 2 }}
         >
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t('dashboard.migration_report.title')}</Alert.Title>
-            {(() => {
-              const labels: Record<string, string> = {
-                errors: t('dashboard.migration_report.errors'),
-                warnings: t('dashboard.migration_report.warnings'),
-                changes: t('dashboard.migration_report.changes'),
-              };
-              return ['errors', 'warnings', 'changes'].map((field) => {
-                const items: string[] = Array.isArray(migrationReport[field]) ? migrationReport[field] : [];
-                if (items.length === 0) return null;
-                return (
-                  <div key={field} className="mb-1">
-                    <p className="block text-xs font-bold">{labels[field]}</p>
-                    {items.map((item: string, i: number) => (
-                      <p key={i} className="block text-[11px]">{item}</p>
-                    ))}
-                  </div>
-                );
-              });
-            })()}
-            {Array.isArray(migrationReport.backup_paths) && migrationReport.backup_paths.length > 0 && (
-              <p className="mt-1 block text-[10px] opacity-80">
-                {t('dashboard.migration_report.backups')}: {migrationReport.backup_paths.join(' · ')}
-              </p>
-            )}
-          </Alert.Content>
-          <CloseButton onPress={() => setMigrationDismissed(true)} aria-label={t('common.close')} />
+          <AlertTitle>{t('dashboard.migration_report.title')}</AlertTitle>
+          {(() => {
+            const labels: Record<string, string> = {
+              errors: t('dashboard.migration_report.errors'),
+              warnings: t('dashboard.migration_report.warnings'),
+              changes: t('dashboard.migration_report.changes'),
+            };
+            return ['errors', 'warnings', 'changes'].map((field) => {
+              const items: string[] = Array.isArray(migrationReport[field]) ? migrationReport[field] : [];
+              if (items.length === 0) return null;
+              return (
+                <Box key={field} sx={{ mb: 0.5 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>{labels[field]}</Typography>
+                  {items.map((item: string, i: number) => (
+                    <Typography key={i} variant="caption" sx={{ display: 'block', fontSize: 11 }}>{item}</Typography>
+                  ))}
+                </Box>
+              );
+            });
+          })()}
+          {Array.isArray(migrationReport.backup_paths) && migrationReport.backup_paths.length > 0 && (
+            <Typography variant="caption" sx={{ display: 'block', mt: 0.5, fontSize: 10, opacity: 0.8 }}>
+              {t('dashboard.migration_report.backups')}: {migrationReport.backup_paths.join(' · ')}
+            </Typography>
+          )}
         </Alert>
       )}
 
       {postUpdateVersion && !postUpdateDismissed && !cache.autoUpdateRules && (
-        <Alert className="mx-4 mb-4" status="accent">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t('dashboard.post_update.title')}</Alert.Title>
-            <Alert.Description>{t('dashboard.post_update.body')}</Alert.Description>
-          </Alert.Content>
-          <CloseButton onPress={() => setPostUpdateDismissed(true)} aria-label={t('common.close')} />
+        <Alert severity="info" onClose={() => setPostUpdateDismissed(true)} sx={{ mx: 3, mb: 2 }}>
+          <AlertTitle>{t('dashboard.post_update.title')}</AlertTitle>
+          {t('dashboard.post_update.body')}
         </Alert>
       )}
 
-      <div className="min-h-0 w-full grow overflow-x-hidden overflow-y-auto pb-6">
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div>
-          <div className="ss-card-hover aspect-square rounded-[10%] border border-separator bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2.5">
-              <span className="text-accent"><Cpu size={20} /></span>
-              <p className="text-sm font-bold uppercase tracking-tight text-muted">
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Box className="ss-card-hover" sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '10%', boxShadow: 1, aspectRatio: '1 / 1' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+              <Box sx={{ color: 'primary.main' }}><Cpu size={20} /></Box>
+              <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.secondary', letterSpacing: '-0.01em', textTransform: 'uppercase' }}>
                 {t('dashboard.core_status')}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <div className="flex min-w-0 items-center justify-between">
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-sm text-muted">{t('dashboard.run_status')}</p>
-                <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold uppercase ${proxyRunning ? 'animate-[ss-pulse-glow_2s_ease-in-out_infinite] bg-success text-success-foreground' : 'bg-danger text-danger-foreground'}`}>
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{t('dashboard.run_status')}</Typography>
+                <Box sx={{ px: 1, py: 0.25, borderRadius: 1, fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', bgcolor: proxyRunning ? 'success.main' : 'error.main', color: proxyRunning ? 'success.contrastText' : 'error.contrastText', flexShrink: 0, ...(proxyRunning ? { animation: 'ss-pulse-glow 2s ease-in-out infinite' } : {}) }}>
                   {proxyRunning ? t('common.running') : t('common.stopped')}
-                </span>
-              </div>
-              <div className="flex min-w-0 items-center justify-between">
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-sm text-muted">{t('dashboard.work_mode')}</p>
-                <p className="shrink-0 text-sm font-bold text-accent">
+                </Box>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{t('dashboard.work_mode')}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main', flexShrink: 0 }}>
                   {proxyMode}
-                </p>
-              </div>
-              <div className="flex min-w-0 items-center justify-between">
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-sm text-muted">{t('dashboard.listen_port')}</p>
-                <p className="shrink-0 text-sm font-bold">
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{t('dashboard.listen_port')}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 'bold', flexShrink: 0 }}>
                   {port}
-                </p>
-              </div>
-              <div className="flex min-w-0 items-center justify-between">
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-sm text-muted">{t('dashboard.tun_status')}</p>
-                <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold uppercase ${tunStatus.running ? 'bg-warning text-warning-foreground' : 'bg-surface-hover text-muted'}`}>
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>{t('dashboard.tun_status')}</Typography>
+                <Box sx={{ px: 1, py: 0.25, borderRadius: 1, fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', bgcolor: tunStatus.running ? 'warning.main' : 'action.hover', color: tunStatus.running ? 'warning.contrastText' : 'text.secondary', flexShrink: 0 }}>
                   {tunStatus.running ? t('common.running') : t('common.off')}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+        </Grid>
 
-        <div>
-          <div className="ss-card-hover aspect-square rounded-[10%] border border-separator bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2.5">
-              <span className="text-accent"><Shield size={20} /></span>
-              <p className="text-sm font-bold uppercase tracking-tight text-muted">
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Box className="ss-card-hover" sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '10%', boxShadow: 1, aspectRatio: '1 / 1' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+              <Box sx={{ color: 'primary.main' }}><Shield size={20} /></Box>
+              <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.secondary', letterSpacing: '-0.01em', textTransform: 'uppercase' }}>
                 {t('dashboard.cert_status')}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <div className={`flex min-w-0 items-center gap-1.5 rounded-xl border p-1.5 ${caStatus.Installed ? 'border-success/60 bg-success text-success-foreground' : 'border-danger/60 bg-danger text-danger-foreground'}`}>
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1.25, borderRadius: 2, border: 1, bgcolor: caStatus.Installed ? 'success.main' : 'error.main', color: caStatus.Installed ? 'success.contrastText' : 'error.contrastText', borderColor: caStatus.Installed ? 'success.light' : 'error.light', minWidth: 0 }}>
                 {caStatus.Installed ? <Shield size={18} /> : <ShieldAlert size={18} />}
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-xs font-bold">
+                <Typography variant="caption" sx={{ fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>
                   {caStatus.Installed ? t('dashboard.cert_installed') : t('dashboard.cert_not_installed')}
-                </p>
-              </div>
-              <div className="flex min-w-0 items-center justify-between px-1 text-xs font-medium text-muted">
-                <p className="max-w-[140px] truncate py-0.5 text-[10px] opacity-60" title={caStatus.CertPath}>
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', fontSize: '0.75rem', color: 'text.secondary', fontWeight: 'medium', px: 1, justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
+                <Typography noWrap sx={{ maxWidth: 140, opacity: 0.6, fontSize: '0.625rem', py: 0.25, outline: '1px solid transparent' }} title={caStatus.CertPath}>
                   {caStatus.CertPath || t('dashboard.path_pending')}
-                </p>
+                </Typography>
                 {!isAndroid && (
                 <Button
-                  variant="tertiary"
-                  size="sm"
-                  className="shrink-0 gap-1 font-bold text-accent hover:underline"
-                  onPress={() => OpenCAFile()}
+                  variant="text"
+                  size="small"
+                  onClick={() => OpenCAFile()}
+                  sx={{ gap: 0.5, color: 'primary.main', fontWeight: 'bold', '&:hover': { textDecoration: 'underline' }, flexShrink: 0 }}
+                  startIcon={<Search size={14} />}
                 >
-                  <Search size={14} />
                   {t('common.view')}
                 </Button>
                 )}
-              </div>
-            </div>
-          </div>
-        </div>
+              </Box>
+            </Box>
+          </Box>
+        </Grid>
 
-        <div>
-          <div className="ss-card-hover aspect-square rounded-[10%] border border-separator bg-surface p-6 shadow-sm">
-            <div className="mb-4 flex items-center gap-2.5">
-              <span className="text-accent"><Shield size={20} /></span>
-              <p className="text-sm font-bold uppercase tracking-tight text-muted">
+        <Grid size={{ xs: 12, md: 4 }}>
+          <Box className="ss-card-hover" sx={{ p: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '10%', boxShadow: 1, aspectRatio: '1 / 1' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+              <Box sx={{ color: 'primary.main' }}><Shield size={20} /></Box>
+              <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.secondary', letterSpacing: '-0.01em', textTransform: 'uppercase' }}>
                 {t('dashboard.conn_info')}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-accent bg-accent p-1.5">
-                <Bolt size={18} aria-hidden className="text-accent-foreground" />
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap py-0.5 text-sm font-bold text-accent-foreground">
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1.25, bgcolor: 'primary.main', border: 1, borderColor: 'primary.main', borderRadius: 2, minWidth: 0 }}>
+                <Bolt size={18} color="primary.contrastText" aria-hidden />
+                <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.contrastText', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%', py: 0.25, outline: '1px solid transparent' }}>
                   {address}:{port}
-                </p>
-              </div>
-              <div className="flex items-center justify-end px-1 text-xs font-medium text-muted">
-                <p className="rounded-md bg-surface-hover px-2 py-0.5 text-[10px] uppercase text-muted">
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', fontSize: '0.75rem', color: 'text.secondary', fontWeight: 'medium', px: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
+                <Typography sx={{ fontSize: '0.625rem', bgcolor: 'action.hover', px: 1.5, py: 0.25, borderRadius: 1, textTransform: 'uppercase', color: 'text.secondary' }}>
                   {t('common.ready')}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      </div>
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+        </Grid>
+      </Grid>
+      </Box>
 
       <Modal isOpen={showCertModal} onClose={() => setShowCertModal(false)} title={t('dashboard.install_cert.title')} maxWidth="md">
-        <div className="flex flex-col gap-6 py-2">
-          <div className="flex justify-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-accent">
-              <Lock size={24} className="text-accent-foreground" />
-            </div>
-          </div>
-          <div className="text-center">
-            <h3 className="text-xl font-bold">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, py: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+            <Box sx={{ width: 56, height: 56, borderRadius: '50%', bgcolor: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Lock size={24} color="primary.contrastText" />
+            </Box>
+          </Box>
+          <Box sx={{ textAlign: 'center' }}>
+            <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
               {t('dashboard.install_cert.subtitle')}
-            </h3>
-          </div>
-          <div className="rounded-xl border border-separator bg-background p-4">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 text-warning">
+            </Typography>
+          </Box>
+          <Box sx={{ bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+              <Box sx={{ mt: 0.5, color: 'warning.main' }}>
                 <ShieldAlert size={20} />
-              </span>
-              <div>
-                <p className="text-sm font-bold">
+              </Box>
+              <Box>
+                <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
                   {t('dashboard.install_cert.security_alert')}
-                </p>
-                <p className="block text-xs leading-normal text-muted">
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5, display: 'block' }}>
                   {t('dashboard.install_cert.security_desc')}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col gap-2.5 pt-1">
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 1 }}>
             <Button
-              isPending={isInstallingCert}
-              variant="primary"
+              onClick={handleInstallCA}
+              loading={isInstallingCert}
+              variant="contained"
               fullWidth
-              onPress={handleInstallCA}
+              startIcon={!isInstallingCert && <Download size={16} />}
             >
-              {({ isPending }) => (
-                <>
-                  {isPending ? <Spinner color="current" size="sm" /> : <Download size={16} />}
-                  {isInstallingCert ? t('dashboard.install_cert.installing') : t('dashboard.install_cert.install_now')}
-                </>
-              )}
+              {isInstallingCert ? t('dashboard.install_cert.installing') : t('dashboard.install_cert.install_now')}
             </Button>
-            <Button onPress={() => setShowCertModal(false)} variant="tertiary" fullWidth>
+            <Button onClick={() => setShowCertModal(false)} variant="text" fullWidth>
               {t('dashboard.install_cert.remind_later')}
             </Button>
-          </div>
-        </div>
+          </Box>
+        </Box>
       </Modal>
 
       <Modal isOpen={showKillDialog} onClose={() => setShowKillDialog(false)} title={portOccupant && portOccupant.pid <= 0 ? t('dashboard.port_occupied.title_unavailable') : t('dashboard.port_occupied.title_occupied')} maxWidth="sm"
         footer={portOccupant && portOccupant.pid <= 0 ? (
-          <Button variant="primary" size="sm" onPress={() => setShowKillDialog(false)}>
+          <Button type="button" onClick={() => setShowKillDialog(false)} variant="contained" size="small">
             {t('dashboard.port_occupied.ok')}
           </Button>
         ) : (
           <>
-            <Button variant="outline" size="sm" onPress={() => setShowKillDialog(false)}>
+            <Button type="button" onClick={() => setShowKillDialog(false)} variant="outlined" size="small">
               {t('common.cancel')}
             </Button>
-            <Button variant="danger" size="sm" onPress={handleKillAndRetry}>
-              <ShieldAlert size={16} />
+            <Button type="button" onClick={handleKillAndRetry} variant="contained" color="error" size="small" startIcon={<ShieldAlert size={16} />}>
               {t('dashboard.port_occupied.kill_and_retry')}
             </Button>
           </>
         )}>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 shrink-0 text-danger">
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+          <Box sx={{ mt: 0.5, color: 'error.main', flexShrink: 0 }}>
             <ShieldAlert size={22} />
-          </span>
-          <div>
+          </Box>
+          <Box>
             {portOccupant && portOccupant.pid <= 0 ? (
               <>
-                <p className="text-sm font-bold text-foreground">
+                <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.primary' }}>
                   {t('dashboard.port_occupied.excluded_range', { port: portOccupant?.port, name: portOccupant?.name })}
-                </p>
-                <p className="mt-1 block text-xs leading-relaxed text-muted">
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, lineHeight: 1.6 }}>
                   {t('dashboard.port_occupied.excluded_desc')}
-                </p>
+                </Typography>
               </>
             ) : (
               <>
-                <p className="text-sm font-bold text-foreground">
+                <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'text.primary' }}>
                   {t('dashboard.port_occupied.occupied_by', { port: portOccupant?.port ?? '', name: portOccupant?.name || t('dashboard.port_occupied.unknown_process'), pid: portOccupant?.pid ?? '' })}
-                </p>
-                <p className="mt-1 block text-xs leading-relaxed text-muted">
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, lineHeight: 1.6 }}>
                   {t('dashboard.port_occupied.occupied_desc')}
-                </p>
+                </Typography>
               </>
             )}
-          </div>
-        </div>
+          </Box>
+        </Box>
       </Modal>
-    </div>
+    </Box>
   );
 };
 

@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Button, Tooltip } from '@heroui/react';
+import { Box, IconButton, Tooltip } from '@mui/material';
 import { Minus, Square, X } from '../lib/icons';
 import { useTranslation } from '../i18n/I18nContext';
 import {
@@ -35,53 +35,38 @@ const WindowControls: React.FC = React.memo(() => {
   }, []);
 
   return (
-    <div
-      className="flex items-center gap-1"
-      style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}
-    >
-      <Tooltip delay={0}>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="tertiary"
+    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', '--wails-draggable': 'no-drag' }}>
+      <Tooltip title={t('window.minimize')}>
+        <IconButton
+          size="small"
           aria-label={t('window.minimize')}
-          onPress={handleMinimise}
+          onClick={handleMinimise}
+          sx={{ color: 'text.primary' }}
         >
           <Minus size={18} />
-        </Button>
-        <Tooltip.Content>
-          <p>{t('window.minimize')}</p>
-        </Tooltip.Content>
+        </IconButton>
       </Tooltip>
-      <Tooltip delay={0}>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="tertiary"
+      <Tooltip title={t('window.maximize_restore')}>
+        <IconButton
+          size="small"
           aria-label={t('window.maximize_restore')}
-          onPress={handleToggleMaximise}
+          onClick={handleToggleMaximise}
+          sx={{ color: 'text.primary' }}
         >
           <Square size={18} />
-        </Button>
-        <Tooltip.Content>
-          <p>{t('window.maximize_restore')}</p>
-        </Tooltip.Content>
+        </IconButton>
       </Tooltip>
-      <Tooltip delay={0}>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="danger-soft"
+      <Tooltip title={t('window.close')}>
+        <IconButton
+          size="small"
           aria-label={t('window.close')}
-          onPress={handleClose}
+          color="error"
+          onClick={handleClose}
         >
           <X size={18} />
-        </Button>
-        <Tooltip.Content>
-          <p>{t('window.close')}</p>
-        </Tooltip.Content>
+        </IconButton>
       </Tooltip>
-    </div>
+    </Box>
   );
 });
 

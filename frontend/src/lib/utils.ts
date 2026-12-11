@@ -39,11 +39,11 @@ export function isTimeoutError(message: string): boolean {
   return /^timeout\b/i.test(message) || /\bi\/o timeout\b/i.test(message);
 }
 
-export function latencyColor(latency: number | null): string {
-  if (latency === null) return 'var(--danger)';
-  if (latency < 300) return 'var(--success)';
-  if (latency < 1000) return 'var(--warning)';
-  return 'var(--danger)';
+export function latencyColor(latency: number | null): 'success.main' | 'warning.main' | 'error.main' {
+  if (latency === null) return 'error.main';
+  if (latency < 300) return 'success.main';
+  if (latency < 1000) return 'warning.main';
+  return 'error.main';
 }
 
 // runWithConcurrency runs probe tasks with a bounded number of workers so a

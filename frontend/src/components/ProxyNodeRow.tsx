@@ -1,5 +1,5 @@
 import React from 'react';
-import { ProgressCircle } from '@heroui/react';
+import { Box, ListItem, ListItemButton, CircularProgress, alpha } from '@mui/material';
 import { CheckCircle } from '../lib/icons';
 import { useTranslation } from '../i18n/I18nContext';
 import { latencyColor } from '../lib/utils';
@@ -43,14 +43,29 @@ interface Props {
 }
 
 const TypeBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="mx-0.5 inline-block select-none rounded border border-muted/40 px-0.5 text-[10px] uppercase leading-relaxed text-muted/80">
+  <Box
+    component="span"
+    sx={{
+      display: 'inline-block',
+      border: '1px solid',
+      borderColor: (theme) => alpha(theme.palette.text.secondary, 0.36),
+      color: (theme) => alpha(theme.palette.text.secondary, 0.72),
+      borderRadius: '4px',
+      fontSize: 10,
+      mx: 0.25,
+      px: 0.25,
+      lineHeight: 1.6,
+      textTransform: 'uppercase',
+      userSelect: 'none',
+    }}
+  >
     {children}
-  </span>
+  </Box>
 );
 
 // ProxyNodeRow mirrors the Clash Verge proxy item: fixed 40px rows, a 3px
 // left accent for the active node, type capsules and a delay/check affordance
-// that swaps on hover (group-hover/row drives the swap).
+// that swaps on hover.
 const ProxyNodeRow: React.FC<Props> = ({ node, selected, result, testing, onSelect, onTest }) => {
   const { t } = useTranslation();
   const hasResult = result?.status === 'success' && typeof result.latency === 'number' && result.latency !== null;
@@ -64,98 +79,163 @@ const ProxyNodeRow: React.FC<Props> = ({ node, selected, result, testing, onSele
   // can see what the provider offers without being able to pick a dead node.
   const usable = node.supported !== false;
 
-  const stopAndTest = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    onTest();
-  };
-
   return (
-    <li className="mb-1">
-      <div
-        role="button"
-        tabIndex={usable ? 0 : -1}
-        aria-disabled={!usable}
+    <ListItem disablePadding sx={{ mb: 1 }}>
+      <ListItemButton
+        dense
+        disabled={!usable}
+        selected={usable && selected}
         onClick={usable ? onSelect : undefined}
-        onKeyDown={
-          usable
-            ? (e: React.KeyboardEvent) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelect();
-                }
-              }
-            : undefined
-        }
-        className={[
-          'group/row flex h-10 items-center rounded-lg border bg-surface',
-          selected
-            ? 'ml-[-3px] w-[calc(100%+3px)] border-l-[3px] border-l-accent bg-accent/15 dark:bg-accent/35'
-            : 'border-separator hover:bg-surface-hover',
-          usable ? '' : 'pointer-events-none opacity-50',
-        ].join(' ')}
+        sx={{
+          borderRadius: 1,
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
+          mb: 0.5,
+          height: 40,
+          opacity: usable ? 1 : 0.5,
+          '&:hover': { bgcolor: 'action.hover' },
+          '&.Mui-selected': {
+            width: 'calc(100% + 3px)',
+            ml: '-3px',
+            borderLeft: 3,
+            borderLeftColor: (theme) =>
+              theme.palette.mode === 'light' ? theme.palette.primary.main : theme.palette.primary.light,
+            bgcolor: (theme) =>
+              alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.15 : 0.35),
+            '&:hover': {
+              bgcolor: (theme) =>
+                alpha(theme.palette.primary.main, theme.palette.mode === 'light' ? 0.15 : 0.35),
+            },
+          },
+        }}
       >
-        <div className="flex min-w-0 grow flex-wrap items-center gap-0.5">
-          <span
+        <Box sx={{ minWidth: 0, flexGrow: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.25 }}>
+          <Box
+            component="span"
             title={result?.error || undefined}
-            className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground"
+            sx={{
+              fontSize: 14,
+              color: 'text.primary',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
+            }}
           >
             {node.name}
-          </span>
+          </Box>
           <TypeBox>{node.type}</TypeBox>
           {/* Only advertise UDP when the relay is actually implemented for it,
               not merely because the subscription claims udp: true. */}
           {node.udp_supported && <TypeBox>UDP</TypeBox>}
           {!usable && <TypeBox>{t('subscriptions.unsupported')}</TypeBox>}
-        </div>
+        </Box>
 
-        <div className="ml-2 flex shrink-0 items-center justify-end">
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0, ml: 1 }}>
           {!usable ? null : (
           <>
-          <span
-            onClick={stopAndTest}
-            className={[
-              'cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-bold text-accent hover:bg-accent/15',
-              testing ? 'hidden' : hasResult ? 'hidden group-hover/row:block' : '',
-            ].join(' ')}
+          <Box
+            component="span"
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onTest();
+            }}
+            sx={{
+              display: hasResult || testing ? 'none' : 'block',
+              px: 0.75,
+              py: 0.25,
+              borderRadius: 0.5,
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'primary.main',
+              cursor: 'pointer',
+              '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15) },
+              '.Mui-selected &': { display: 'none' },
+              '.MuiListItemButton-root:hover > &': { display: testing ? 'none' : 'block' },
+            }}
           >
             {t('subscriptions.check')}
-          </span>
+          </Box>
 
           {testing && (
-            <span className="flex items-center gap-1 px-1.5 py-0.5 text-xs font-bold text-muted group-hover/row:hidden">
-              <ProgressCircle isIndeterminate aria-label={t('subscriptions.testing')} className="size-[11px]" />
+            <Box
+              component="span"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                px: 0.75,
+                py: 0.25,
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'text.secondary',
+                '.MuiListItemButton-root:hover > &': { display: 'none' },
+              }}
+            >
+              <CircularProgress size={11} thickness={5} />
               {t('subscriptions.testing')}
-            </span>
+            </Box>
           )}
 
           {!testing && hasResult && (
-            <span
-              onClick={stopAndTest}
-              className="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-bold group-hover/row:hidden"
-              style={{ color: latencyColor(result?.latency ?? null) }}
+            <Box
+              component="span"
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTest();
+              }}
+              sx={{
+                px: 0.75,
+                py: 0.25,
+                borderRadius: 0.5,
+                fontSize: 12,
+                fontWeight: 700,
+                color: latencyColor(result?.latency ?? null),
+                cursor: 'pointer',
+                '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.15) },
+                '.MuiListItemButton-root:hover > &': { display: 'none' },
+              }}
             >
               {result?.latency} ms
-            </span>
+            </Box>
           )}
 
           {!testing && !hasResult && statusText && (
-            <span
-              onClick={stopAndTest}
-              className="cursor-pointer rounded-md bg-danger/10 px-1.5 py-0.5 text-xs font-bold text-danger hover:bg-danger/20 group-hover/row:hidden"
+            <Box
+              component="span"
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTest();
+              }}
+              sx={{
+                px: 0.75,
+                py: 0.25,
+                borderRadius: 0.5,
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'error.main',
+                bgcolor: (theme) => alpha(theme.palette.error.main, 0.1),
+                cursor: 'pointer',
+                '&:hover': { bgcolor: (theme) => alpha(theme.palette.error.main, 0.2) },
+                '.MuiListItemButton-root:hover > &': { display: 'none' },
+              }}
             >
               {statusText}
-            </span>
+            </Box>
           )}
 
           {selected && !hasResult && !testing && !statusText && (
-            <CheckCircle size={16} aria-hidden style={{ color: 'var(--accent)' }} />
+            <CheckCircle size={16} aria-hidden style={{ color: 'var(--mui-palette-primary-main)' }} />
           )}
           </>
           )}
-        </div>
-      </div>
-    </li>
+        </Box>
+      </ListItemButton>
+    </ListItem>
   );
 };
 

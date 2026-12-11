@@ -9,7 +9,9 @@ import {
   isAndroid
 } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
-import { Button, Chip, InputGroup, TextField } from '@heroui/react';
+import { Box, Typography, Button, TextField, InputAdornment, IconButton, Chip } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { keyframes } from '@emotion/react';
 import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
 
@@ -27,31 +29,34 @@ const parseLine = (text: string): Parsed => {
   return { date: match[1], time: match[2], msg, level };
 };
 
+const pulse = keyframes`0%,100%{opacity:1}50%{opacity:0.4}`;
+const bounce = keyframes`0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}`;
+
 const LogLine: React.FC<{ line: string }> = React.memo(({ line }) => {
   const { time, msg, level } = parseLine(line);
   const { t } = useTranslation();
 
-  const levelTextClass = level === 'error' ? 'text-danger' : level === 'warn' ? 'text-warning' : 'text-foreground';
+  const levelColor = level === 'error' ? 'error.main' : level === 'warn' ? 'warning.main' : 'text.primary';
   const borderColor = level === 'error' ? 'rgba(239,68,68,0.7)' : level === 'warn' ? 'rgba(245,158,11,0.7)' : 'transparent';
   const bgColor = level === 'error' ? 'rgba(239,68,68,0.03)' : level === 'warn' ? 'rgba(245,158,11,0.03)' : 'transparent';
-  const badgeClass =
-    level === 'error'
-      ? 'bg-danger/20 text-danger'
-      : level === 'warn'
-        ? 'bg-warning/20 text-warning'
-        : 'bg-accent/10 text-accent';
+  const badgeBg = level === 'error' ? 'rgba(239,68,68,0.2)' : level === 'warn' ? 'rgba(245,158,11,0.2)' : (theme: any) => alpha(theme.palette.primary.main, 0.1);
+  const badgeColor = level === 'error' ? 'error.main' : level === 'warn' ? 'warning.main' : 'primary.main';
 
   return (
-    <div
-      className={`flex gap-2 px-3.5 py-1 text-xs leading-7 transition-colors hover:bg-surface-hover ${levelTextClass}`}
-      style={{ borderLeft: `3px solid ${borderColor}`, background: bgColor }}
-    >
-      <span className="w-[68px] shrink-0 text-right tabular-nums text-muted">{time}</span>
-      <span className={`h-[18px] min-w-[38px] shrink-0 rounded-md px-1.5 text-center text-[10px] font-black uppercase leading-[18px] ${badgeClass}`}>
+    <Box sx={{
+      display: 'flex', gap: 1.5, px: 2.5, py: 1, fontSize: '0.75rem', lineHeight: 1.75,
+      borderLeft: 3, borderLeftColor: borderColor, bgcolor: bgColor, color: levelColor,
+      transition: 'background-color 0.15s', '&:hover': { bgcolor: 'action.hover' },
+    }}>
+      <Box component="span" sx={{ flexShrink: 0, color: 'text.secondary', width: 68, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{time}</Box>
+      <Box component="span" sx={{
+        flexShrink: 0, px: 0.75, borderRadius: 0.5, fontSize: '0.625rem', fontWeight: 900, textTransform: 'uppercase',
+        lineHeight: '18px', height: 18, textAlign: 'center', minWidth: 38, bgcolor: badgeBg, color: badgeColor,
+      }}>
         {level === 'error' ? t('logs.level_error') : level === 'warn' ? t('logs.level_warn') : t('logs.level_info')}
-      </span>
-      <span className="min-w-0 grow overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:break-all">{msg}</span>
-    </div>
+      </Box>
+      <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', '&:hover': { whiteSpace: 'normal', wordBreak: 'break-all' } }}>{msg}</Box>
+    </Box>
   );
 });
 
@@ -217,9 +222,13 @@ const Logs: React.FC = () => {
       if (date && date !== lastDate) {
         lastDate = date;
         elements.push(
-          <div key={`d-${date}`} className="sticky top-0 z-10 border-b border-separator bg-surface px-3.5 py-1.5 text-[0.6875rem] font-black uppercase tracking-widest text-muted">
+          <Box key={`d-${date}`} sx={{
+            position: 'sticky', top: 0, zIndex: 10, px: 2.5, py: 0.75, bgcolor: 'background.paper',
+            borderBottom: 1, borderColor: 'divider',
+            fontSize: '0.6875rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'text.secondary',
+          }}>
             {date}
-          </div>
+          </Box>
         );
       }
       elements.push(<LogLine key={`l-${i}`} line={line} />);
@@ -228,136 +237,128 @@ const Logs: React.FC = () => {
   }, [filteredLines, captureEnabled]);
 
   return (
-    <div className="flex min-h-0 grow flex-col overflow-hidden px-4 pt-6 pb-0">
-      <div className="mb-6 flex shrink-0 flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex rounded-xl border border-accent/10 bg-accent/10 p-1.5 text-accent">
+    <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pt: 4, px: 3, pb: 0, overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 2, mb: 6, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1.25, borderRadius: 1.5, border: 1, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), borderColor: (theme) => alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
             <FileText size={20} />
-          </div>
-          <h2 className="text-xl font-bold tracking-tight">{t('logs.title')}</h2>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            onPress={handleToggleCapture}
-            isDisabled={isTogglingCapture}
-            variant={captureEnabled ? 'danger' : 'primary'}
-            size="sm"
-          >
-            <Antenna size={14} />
+          </Box>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>{t('logs.title')}</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button onClick={handleToggleCapture} loading={isTogglingCapture}
+            color={captureEnabled ? 'error' : 'primary'} variant="contained" size="small" startIcon={<Antenna size={14} />}>
             {captureEnabled ? t('logs.stop_capture') : t('logs.capture')}
           </Button>
-          <Button
-            onPress={() => setIsPaused(!isPaused)}
-            isDisabled={!captureEnabled}
-            variant={isPaused ? 'primary' : 'outline'}
-            size="sm"
-          >
-            {isPaused ? <Play size={14} /> : <Pause size={14} />}
+          <Button onClick={() => setIsPaused(!isPaused)} disabled={!captureEnabled}
+            variant={isPaused ? 'contained' : 'outlined'} size="small" startIcon={isPaused ? <Play size={14} /> : <Pause size={14} />}>
             {isPaused ? t('logs.resume') : t('logs.pause')}
           </Button>
-          <Button onPress={handleScrollTop} variant="outline" size="sm">
-            <ChevronsUp size={14} />
+          <Button onClick={handleScrollTop} variant="outlined" size="small" startIcon={<ChevronsUp size={14} />}>
             {t('logs.scroll_top')}
           </Button>
-          <Button onPress={handleClear} variant="outline" size="sm" className="hover:bg-danger/10 hover:text-danger">
-            <Delete size={14} />
+          <Button onClick={handleClear} variant="outlined" size="small"
+            sx={{ '&:hover': { bgcolor: 'rgba(239,68,68,0.1)', color: 'error.main' } }} startIcon={<Delete size={14} />}>
             {t('logs.clear')}
           </Button>
-          <Button onPress={handleExport} isDisabled={!captureEnabled || filteredLines.length === 0} variant="outline" size="sm">
-            <Download size={14} />
+          <Button onClick={handleExport} disabled={!captureEnabled || filteredLines.length === 0}
+            variant="outlined" size="small" startIcon={<Download size={14} />}>
             {t('logs.export')}
           </Button>
-          <Button onPress={openDiagPreview} variant="outline" size="sm">
-            <Save size={14} />
+          <Button onClick={openDiagPreview} variant="outlined" size="small" startIcon={<Save size={14} />}>
             {t('logs.diag_button')}
           </Button>
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="mb-2.5 shrink-0">
-        <TextField
-          aria-label={t('logs.search_placeholder')}
-          value={search}
-          onChange={setSearch}
-          className="w-full"
-        >
-          <InputGroup variant="secondary" className="rounded-lg bg-surface">
-            <InputGroup.Prefix>
-              <Search size={16} aria-hidden className="text-muted" />
-            </InputGroup.Prefix>
-            <InputGroup.Input placeholder={t('logs.search_placeholder')} className="w-full" />
-            {search ? (
-              <InputGroup.Suffix>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="tertiary"
-                  aria-label={t('common.clear')}
-                  onPress={() => setSearch('')}
-                >
-                  <X size={14} />
-                </Button>
-              </InputGroup.Suffix>
-            ) : null}
-          </InputGroup>
-        </TextField>
-      </div>
+      <Box sx={{ mb: 2.5, flexShrink: 0 }}>
+		<TextField
+		  type="text"
+		  value={search}
+		  onChange={(e) => setSearch(e.target.value)}
+		  placeholder={t('logs.search_placeholder')}
+		  aria-label={t('logs.search_placeholder')}
+		  fullWidth
+		  size="small"
+		  slotProps={{
+			input: {
+			  startAdornment: (
+				<InputAdornment position="start">
+				  <Search size={16} aria-hidden />
+				</InputAdornment>
+			  ),
+			  endAdornment: search ? (
+				<InputAdornment position="end">
+				  <IconButton
+					size="small"
+					onClick={() => setSearch('')}
+					aria-label={t('common.clear')}
+					edge="end"
+				  >
+					<X size={14} />
+				  </IconButton>
+				</InputAdornment>
+			  ) : null,
+			},
+		  }}
+		  sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'background.paper' } }}
+		/>
+      </Box>
 
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="relative flex min-h-0 grow flex-col overflow-hidden rounded-t-2xl border border-separator border-b-0 bg-surface"
-        style={{ boxShadow: 'inset 0 2px 4px 0 rgba(0,0,0,0.05)' }}
-      >
-        <div className="grow overflow-y-auto overflow-x-hidden">
+      <Box ref={scrollRef} onScroll={handleScroll} sx={{
+        flex: 1, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '16px 16px 0 0',
+        borderBottom: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative',
+        boxShadow: 'inset 0 2px 4px 0 rgba(0,0,0,0.05)',
+      }}>
+        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
           {!captureEnabled ? (
-            <div className="flex h-full flex-col items-center justify-center px-8 text-center text-muted opacity-60">
+            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', opacity: 0.6, px: 4, textAlign: 'center' }}>
               <Antenna size={42} strokeWidth={1.5} aria-hidden />
-              <p className="mt-4 text-xs font-black uppercase tracking-[0.2em]">{t('logs.capture_disabled')}</p>
-              <p className="mt-2 block max-w-[448px] text-xs leading-relaxed">{t('logs.capture_hint')}</p>
-            </div>
+              <Typography variant="caption" sx={{ mt: 2, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em', fontSize: '0.75rem' }}>{t('logs.capture_disabled')}</Typography>
+              <Typography variant="caption" sx={{ mt: 1.5, lineHeight: 1.6, maxWidth: 448, display: 'block' }}>{t('logs.capture_hint')}</Typography>
+            </Box>
           ) : filteredLines.length === 0 ? (
-            <div className="flex flex-col items-center py-12 text-muted opacity-50">
+            <Box sx={{ py: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', color: 'text.secondary', opacity: 0.5 }}>
               <FileText size={48} strokeWidth={1} />
-              <p className="mt-3 text-sm">{t('logs.no_logs')}</p>
-            </div>
+              <Typography variant="body2" sx={{ mt: 1.5 }}>{t('logs.no_logs')}</Typography>
+            </Box>
           ) : (
             renderedContent
           )}
-        </div>
+        </Box>
         {captureEnabled && !atBottom && (
           <Button
-            onPress={scrollToBottom}
-            variant="primary"
-            size="sm"
-            className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full text-[0.6875rem] font-black uppercase tracking-wider shadow-lg active:translate-x-1/2 active:scale-95"
+            onClick={scrollToBottom}
+            variant="contained"
+            color="primary"
+            size="small"
+            sx={{
+              position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 20,
+              borderRadius: '999px', fontSize: '0.6875rem', fontWeight: 900, textTransform: 'uppercase',
+              letterSpacing: '0.05em', boxShadow: 8, '&:active': { transform: 'translateX(-50%) scale(0.95)' },
+            }}
+            startIcon={<ArrowDown size={14} />}
           >
-            <ArrowDown size={14} />
             {newSinceAway > 0 && (
-              <span className="rounded-md bg-accent-foreground/20 px-1.5 text-[10px]">+{newSinceAway}</span>
+              <Box component="span" sx={{ bgcolor: 'rgba(255,255,255,0.2)', px: 0.75, borderRadius: 0.5, fontSize: '0.625rem' }}>+{newSinceAway}</Box>
             )}
             {t('logs.latest')}
           </Button>
         )}
 
-        <div className="flex shrink-0 items-center justify-between border-t border-separator bg-surface-hover px-4 py-1.5">
-          <div className="flex gap-4 text-[10px] font-black uppercase tracking-widest text-muted">
-            <div className="flex items-center gap-1">
-              <span
-                aria-hidden
-                className={`size-1.5 rounded-full ${captureEnabled ? 'animate-pulse bg-success' : 'bg-muted/50'}`}
-              />
+        <Box sx={{ px: 3, py: 1.25, bgcolor: 'action.hover', borderTop: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', gap: 2.5, fontSize: '0.625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'text.secondary' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: captureEnabled ? 'success.main' : 'text.disabled', ...(captureEnabled ? { animation: `${pulse} 1.5s ease-in-out infinite` } : {}) }} aria-hidden />
               {captureEnabled ? t('logs.capture_on') : t('logs.capture_off')}
-            </div>
-            <div>{t('logs.buffer', { count: lines.length })}</div>
-          </div>
+            </Box>
+            <Box>{t('logs.buffer', { count: lines.length })}</Box>
+          </Box>
           {captureEnabled && isPaused && (
-            <span className="animate-bounce rounded-full bg-accent/10 px-2 py-0.5 text-[0.5625rem] font-black text-accent">
-              {t('logs.refresh_paused')}
-            </span>
+            <Typography variant="caption" sx={{ fontWeight: 900, color: 'primary.main', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1), px: 1, py: 0.25, borderRadius: '999px', fontSize: '0.5625rem', animation: `${bounce} 1s ease-in-out infinite` }}>{t('logs.refresh_paused')}</Typography>
           )}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
       <Modal
         isOpen={isDiagOpen}
@@ -366,44 +367,42 @@ const Logs: React.FC = () => {
         subtitle={t('logs.diag_hint')}
         maxWidth="30rem"
         footer={<>
-          <Button variant="outline" size="sm" onPress={() => setIsDiagOpen(false)}>{t('common.cancel')}</Button>
-          <Button variant="primary" size="sm" isDisabled={isDiagExporting} onPress={handleDiagExport}>
+          <Button type="button" onClick={() => setIsDiagOpen(false)} variant="outlined" size="small">{t('common.cancel')}</Button>
+          <Button type="button" onClick={handleDiagExport} variant="contained" color="primary" size="small" disabled={isDiagExporting}>
             {isDiagExporting ? t('logs.diag_exporting') : t('logs.diag_export')}
           </Button>
         </>}
       >
         {diagPreview && (
-          <div className="flex flex-col gap-4">
-            <div>
-              <p className="text-xs font-black uppercase tracking-widest text-muted">
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em' }} color="text.secondary">
                 {t('logs.diag_files_title')}
-              </p>
-              <div className="mt-2 flex flex-col gap-1">
+              </Typography>
+              <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                 {(diagPreview.files || []).map((f: any) => (
-                  <div key={f.name} className="flex items-baseline gap-2 text-[0.8rem]">
-                    <span className="font-bold font-mono">{f.name}</span>
-                    <span className="tabular-nums text-muted">{formatSize(f.size || 0)}</span>
-                    <span className="ml-auto text-right text-muted">{f.description}</span>
-                  </div>
+                  <Box key={f.name} sx={{ display: 'flex', gap: 1.5, alignItems: 'baseline', fontSize: '0.8rem' }}>
+                    <Box component="span" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>{f.name}</Box>
+                    <Box component="span" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatSize(f.size || 0)}</Box>
+                    <Box component="span" sx={{ color: 'text.secondary', ml: 'auto', textAlign: 'right' }}>{f.description}</Box>
+                  </Box>
                 ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-black uppercase tracking-widest text-muted">
+              </Box>
+            </Box>
+            <Box>
+              <Typography variant="caption" sx={{ fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em' }} color="text.secondary">
                 {t('logs.diag_redacted_title')}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              </Typography>
+              <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                 {(diagPreview.redacted_fields || []).map((k: string) => (
-                  <Chip key={k} size="sm" variant="secondary" className="h-[22px] text-[0.7rem]">
-                    {redactedFieldLabels[k] || k}
-                  </Chip>
+                  <Chip key={k} size="small" label={redactedFieldLabels[k] || k} variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
                 ))}
-              </div>
-            </div>
-          </div>
+              </Box>
+            </Box>
+          </Box>
         )}
       </Modal>
-    </div>
+    </Box>
   );
 };
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Button } from '@heroui/react';
+import { Box, Button, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import logoUrl from '../assets/logo.svg';
 import { SetLanguage } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
@@ -27,63 +28,104 @@ const Welcome: React.FC<WelcomeProps> = ({ onComplete }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background p-6">
-      <div
-        className="flex w-full max-w-[28rem] flex-col items-center gap-10 text-center"
-        style={{ animation: 'ss-fade-in 0.5s ease' }}
-      >
-        <div className="flex flex-col items-center gap-3">
-          <img
-            src={logoUrl}
-            alt="logo"
-            className="mb-6 h-20 w-20"
-            style={{
-              filter: 'drop-shadow(0 25px 50px rgba(0, 0, 0, 0.25))',
-              animation: 'welcome-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-            }}
-          />
-          <h1 className="text-[1.875rem] font-bold tracking-tight text-foreground">
+    <Box sx={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 100,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      bgcolor: 'background.default',
+      p: 3,
+    }}>
+      <Box sx={{
+        width: '100%',
+        maxWidth: '28rem',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        textAlign: 'center',
+        gap: 4,
+        '@keyframes welcomeFadeZoom': {
+          '0%': { opacity: 0, transform: 'scale(0.95)' },
+          '100%': { opacity: 1, transform: 'scale(1)' },
+        },
+        animation: 'welcomeFadeZoom 0.5s ease',
+      }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
+          <Box component="img" src={logoUrl} alt="logo" sx={{
+            width: 80,
+            height: 80,
+            mb: 3,
+            filter: 'drop-shadow(0 25px 50px rgba(0, 0, 0, 0.25))',
+            '@keyframes welcomePulse': {
+              '0%, 100%': { opacity: 1 },
+              '50%': { opacity: 0.5 },
+            },
+            animation: 'welcomePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }} />
+          <Typography variant="h1" sx={{ fontSize: '1.875rem', fontWeight: 700, color: 'text.primary', letterSpacing: '-0.025em' }}>
             {t('welcome.title')}
-          </h1>
-          <p className="text-muted">{t('welcome.subtitle')}</p>
-        </div>
+          </Typography>
+          <Typography color="text.secondary">{t('welcome.subtitle')}</Typography>
+        </Box>
 
-        <div className="grid w-full grid-cols-3 gap-3">
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5, width: '100%' }}>
           {languages.map((lang) => {
             const active = selected === lang.id;
             return (
               <Button
                 key={lang.id}
-                variant={active ? 'outline' : 'tertiary'}
-                className={
-                  active
-                    ? 'flex-col border-2 border-accent bg-accent-soft py-4 text-accent-soft-foreground'
-                    : 'flex-col border-2 border-separator py-4 text-muted hover:border-accent'
-                }
-                onPress={() => { setSelected(lang.id); setLanguage(lang.id); }}
+                onClick={() => { setSelected(lang.id); setLanguage(lang.id); }}
+                sx={{
+                  flexDirection: 'column',
+                  py: 2,
+                  borderRadius: 2,
+                  border: 2,
+                  transition: 'all 0.2s',
+                  ...(active
+                    ? {
+                        borderColor: 'primary.main',
+                        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.05),
+                        color: 'primary.main',
+                        boxShadow: 1,
+                        '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.05) },
+                      }
+                    : {
+                        borderColor: 'divider',
+                        bgcolor: (theme) => alpha(theme.palette.background.paper, 0.5),
+                        color: 'text.secondary',
+                        '&:hover': { borderColor: (theme) => alpha(theme.palette.primary.main, 0.4) },
+                      }),
+                }}
               >
-                <span className="mb-1 flex items-center gap-1 text-lg font-medium">
+                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.125rem', fontWeight: 500, mb: 0.5 }}>
                   <Languages size={18} />
                   {lang.label}
-                </span>
-                <span className="text-xs opacity-60">{lang.sub}</span>
+                </Box>
+                <Box component="span" sx={{ fontSize: '0.75rem', opacity: 0.6 }}>{lang.sub}</Box>
               </Button>
             );
           })}
-        </div>
+        </Box>
 
-        <style>{`
-          @keyframes welcome-pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-          }
-        `}</style>
-
-        <Button fullWidth className="py-3 font-semibold" onPress={handleStart}>
+        <Button
+          fullWidth
+          onClick={handleStart}
+          sx={{
+            py: 1.75,
+            borderRadius: 2,
+            fontWeight: 600,
+            boxShadow: (theme) => `0 10px 15px -3px ${alpha(theme.palette.primary.main, 0.2)}`,
+            transition: 'all 0.2s',
+            '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.9) },
+            '&:active': { transform: 'scale(0.98)' },
+          }}
+        >
           {t('welcome.start')}
         </Button>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 };
 

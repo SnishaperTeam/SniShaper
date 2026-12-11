@@ -1,12 +1,13 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Button, ProgressCircle } from '@heroui/react';
+import { Box, CssBaseline, ThemeProvider, AppBar, Toolbar, Typography, CircularProgress, IconButton, useColorScheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { keyframes } from '@emotion/react';
 import Sidebar from './components/Sidebar';
 import WindowControls from './components/WindowControls';
 import ToastProvider from './components/ToastProvider';
 import Footer from './components/Footer';
-import { isKnownThemeId } from './theme';
-import { ThemeController, useThemeMode } from './theme/ThemeController';
+import { appTheme, defaultTheme, availableThemes } from './theme';
 import {
   GetListenPort, GetListenAddress, GetCloseToTray, GetAutoStart, GetAutoStartMethod,
   GetShowMainWindowOnAutoStart, GetAutoEnableProxyOnAutoStart, GetAutoEnableSysProxyOnAutoStart, GetAutoUpdateRules,
@@ -22,6 +23,8 @@ import { Menu } from './lib/icons';
 
 const Welcome = lazy(() => import('./pages/Welcome'));
 const Tutorial = lazy(() => import('./components/Tutorial'));
+
+const fadeIn = keyframes`from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); }`;
 
 /** Fallback-preserving promise: desktop-only APIs reject on Android (stubbed
  *  in the Kotlin bridge), so never let them break the shared Promise.all. */
@@ -88,11 +91,12 @@ const App: React.FC = () => {
   const [settingsCache, setSettingsCache] = useState<SettingsCache>({
     ...defaultCache,
     language: localStorage.getItem('language') || '',
-    themeMode: 'dark'
+    themeMode: (localStorage.getItem('mui-mode') as any) || 'dark'
   });
   const [initialized, setInitialized] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [themeId, setThemeId] = useState<string>(() => localStorage.getItem('theme-id') || 'default');
+  const activeTheme = availableThemes.find((th) => th.id === themeId)?.theme || defaultTheme;
 
   useEffect(() => {
     void import('./pages/Dashboard');
@@ -129,7 +133,7 @@ const App: React.FC = () => {
         }
         // settings.json 里的主题 ID 优先于 localStorage 缓存；后端存的是
         // 主题 ID 本身，"dark" 这类历史默认值不在 availableThemes 里会被忽略。
-        if (typeof savedThemeId === 'string' && isKnownThemeId(savedThemeId)) {
+        if (typeof savedThemeId === 'string' && availableThemes.some((th) => th.id === savedThemeId)) {
           setThemeId(savedThemeId);
           localStorage.setItem('theme-id', savedThemeId);
         }
@@ -213,7 +217,8 @@ const App: React.FC = () => {
   }, []);
 
   return (
-    <ThemeController themeId={themeId}>
+    <ThemeProvider theme={activeTheme} defaultMode="system">
+      <CssBaseline enableColorScheme />
       <I18nProvider initialLanguage={(settingsCache.language as any) || 'zh'}>
         <AppContent
           settingsCache={settingsCache}
@@ -228,29 +233,20 @@ const App: React.FC = () => {
           onTutorialFinish={() => setShowTutorial(false)}
         />
       </I18nProvider>
-    </ThemeController>
+    </ThemeProvider>
   );
 };
 
 const routeFallback = (
-  <div className="flex h-full items-center justify-center" style={{ animation: 'ss-fade-in 0.25s ease' }}>
-    <ProgressCircle isIndeterminate aria-label="Loading" size="sm">
-      <ProgressCircle.Track>
-        <ProgressCircle.TrackCircle />
-        <ProgressCircle.FillCircle />
-      </ProgressCircle.Track>
-    </ProgressCircle>
-  </div>
+  <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: `${fadeIn} 0.25s ease` }}>
+    <CircularProgress size={28} color="primary" />
+  </Box>
 );
 
 const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: any, themeId: string, onThemeChange: (id: string) => void }> = ({ settingsCache, updateSettingsCache, themeId, onThemeChange }) => {
   const location = useLocation();
   return (
-    <div
-      key={location.key}
-      className="flex min-h-0 min-w-0 flex-grow flex-shrink flex-col"
-      style={{ animation: 'ss-fade-in 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}
-    >
+    <Box key={location.key} sx={{ flexGrow: 1, flexShrink: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column', animation: `${fadeIn} 0.3s cubic-bezier(0.16, 1, 0.3, 1)` }}>
       <SettingsCtx.Provider value={{ cache: settingsCache, updateCache: updateSettingsCache }}>
         <Suspense fallback={routeFallback}>
           <Routes>
@@ -269,13 +265,12 @@ const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: a
           </Routes>
         </Suspense>
       </SettingsCtx.Provider>
-    </div>
+    </Box>
   );
 };
 
 const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: any, themeId: string, onThemeChange: (id: string) => void, showTutorial: boolean, onTutorialFinish: () => void }> = ({ settingsCache, updateSettingsCache, themeId, onThemeChange, showTutorial, onTutorialFinish }) => {
   const { t } = useTranslation();
-  const { isDark } = useThemeMode();
   const [glowPos, setGlowPos] = useState({ x: 0.5, y: 0.3 });
   const glowRef = useRef<HTMLDivElement>(null);
 
@@ -339,6 +334,15 @@ useEffect(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recoveryLanguage]);
 
+  // 外观模式（浅色/深色/跟随系统）以 settings.json 为准；MUI 会先从 localStorage
+  // 恢复避免闪烁，后端有已保存值时再覆盖。旧版本未写过该字段时保持本地选择。
+  const { setMode } = useColorScheme();
+  useEffect(() => {
+    GetAppearanceMode().then((m) => {
+      if (m === 'light' || m === 'dark' || m === 'system') setMode(m);
+    }).catch(() => {});
+  }, [setMode]);
+
   if (!settingsCache.language) {
     return (
       <Suspense fallback={routeFallback}>
@@ -349,62 +353,72 @@ useEffect(() => {
     );
   }
 
-  // Background grid + mouse-tracking glow. Colors follow the active theme via
-  // CSS variables (accent/foreground), mirroring the pre-migration look.
-  const gridLine = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
-  const glowColor = isDark ? 'rgba(255,255,255,0.1)' : 'color-mix(in srgb, var(--accent) 12%, transparent)';
-  const backgroundLayerStyle: React.CSSProperties = {
-    backgroundImage: `
-      linear-gradient(${gridLine} 1px, transparent 1px),
-      linear-gradient(90deg, ${gridLine} 1px, transparent 1px),
-      radial-gradient(ellipse 800px 500px at ${glowPos.x * 100}% ${glowPos.y * 100}%, ${glowColor} 0%, transparent 70%)
-    `,
-    backgroundSize: '48px 48px, 48px 48px, 100% 100%',
-  };
-
   return (
     <Router>
-      <div className="relative flex h-screen w-screen select-none overflow-hidden">
+      <Box sx={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden', position: 'relative', userSelect: 'none' }}>
         <ToastProvider />
         <Sidebar open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
-        <div
+        <Box
           ref={glowRef}
           onMouseMove={handleGlowMove}
-          className="relative flex min-w-0 grow flex-col bg-background"
-        >
-          <div className="pointer-events-none absolute inset-0 z-0" style={backgroundLayerStyle} />
-          <header
-            className="relative z-10 flex h-12 shrink-0 items-center gap-3 px-3"
-            style={{
-              '--wails-draggable': 'drag',
-              background: 'color-mix(in srgb, var(--surface) 64%, transparent)',
-              backdropFilter: 'blur(20px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-              boxShadow: '0 1px 0 var(--separator)',
-            } as React.CSSProperties}
-          >
-            <Button
-              isIconOnly
-              size="sm"
-              variant="tertiary"
-              className="hidden max-[899px]:inline-flex"
-              aria-label={t('sidebar.menu_aria')}
-              onPress={() => setDrawerOpen((v) => !v)}
-            >
-              <Menu size={20} />
-            </Button>
-            <img
-              src={logoUrl}
-              alt="SniShaper"
-              className="h-[22px] w-[22px] shrink-0 object-contain"
-            />
-            <span className="select-none text-[0.9375rem] font-bold tracking-[0.1em] opacity-80">
-              SniShaper
-            </span>
-            <div className="grow" />
-            {!isAndroid && <WindowControls />}
-          </header>
-          <main className="relative z-10 flex min-h-0 grow flex-col overflow-hidden px-4 pb-0 pt-4 md:px-6 md:pt-6">
+          sx={{
+            flexGrow: 1, display: 'flex', flexDirection: 'column', position: 'relative', bgcolor: 'background.default', minWidth: 0,
+            '&::before': {
+              content: '""', position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0,
+              backgroundImage: (theme: any) => {
+                const line = theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+                const glow = theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : alpha(theme.palette.primary.main, 0.12);
+                return `
+                  linear-gradient(${line} 1px, transparent 1px),
+                  linear-gradient(90deg, ${line} 1px, transparent 1px),
+                  radial-gradient(ellipse 800px 500px at ${glowPos.x * 100}% ${glowPos.y * 100}%, ${glow} 0%, transparent 70%)
+                `;
+              },
+              backgroundSize: '48px 48px, 48px 48px, 100% 100%',
+              opacity: 1,
+            },
+          }}>
+          <AppBar position="fixed" sx={{
+            zIndex: (theme) => theme.zIndex.drawer + 1,
+            bgcolor: (theme) => alpha(theme.palette.background.paper, 0.64),
+            backdropFilter: 'blur(20px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+            boxShadow: '0 1px 0 rgba(127,127,127,0.12)',
+          }}>
+            <Toolbar variant="dense" sx={{ '--wails-draggable': 'drag', gap: 1.5 }}>
+              <IconButton
+                size="small"
+                aria-label={t('sidebar.menu_aria')}
+                onClick={() => setDrawerOpen((v) => !v)}
+                sx={{ color: 'text.primary', display: { xs: 'inline-flex', md: 'none' }, ml: -0.5 }}
+              >
+                <Menu size={20} />
+              </IconButton>
+              <Box
+                component="img"
+                src={logoUrl}
+                alt="SniShaper"
+                sx={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }}
+              />
+              <Typography
+                variant="subtitle1"
+                noWrap
+                sx={{
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  color: 'text.primary',
+                  opacity: 0.82,
+                  userSelect: 'none',
+                }}
+              >
+                SniShaper
+              </Typography>
+              <Box sx={{ flexGrow: 1 }} />
+              {!isAndroid && <WindowControls />}
+            </Toolbar>
+          </AppBar>
+          <Box component="main" sx={{ flexGrow: 1, pt: { xs: 2, md: 3 }, px: { xs: 2, md: 3 }, pb: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
+            <Toolbar sx={{ visibility: 'hidden' }} />
             <AppRoutes
               settingsCache={settingsCache}
               updateSettingsCache={updateSettingsCache}
@@ -412,14 +426,14 @@ useEffect(() => {
               onThemeChange={onThemeChange}
             />
             <Footer />
-          </main>
-        </div>
+          </Box>
+        </Box>
         {showTutorial && (
           <Suspense fallback={null}>
             <Tutorial onFinish={onTutorialFinish} />
           </Suspense>
         )}
-      </div>
+      </Box>
     </Router>
   );
 };

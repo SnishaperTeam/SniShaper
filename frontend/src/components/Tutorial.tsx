@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Button } from '@heroui/react';
+import { Box, Button, Typography } from '@mui/material';
 import { OpenURL, SetTutorialDone } from '../api/bindings';
 import { useTranslation } from '../i18n/I18nContext';
 
@@ -111,7 +111,7 @@ const Tutorial: React.FC<TutorialProps> = ({ onFinish }) => {
   const spot = rect && current.selector ? rect : null;
   const PAD = 8;
   const CALLOUT_W = 300;
-  const calloutStyle: React.CSSProperties = spot
+  const calloutSx: React.CSSProperties = spot
     ? (() => {
         const below = spot.bottom + 250 < window.innerHeight;
         const left = Math.min(Math.max(spot.left, 12), Math.max(12, window.innerWidth - CALLOUT_W - 12));
@@ -122,53 +122,77 @@ const Tutorial: React.FC<TutorialProps> = ({ onFinish }) => {
     : { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' };
 
   return (
-    <div>
+    <Box>
       {/* Full dim while transitioning / for the final step / when the target
           is missing. Blocks stray clicks (the callout sits above it). */}
-      {!spot && <div className="fixed inset-0 z-[2000] bg-black/60" />}
+      {!spot && <Box sx={{ position: 'fixed', inset: 0, zIndex: 2000, bgcolor: 'rgba(0,0,0,0.6)' }} />}
 
       {/* Spotlight: the giant box-shadow dims everything except the target;
           pointer-events:none keeps the target clickable. */}
       {spot && (
-        <div
-          className="pointer-events-none fixed z-[2000] rounded-[10px] border-2 border-accent transition-all duration-300 ease-out"
-          style={{
-            top: spot.top - PAD,
-            left: spot.left - PAD,
-            width: spot.width + PAD * 2,
-            height: spot.height + PAD * 2,
-            boxShadow: '0 0 0 9999px rgba(0,0,0,0.6)',
-          }}
-        />
+        <Box sx={{
+          position: 'fixed',
+          zIndex: 2000,
+          pointerEvents: 'none',
+          top: spot.top - PAD,
+          left: spot.left - PAD,
+          width: spot.width + PAD * 2,
+          height: spot.height + PAD * 2,
+          borderRadius: 2.5,
+          border: '2px solid',
+          borderColor: 'primary.main',
+          boxShadow: '0 0 0 9999px rgba(0,0,0,0.6)',
+          transition: 'top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease',
+        }} />
       )}
 
       {/* Callout */}
-      <div
-        className="fixed z-[2001] flex w-[300px] flex-col gap-3 rounded-xl border border-separator bg-surface p-5 shadow-lg"
-        style={calloutStyle}
-      >
-        <span className="text-xs font-bold uppercase leading-none text-accent">
+      <Box sx={{
+        position: 'fixed',
+        zIndex: 2001,
+        width: CALLOUT_W,
+        ...calloutSx,
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
+        boxShadow: 8,
+        p: 2.5,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+      }}>
+        <Typography variant="overline" color="primary.main" sx={{ fontWeight: 700, lineHeight: 1 }}>
           {step + 1} / {STEPS.length}
-        </span>
-        <span className="text-sm font-bold text-foreground">{t(current.titleKey)}</span>
-        <span className="text-sm leading-relaxed text-muted">{t(current.textKey)}</span>
+        </Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          {t(current.titleKey)}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+          {t(current.textKey)}
+        </Typography>
         {isLast && (
-          <Button fullWidth size="sm" variant="outline" onPress={() => { void OpenURL(WIKI_URL); }}>
+          <Button
+            fullWidth
+            variant="outlined"
+            size="small"
+            onClick={() => { void OpenURL(WIKI_URL); }}
+          >
             {t('tutorial.open_wiki')}
           </Button>
         )}
-        <div className="flex gap-2">
+        <Box sx={{ display: 'flex', gap: 1 }}>
           {!isLast && (
-            <Button size="sm" variant="tertiary" className="flex-1 text-muted" onPress={() => { void finish(); }}>
+            <Button size="small" onClick={() => { void finish(); }} sx={{ color: 'text.secondary', flex: 1 }}>
               {t('tutorial.skip')}
             </Button>
           )}
-          <Button size="sm" className="flex-1" onPress={next}>
+          <Button size="small" variant="contained" onClick={next} sx={{ flex: 1 }}>
             {isLast ? t('tutorial.done') : t('tutorial.next')}
           </Button>
-        </div>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 };
 
