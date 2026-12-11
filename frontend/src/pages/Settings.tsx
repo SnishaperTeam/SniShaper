@@ -16,7 +16,7 @@ import {
   UninstallCert, ExportConfig, ImportConfigWithSummary,
   GetCloudflareConfig, UpdateCloudflareConfig, GetCloudflareIPStats,
   ForceFetchCloudflareIPs, TriggerCFHealthCheck, RemoveInvalidCFIPs,
-  GetIPPools, UpdateIPPools,
+  GetIPPools, UpdateIPPools, ForceFetchIPPoolIPs,
   GetLanguage, SetLanguage,
   GetIPv6Available, RefreshIPv6Check,
   GetLogFiles, OpenLogFile, CleanOldLogs,
@@ -141,6 +141,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const [ipPools, setIpPools] = useState<any[]>(cache.ipPools || []);
   const [newPoolName, setNewPoolName] = useState('');
   const [newPoolIPs, setNewPoolIPs] = useState('');
+  const [newPoolURL, setNewPoolURL] = useState('');
   const [isIpv6Checking, setIsIpv6Checking] = useState(false);
   const ipv6Available = cache.ipv6Available !== false;
   const [updateChannel, setUpdateChannel] = useState<string>(cache.updateChannel || 'stable');
@@ -255,11 +256,13 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const handleAddPool = async () => {
     const name = newPoolName.trim().toLowerCase();
     const ips = newPoolIPs.split(/[\s,;]+/).map((s: string) => s.trim()).filter(Boolean);
+    const url = newPoolURL.trim();
     if (!name || name === 'cloudflare') {
       toast.error(t('common.failed'), t('settings.ip_pools.invalid_name'));
       return;
     }
-    if (ips.length === 0) {
+    // 订阅链接（URL）配置后由后端自动拉取，手动 IP 可留空（issue #239）。
+    if (ips.length === 0 && !url) {
       toast.error(t('common.failed'), t('settings.ip_pools.no_ips'));
       return;
     }
@@ -268,10 +271,42 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
       return;
     }
     try {
-      await UpdateIPPools([...ipPools, { name, preferred_ips: ips, auto_update: false, api_key: '' }]);
+      // auto_update 让后端在启动/池过期时自动按订阅链接刷新（issue #239）
+      await UpdateIPPools([...ipPools, { name, preferred_ips: ips, auto_update: Boolean(url), api_key: '', url }]);
       setNewPoolName('');
       setNewPoolIPs('');
+      setNewPoolURL('');
       toast.success(t('settings.ip_pools.added', { name }));
+      await reloadIPPools();
+    } catch (err: any) {
+      toast.error(t('common.failed'), String(err));
+    }
+  };
+
+  // 立即按订阅链接拉取一次（issue #239）。
+  const handlePoolFetchNow = async (name: string) => {
+    try {
+      await ForceFetchIPPoolIPs(name);
+      toast.success(t('settings.ip_pools.fetched', { name }));
+      await reloadIPPools();
+    } catch (err: any) {
+      toast.error(t('common.failed'), String(err));
+    }
+  };
+
+  // 修改订阅链接：URL 变化即保存并立即拉取一次（issue #239）。
+  const handlePoolURLChange = async (pool: any, url: string) => {
+    const trimmed = url.trim();
+    if (trimmed === String(pool.url || '')) return;
+    const updated = ipPools.map((p: any) => (
+      p.name === pool.name ? { ...p, url: trimmed, auto_update: Boolean(trimmed) || Boolean(p.auto_update) } : p
+    ));
+    try {
+      await UpdateIPPools(updated);
+      toast.success(t('settings.ip_pools.url_saved', { name: pool.name }));
+      if (trimmed) {
+        try { await ForceFetchIPPoolIPs(pool.name); } catch (err: any) { toast.error(t('common.failed'), String(err)); }
+      }
       await reloadIPPools();
     } catch (err: any) {
       toast.error(t('common.failed'), String(err));
@@ -1360,19 +1395,31 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                 </Typography>
               )}
               {ipPools.map((pool: any) => (
-                <Box key={pool.name} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                  <Globe size={14} />
-                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {pool.name}
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
-                      {t('settings.ip_pools.ip_count', { count: (pool.preferred_ips || []).length })}
-                    </Typography>
+                <Box key={pool.name} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Globe size={14} />
+                    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {pool.name}
+                      </Typography>
+                      <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
+                        {t('settings.ip_pools.ip_count', { count: (pool.preferred_ips || []).length })}
+                      </Typography>
+                    </Box>
+                    {pool.url && (
+                      <Button size="small" variant="text" onClick={() => handlePoolFetchNow(pool.name)}>
+                        {t('settings.ip_pools.fetch_now')}
+                      </Button>
+                    )}
+                    <Button size="small" variant="text" color="error" onClick={() => handleRemovePool(pool.name)}>
+                      {t('common.delete')}
+                    </Button>
                   </Box>
-                  <Button size="small" variant="text" color="error" onClick={() => handleRemovePool(pool.name)}>
-                    {t('common.delete')}
-                  </Button>
+                  <TextField size="small" fullWidth
+                    label={t('settings.ip_pools.url_label')} placeholder="https://bestcf.pages.dev/cfyes/ipv6.txt"
+                    defaultValue={String(pool.url || '')}
+                    key={`${pool.name}:${String(pool.url || '')}`}
+                    slotProps={{ input: { onBlur: (e: any) => void handlePoolURLChange(pool, e.target.value) } }} />
                 </Box>
               ))}
 
@@ -1382,13 +1429,18 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   <TextField size="small" fullWidth label={t('settings.ip_pools.name_label')} placeholder="cloudfront"
                     value={newPoolName} onChange={(e) => setNewPoolName(e.target.value)} />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 8 }}>
                   <TextField size="small" fullWidth multiline minRows={1} maxRows={3}
-                    label={t('settings.ip_pools.ips_label')} placeholder="13.226.69.219, 13.226.69.220"
+                    label={t('settings.ip_pools.ips_label')} placeholder="13.226.69.219:8443, [2606:4700::1111]:443, 13.226.69.220"
                     value={newPoolIPs} onChange={(e) => setNewPoolIPs(e.target.value)} />
                 </Grid>
+                <Grid size={{ xs: 12, sm: 10 }}>
+                  <TextField size="small" fullWidth
+                    label={t('settings.ip_pools.url_label')} placeholder="https://bestcf.pages.dev/cfyes/ipv6.txt"
+                    value={newPoolURL} onChange={(e) => setNewPoolURL(e.target.value)} />
+                </Grid>
                 <Grid size={{ xs: 12, sm: 2 }} sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Button size="small" variant="outlined" fullWidth disabled={!newPoolName.trim() || !newPoolIPs.trim()} onClick={handleAddPool}>
+                  <Button size="small" variant="outlined" fullWidth disabled={!newPoolName.trim() || (!newPoolIPs.trim() && !newPoolURL.trim())} onClick={handleAddPool}>
                     {t('settings.ip_pools.add')}
                   </Button>
                 </Grid>

@@ -4,7 +4,7 @@ import {
 } from '../lib/icons';
 import {
   GetSiteGroups, DeleteSiteGroup, SaveFile, EventsOn, UpdateRules, GetSubscriptions,
-  GetRulesLayerInfo, RevertSiteGroupToUpstream, ExplainMatch, OpenURL,
+  GetRulesLayerInfo, RevertSiteGroupToUpstream, GetUpstreamSiteGroup, ExplainMatch, OpenURL,
   UpdateSiteGroup
 } from '../api/bindings';
 import {
@@ -12,6 +12,14 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import Modal from '../components/Modal';
+
+// 差异表格的值格式化：数组拼接、布尔转字符串、空值占位（issue #238）。
+const formatDiffValue = (value: any): string => {
+  if (value === null || value === undefined) return '—';
+  if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  return String(value);
+};
 import RuleForm from '../components/RuleForm';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
@@ -243,6 +251,7 @@ const Rules: React.FC = () => {
   const [editingGroup, setEditingGroup] = useState<any>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<any>(null);
   const [pendingRevertGroup, setPendingRevertGroup] = useState<any>(null);
+  const [revertDiff, setRevertDiff] = useState<any[]>([]);
   const [updatingRules, setUpdatingRules] = useState(false);
   const [activeSubName, setActiveSubName] = useState('');
   const [isExplainOpen, setIsExplainOpen] = useState(false);
@@ -293,7 +302,29 @@ const Rules: React.FC = () => {
     const target = groups.find((group) => group.id === id);
     setPendingDeleteGroup(target || { id });
   };
-  const handleRevert = (group: any) => setPendingRevertGroup(group);
+  // 恢复默认前先取上游（默认）版本，计算逐字段差异供对话框展示（issue #238）。
+  const handleRevert = async (group: any) => {
+    setPendingRevertGroup(group);
+    setRevertDiff([]);
+    try {
+      const upstream = await GetUpstreamSiteGroup(group.id);
+      if (!upstream) return;
+      const keys = Array.from(new Set([...Object.keys(group || {}), ...Object.keys(upstream)]));
+      const rows: any[] = [];
+      for (const key of keys) {
+        const currentVal = JSON.stringify((group as any)[key] ?? null);
+        const upstreamVal = JSON.stringify((upstream as any)[key] ?? null);
+        if (currentVal !== upstreamVal) {
+          rows.push({
+            field: key,
+            current: (group as any)[key] ?? null,
+            upstream: (upstream as any)[key] ?? null
+          });
+        }
+      }
+      setRevertDiff(rows);
+    } catch { /* 差异展示是装饰性的，失败不阻塞恢复操作 */ }
+  };
   // 导出/分享只导出当前界面显示的分组（搜索 + 模式 + 来源过滤之后），
   // 结构与后端 ExportConfig 一致（issue #224）。
   const handleExport = async () => {
@@ -689,7 +720,7 @@ const Rules: React.FC = () => {
         </Typography>
       </Modal>
 
-      <Modal isOpen={Boolean(pendingRevertGroup)} onClose={() => setPendingRevertGroup(null)} title={t('rules.revert_rule')} subtitle={t('rules.revert_hint')} maxWidth="28rem"
+      <Modal isOpen={Boolean(pendingRevertGroup)} onClose={() => setPendingRevertGroup(null)} title={t('rules.revert_rule')} subtitle={t('rules.revert_hint')} maxWidth="32rem"
         footer={<>
           <Button type="button" onClick={() => setPendingRevertGroup(null)} variant="outlined" size="small">{t('common.cancel')}</Button>
           <Button type="button" onClick={handleRevertConfirm} variant="contained" color="warning" size="small" startIcon={<History size={16} />}>{t('common.confirm')}</Button>
@@ -697,6 +728,22 @@ const Rules: React.FC = () => {
         <Typography variant="body2" color="text.secondary">
           {t('rules.revert_prefix')}<Box component="span" sx={{ mx: 0.5, fontWeight: 'bold', color: 'text.primary' }}>{pendingRevertGroup?.name || t('common.unknown')}</Box>{t('rules.revert_warning')}
         </Typography>
+        {revertDiff.length > 0 && (
+          <Box sx={{ mt: 2, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 0.8fr) 1fr 1fr', bgcolor: 'action.hover', px: 1.5, py: 0.75 }}>
+              {[t('rules.revert_diff.field'), t('rules.revert_diff.current'), t('rules.revert_diff.upstream')].map((label) => (
+                <Typography key={label} variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary', px: 0.5 }}>{label}</Typography>
+              ))}
+            </Box>
+            {revertDiff.map((row) => (
+              <Box key={row.field} sx={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 0.8fr) 1fr 1fr', borderTop: 1, borderColor: 'divider', px: 1.5, py: 0.75 }}>
+                <Typography variant="caption" sx={{ fontWeight: 'bold', px: 0.5, overflow: 'hidden', textOverflow: 'ellipsis' }} title={row.field}>{row.field}</Typography>
+                <Typography variant="caption" sx={{ px: 0.5, color: 'warning.main', wordBreak: 'break-all' }}>{formatDiffValue(row.current)}</Typography>
+                <Typography variant="caption" sx={{ px: 0.5, color: 'success.main', wordBreak: 'break-all' }}>{formatDiffValue(row.upstream)}</Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
       </Modal>
     </Box>
   );

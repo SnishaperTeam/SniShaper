@@ -456,6 +456,11 @@
     "custom_badge": "自定义",
     "revert_rule": "恢复默认",
     "revert_hint": "这将丢弃对该规则的本地修改，恢复为上游默认配置。",
+    "revert_diff": {
+      "field": "字段",
+      "current": "当前值",
+      "upstream": "默认值"
+    },
     "revert_prefix": "恢复 ",
     "revert_warning": " 的上游默认配置？",
     "revert_aria": "恢复该规则为上游默认",
@@ -690,14 +695,18 @@
       "subtitle": "为不同 CDN 手动维护命名的优选 IP 池，规则编辑页可按名称选用",
       "empty": "暂无自定义优选池，使用下方表单添加",
       "name_label": "池名称",
-      "ips_label": "IP 列表（逗号/空格/换行分隔）",
+      "ips_label": "IP 列表（逗号/空格/换行分隔，支持 ip:端口）",
+      "url_label": "订阅链接（纯文本 IP 列表，可选）",
       "add": "添加",
       "added": "优选池 {name} 已添加",
       "removed": "优选池 {name} 已移除",
       "ip_count": "{count} 个 IP",
       "invalid_name": "名称无效或为保留名 cloudflare",
-      "no_ips": "请至少填写一个 IP 地址",
-      "duplicate_name": "已存在同名优选池"
+      "no_ips": "请至少填写一个 IP 地址或订阅链接",
+      "duplicate_name": "已存在同名优选池",
+      "fetch_now": "立即拉取",
+      "fetched": "优选池 {name} 已按订阅链接更新",
+      "url_saved": "优选池 {name} 的订阅链接已保存"
     },
     "logs": {
       "title": "日志文件",

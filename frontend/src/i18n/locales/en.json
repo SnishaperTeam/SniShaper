@@ -456,6 +456,11 @@
     "custom_badge": "Custom",
     "revert_rule": "Revert to default",
     "revert_hint": "This discards your local changes and restores the upstream default.",
+    "revert_diff": {
+      "field": "Field",
+      "current": "Current",
+      "upstream": "Default"
+    },
     "revert_prefix": "Revert ",
     "revert_warning": " to its upstream default?",
     "revert_aria": "Revert this rule to upstream default",
@@ -690,14 +695,18 @@
       "subtitle": "Manually maintain named preferred-IP pools per CDN; rules can select them by name",
       "empty": "No custom IP pools yet — add one with the form below",
       "name_label": "Pool name",
-      "ips_label": "IP list (comma/space/newline separated)",
+      "ips_label": "IP list (comma/space/newline separated, ip:port supported)",
+      "url_label": "Subscription URL (plain-text IP list, optional)",
       "add": "Add",
       "added": "IP pool {name} added",
       "removed": "IP pool {name} removed",
       "ip_count": "{count} IPs",
       "invalid_name": "Invalid or reserved name (cloudflare)",
-      "no_ips": "Enter at least one IP address",
-      "duplicate_name": "An IP pool with this name already exists"
+      "no_ips": "Enter at least one IP address or a subscription URL",
+      "duplicate_name": "An IP pool with this name already exists",
+      "fetch_now": "Fetch Now",
+      "fetched": "IP pool {name} updated from its subscription URL",
+      "url_saved": "Subscription URL of {name} saved"
     },
     "logs": {
       "title": "Log Files",

@@ -1025,6 +1025,13 @@ func (a *App) GetRulesLayerInfo() proxy.RulesLayerInfo {
 	return a.ruleManager.GetRulesLayerInfo()
 }
 
+// GetUpstreamSiteGroup returns the upstream (default) version of a site
+// group, or nil for user-created groups. The revert dialog uses it to show
+// the field diff before restoring defaults (issue #238).
+func (a *App) GetUpstreamSiteGroup(id string) *proxy.SiteGroup {
+	return a.ruleManager.GetUpstreamSiteGroup(id)
+}
+
 func (a *App) RevertSiteGroupToUpstream(id string) error {
 	err := a.ruleManager.RevertSiteGroupToUpstream(id)
 	if err == nil {
@@ -1228,7 +1235,15 @@ func (a *App) fetchIPPool(name string, force bool) error {
 		return fmt.Errorf("IP pool %q not found", name)
 	}
 
-	ips, err := cfpool.FetchCDNIPs(name, cfg.APIKey)
+	// 自定义订阅链接优先：纯文本 IP 列表（支持 ip:port 条目）；未配置时回落
+	// 到 wetest.vip CDN 接口（issue #239）。
+	var ips []string
+	var err error
+	if cfg.URL != "" {
+		ips, err = cfpool.FetchIPsFromURL(cfg.URL)
+	} else {
+		ips, err = cfpool.FetchCDNIPs(name, cfg.APIKey)
+	}
 	if err != nil {
 		a.appendLog(fmt.Sprintf("[error] IP pool %s fetch failed: %s", name, err.Error()))
 		return err
