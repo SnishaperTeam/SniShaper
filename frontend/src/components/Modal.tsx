@@ -1,7 +1,5 @@
 import React from 'react';
-import { Modal as MuiModal, Box, Typography, IconButton } from '@mui/material';
-import { X } from '../lib/icons';
-import { useTranslation } from '../i18n/I18nContext';
+import { Modal as HeroModal } from '@heroui/react';
 
 interface ModalProps {
   isOpen: boolean;
@@ -13,6 +11,8 @@ interface ModalProps {
   maxWidth?: string;
 }
 
+/** Shared modal — same props contract as the previous MUI implementation
+ *  (consumed by 9 pages), rebuilt on HeroUI's controlled Modal. */
 const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
@@ -21,62 +21,31 @@ const Modal: React.FC<ModalProps> = ({
   children,
   footer,
   maxWidth = '42rem'
-}) => {
-  const { t } = useTranslation();
-  return (
-    <MuiModal open={isOpen} onClose={onClose}>
-      <Box
-        sx={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: '100%',
-          maxWidth,
-          maxHeight: '85vh',
-          display: 'flex',
-          flexDirection: 'column',
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: 2,
-          boxShadow: 24,
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          p: 3,
-        }}
-      >
-        {title && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, pr: 4 }}>
-            <Typography variant="h5" sx={{ fontWeight: 'bold', letterSpacing: '-0.02em' }}>
-              {title}
-            </Typography>
-            {subtitle && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 'medium' }}>
-                {subtitle}
-              </Typography>
-            )}
-          </Box>
-        )}
-        <Box sx={{ flexGrow: 1, py: 2, overflowY: 'auto', overflowX: 'hidden', minWidth: 0 }}>
-          {children}
-        </Box>
-        {footer && (
-          <Box sx={{ pt: 2, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+}) => (
+  <HeroModal.Backdrop
+    isOpen={isOpen}
+    onOpenChange={(open: boolean) => {
+      if (!open) onClose();
+    }}
+  >
+    <HeroModal.Container placement="center" scroll="inside">
+      <HeroModal.Dialog className="w-full" style={{ maxWidth, maxHeight: '85vh' }}>
+        <HeroModal.CloseTrigger />
+        {title ? (
+          <HeroModal.Header>
+            <HeroModal.Heading>{title}</HeroModal.Heading>
+            {subtitle && <p className="text-sm font-medium text-muted">{subtitle}</p>}
+          </HeroModal.Header>
+        ) : null}
+        <HeroModal.Body className="min-w-0">{children}</HeroModal.Body>
+        {footer ? (
+          <HeroModal.Footer className="justify-end gap-2 border-t border-separator">
             {footer}
-          </Box>
-        )}
-        <IconButton
-          aria-label={t('modal.close_dialog')}
-          size="small"
-          onClick={onClose}
-          sx={{ position: 'absolute', top: 8, right: 8 }}
-        >
-          <X size={16} />
-        </IconButton>
-      </Box>
-    </MuiModal>
-  );
-};
+          </HeroModal.Footer>
+        ) : null}
+      </HeroModal.Dialog>
+    </HeroModal.Container>
+  </HeroModal.Backdrop>
+);
 
 export default Modal;

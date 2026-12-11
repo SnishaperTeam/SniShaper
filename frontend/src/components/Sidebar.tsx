@@ -1,7 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Box, Drawer, IconButton, Tooltip, Typography, useColorScheme, useMediaQuery, useTheme } from '@mui/material';
-import { Sun, Moon } from '../lib/icons';
+import { Button, Drawer, Tooltip } from '@heroui/react';
 import logoUrl from '../assets/logo.svg';
 import {
   Activity,
@@ -15,11 +14,29 @@ import {
   Info,
   Bolt,
   Share,
+  Sun,
+  Moon,
 } from '../lib/icons';
 import { useTranslation } from '../i18n/I18nContext';
 import { SetAppearanceMode } from '../api/bindings';
+import { useThemeMode } from '../theme/ThemeController';
 
 const DRAWER_WIDTH = 240;
+
+// Breakpoint (px) matching the previous MUI `md` breakpoint: at/above it the
+// sidebar is permanent; below it collapses into a temporary drawer.
+const WIDE_QUERY = '(min-width: 900px)';
+
+const useIsWide = () => {
+  const [isWide, setIsWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setIsWide(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return isWide;
+};
 
 const getNavItems = (t: any) => [
   { path: '/dashboard', label: t('sidebar.dashboard'), icon: Activity },
@@ -37,106 +54,72 @@ const getNavItems = (t: any) => [
 
 const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { t } = useTranslation();
-  const { mode, setMode } = useColorScheme();
+  const { mode, setMode } = useThemeMode();
   const navItems = useMemo(() => getNavItems(t), [t]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2, borderBottom: 1, borderColor: 'divider' }}>
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 border-b border-separator p-4">
         <img src={logoUrl} alt="SniShaper" width={32} height={32} style={{ objectFit: 'contain' }} />
-        <Typography
-          variant="subtitle1"
-          noWrap
-          sx={{
-            fontWeight: 700,
-            letterSpacing: "0.12em"
-          }}>
-          SniShaper
-        </Typography>
-      </Box>
+        <span className="truncate text-[0.9375rem] font-bold tracking-[0.12em]">SniShaper</span>
+      </div>
 
-      <Box component="nav" aria-label={t('sidebar.nav_label')} sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 0.5, px: 1, py: 1, overflowY: 'auto' }}>
+      <nav
+        aria-label={t('sidebar.nav_label')}
+        className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-2"
+      >
         {navItems.map((item) => (
-          <NavLink key={item.path} to={item.path} style={{ textDecoration: 'none', color: 'inherit' }} onClick={onNavigate}>
+          <NavLink
+            key={item.path}
+            to={item.path}
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            onClick={onNavigate}
+          >
             {({ isActive }) => (
-              <Box
-                sx={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.5,
-                  px: 1.5,
-                  py: 1,
-                  borderRadius: 1,
-                  bgcolor: isActive ? 'primary.main' : 'transparent',
-                  color: isActive ? 'primary.contrastText' : 'text.secondary',
-                  transition: 'background-color 0.15s',
-                  boxShadow: isActive ? 'inset 0 1px 0 rgba(255,255,255,0.1)' : 'none',
-                  '&::before': isActive
-                    ? {
-                        content: '""',
-                        position: 'absolute',
-                        left: 0,
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        width: 3,
-                        height: '60%',
-                        borderRadius: 2,
-                        bgcolor: 'primary.contrastText',
-                        opacity: 0.85,
-                      }
-                    : undefined,
-                  '&:hover': {
-                    bgcolor: isActive ? 'primary.main' : 'action.hover',
-                    color: isActive ? 'primary.contrastText' : 'text.primary',
-                  },
-                }}
+              <span
+                className={[
+                  'relative flex items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                  isActive
+                    ? 'bg-accent font-bold text-accent-foreground'
+                    : 'font-medium text-muted hover:bg-surface-hover hover:text-foreground',
+                ].join(' ')}
               >
+                {isActive && (
+                  <span className="absolute left-0 top-1/2 h-[60%] w-[3px] -translate-y-1/2 rounded-full bg-accent-foreground opacity-85" />
+                )}
                 <item.icon size={18} aria-hidden />
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: isActive ? 700 : 500,
-                    textAlign: 'left',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    maxWidth: '100%',
-                  }}>
-                  {item.label}
-                </Typography>
-              </Box>
+                <span className="max-w-full truncate text-left text-sm">{item.label}</span>
+              </span>
             )}
           </NavLink>
         ))}
-      </Box>
+      </nav>
 
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, p: 1.5, borderTop: 1, borderColor: 'divider' }}>
-        <Tooltip title={mode === 'light' ? t('sidebar.dark_mode') : t('sidebar.light_mode')}>
-          <IconButton
-            size="small"
+      <div className="flex items-center justify-center gap-2 border-t border-separator p-3">
+        <Tooltip delay={0}>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="tertiary"
+            className={mode === 'dark' ? 'text-accent' : ''}
             aria-label={mode === 'light' ? t('sidebar.dark_mode_aria') : t('sidebar.light_mode_aria')}
-            onClick={() => {
+            onPress={() => {
               const next = mode === 'light' ? 'dark' : 'light';
               setMode(next);
               SetAppearanceMode(next).catch(() => {});
             }}
-            color={mode === 'dark' ? 'primary' : 'default'}
           >
             {mode === 'light' ? <Sun size={18} /> : <Moon size={18} />}
-          </IconButton>
+          </Button>
+          <Tooltip.Content>
+            <p>{mode === 'light' ? t('sidebar.dark_mode') : t('sidebar.light_mode')}</p>
+          </Tooltip.Content>
         </Tooltip>
-        <Typography
-          variant="caption"
-          sx={{
-            color: "text.secondary",
-            minWidth: 48,
-            textAlign: 'center'
-          }}>
+        <span className="min-w-12 text-center text-xs text-muted">
           {mode === 'dark' ? t('sidebar.dark_mode') : t('sidebar.light_mode')}
-        </Typography>
-      </Box>
-    </Box>
+        </span>
+      </div>
+    </div>
   );
 };
 
@@ -147,57 +130,47 @@ export interface SidebarProps {
   onNavigate?: () => void;
 }
 
+// Frosted-glass panel style shared by the permanent sidebar and the drawer.
+const glassStyle: React.CSSProperties = {
+  width: DRAWER_WIDTH,
+  background: 'color-mix(in srgb, var(--surface) 78%, transparent)',
+  backdropFilter: 'blur(20px) saturate(180%)',
+  WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+  borderRight: '1px solid var(--separator)',
+};
+
 /**
  * Adaptive sidebar.
  *
- * Wide screens (>= md / 900px): `variant="permanent"` — always visible, 240px,
- * pixel-identical to the desktop build.
- * Narrow screens (Android phones): `variant="temporary"` — an overlay drawer
- * toggled by the ☰ button in the top toolbar.
+ * Wide screens (>= 900px): permanent — always visible, 240px.
+ * Narrow screens (Android phones): a temporary overlay drawer toggled
+ * by the ☰ button in the top toolbar.
  */
 const Sidebar: React.FC<SidebarProps> = React.memo(({ open = false, onNavigate }) => {
-  const theme = useTheme();
-  const isWide = useMediaQuery(theme.breakpoints.up('md'));
-
-  const drawerPaperSx = {
-    width: DRAWER_WIDTH,
-    boxSizing: 'border-box' as const,
-    bgcolor: (t: any) => `color-mix(in srgb, ${t.palette.background.paper} 78%, transparent)`,
-    backdropFilter: 'blur(20px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-    borderRight: '1px solid',
-    borderColor: 'divider',
-  };
+  const isWide = useIsWide();
 
   if (isWide) {
     return (
-      <Drawer
-        variant="permanent"
-        open
-        sx={{
-          width: DRAWER_WIDTH,
-          flexShrink: 0,
-          '& .MuiDrawer-paper': drawerPaperSx,
-        }}
-      >
+      <aside className="h-full shrink-0" style={glassStyle}>
         <SidebarContent />
-      </Drawer>
+      </aside>
     );
   }
 
   return (
-    <Drawer
-      variant="temporary"
-      open={open}
-      onClose={onNavigate}
-      ModalProps={{ keepMounted: true }}
-      sx={{
-        width: DRAWER_WIDTH,
-        flexShrink: 0,
-        '& .MuiDrawer-paper': drawerPaperSx,
-      }}
-    >
-      <SidebarContent onNavigate={onNavigate} />
+    <Drawer>
+      <Drawer.Backdrop
+        isOpen={open}
+        onOpenChange={(isOpen: boolean) => {
+          if (!isOpen) onNavigate?.();
+        }}
+      >
+        <Drawer.Content placement="left">
+          <Drawer.Dialog style={glassStyle}>
+            <SidebarContent onNavigate={onNavigate} />
+          </Drawer.Dialog>
+        </Drawer.Content>
+      </Drawer.Backdrop>
     </Drawer>
   );
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Link, Typography } from '@mui/material';
+import { Link } from '@heroui/react';
 import { useTranslation } from '../i18n/I18nContext';
 import { OpenURL } from '../api/bindings';
 
@@ -17,41 +17,26 @@ const Footer: React.FC = () => {
     { label: t('footer.contact'), href: 'mailto:SniShaper@proton.me' },
   ];
   return (
-    <Box
-      component="footer"
-      sx={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 0.25,
-        py: 0.5,
-        px: 1,
-        flexShrink: 0,
-      }}
-    >
-      <Typography variant="caption" sx={{ color: 'text.secondary', userSelect: 'none' }}>
+    <footer className="flex shrink-0 flex-wrap items-center justify-center gap-1 px-4 py-2">
+      <span className="select-none text-xs text-muted">
         SniShaper © 2026 SniShaper and JetCPP Team
-      </Typography>
+      </span>
       {links.map((link) => (
         <React.Fragment key={link.href}>
-          <Typography variant="caption" sx={{ color: 'text.secondary', mx: 0.25, userSelect: 'none' }}>
-            ·
-          </Typography>
+          <span className="mx-1 select-none text-xs text-muted">·</span>
           <Link
-            variant="caption"
+            className="text-xs text-muted"
             href={link.href}
             onClick={(event) => {
               event.preventDefault();
               OpenURL(link.href);
             }}
-            sx={{ color: 'text.secondary' }}
           >
             {link.label}
           </Link>
         </React.Fragment>
       ))}
-    </Box>
+    </footer>
   );
 };
 

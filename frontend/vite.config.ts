@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
+import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { wailsMockPlugin } from './mock/wails-mock'
 
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
   return {
     // SNISHAPER_MOCK=1 npm run dev -> serve /wails/runtime from mock/wails-mock.ts,
     // so the UI can be previewed in a plain browser without the Go backend.
-    plugins: [react(), ...(process.env.SNISHAPER_MOCK ? [wailsMockPlugin()] : [])],
+    plugins: [react(), tailwindcss(), ...(process.env.SNISHAPER_MOCK ? [wailsMockPlugin()] : [])],
     // file:// in the Android WebView needs relative asset URLs
     base: isAndroid ? './' : '/',
     resolve: {
