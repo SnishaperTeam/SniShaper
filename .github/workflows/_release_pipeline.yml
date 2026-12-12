@@ -2218,6 +2218,21 @@ jobs:
           if (-not $response.ok) { throw 'announcement publish failed' }
           Write-Host "::notice::announcement published for $tag (id release-$tag, link $link)"
 
+      # Prerelease recycling: once a stable release exists every older
+      # prerelease is deleted, and per base version only the newest two
+      # prereleases survive (see .github/scripts/ci/cleanup-prereleases.sh).
+      # Release objects only - git tags are kept. Runs after every channel's
+      # publish; the weekly Prerelease Cleanup workflow re-enforces it.
+      - name: Recycle obsolete prereleases
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/ci/cleanup-prereleases.sh
+          .github/scripts/ci/cleanup-prereleases.sh 2
+
   # ------------------------------------------------------------------
   # Winget-pkgs submission for stable releases: after the release is
   # published, submit (or refresh) the winget manifest PR. The script

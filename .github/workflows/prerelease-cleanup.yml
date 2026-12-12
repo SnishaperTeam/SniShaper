@@ -1,0 +1,32 @@
+name: Prerelease Cleanup
+
+on:
+  schedule:
+    # Weekly sweep (Monday 04:00 UTC): re-enforce the prerelease
+    # recycling rules even when a release was published while its
+    # cleanup step was skipped or failed.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Recycle obsolete prereleases
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same rules as the post-publish step in _release_pipeline.yml:
+      # prereleases below the latest stable release are deleted, and per
+      # base version only the newest two prereleases survive. Git tags
+      # are kept; stable releases and drafts are never touched.
+      - name: Delete obsolete prereleases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/ci/cleanup-prereleases.sh
+          .github/scripts/ci/cleanup-prereleases.sh 2
