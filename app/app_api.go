@@ -161,6 +161,12 @@ func (a *App) StartProxy() error {
 		_ = a.applySystemProxy(true, availablePort)
 	}
 
+	// 订阅 / CDN 源拉取改走本地代理：bestcf.pages.dev 等源直连被墙，
+	// 直连失败会导致 IP 池为空、规则回落 DNS 解析（issues #244 #245）。
+	if host, port, splitErr := net.SplitHostPort(addr); splitErr == nil {
+		cfpool.SetFetchProxy("http://" + net.JoinHostPort(common.LocalProxyHost(host), port))
+	}
+
 	a.appendLog("[action] StartProxy success")
 	a.emitFrontendState()
 	return nil
@@ -194,6 +200,8 @@ func (a *App) StopProxy() error {
 	if err := a.proxyServer.Stop(); err != nil {
 		errs = append(errs, err)
 	}
+	// 代理端口即将不可用，订阅拉取恢复直连，避免指向失效地址。
+	cfpool.SetFetchProxy("")
 
 	a.UpdateTrayMenu()
 	a.emitFrontendState()

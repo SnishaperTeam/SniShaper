@@ -13,10 +13,12 @@ import {
 import { alpha } from '@mui/material/styles';
 import Modal from '../components/Modal';
 
-// 差异表格的值格式化：数组拼接、布尔转字符串、空值占位（issue #238）。
+// 差异表格的值格式化：数组拼接、对象 JSON 化（如 frag 分片参数）、布尔转
+// 字符串、空值占位（issues #238 #246）。
 const formatDiffValue = (value: any): string => {
   if (value === null || value === undefined) return '—';
   if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—';
+  if (typeof value === 'object') return JSON.stringify(value);
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   return String(value);
 };

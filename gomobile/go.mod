@@ -3,7 +3,7 @@ module snishaper/gomobile
 go 1.27.4
 
 require (
-	github.com/SnishaperTeam/snishaper-core v0.9.6
+	github.com/SnishaperTeam/snishaper-core v0.9.7
 	github.com/sagernet/sing v0.9.6
 	github.com/sagernet/sing-tun v0.9.6
 )
@@ -62,7 +62,7 @@ require (
 	github.com/metacubex/jls-tls v0.0.0-20260723084315-67adc0e2f796 // indirect
 	github.com/metacubex/jsonv2 v0.0.0-20260721082349-16b4998c8f89 // indirect
 	github.com/metacubex/kcp-go v0.0.0-20260105040817-550693377604 // indirect
-	github.com/metacubex/mihomo v1.19.34 // indirect
+	github.com/metacubex/mihomo v1.19.35 // indirect
 	github.com/metacubex/mipstack v0.0.0-20261019124225-9a80a07eaeb9 // indirect
 	github.com/metacubex/mlkem v0.1.0 // indirect
 	github.com/metacubex/qpack v0.6.0 // indirect
