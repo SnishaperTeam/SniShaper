@@ -89,7 +89,11 @@ type App struct {
 	pendingUpdateSHA    string // 待安装更新包校验通过的 SHA-256
 	downloadConcurrency int
 	downloadChunkSize   int64
-	sourceRankMu        sync.Mutex
+	// activeDownloads 注册进行中的下载任务（key=资产文件名），供前端
+	// 取消按钮按任务中断下载（右下角下载管理器）。
+	activeDownloadsMu sync.Mutex
+	activeDownloads   map[string]context.CancelFunc
+	sourceRankMu      sync.Mutex
 	sourceRankCache     map[string][]string
 	sourceRankAt        map[string]time.Time
 	rulesWatchMu        sync.Mutex

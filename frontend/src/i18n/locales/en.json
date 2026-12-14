@@ -108,7 +108,7 @@
     },
     "s5": {
       "title": "Install the Certificate",
-      "text": "MITM, QUIC and other modes need the root certificate. When it is not installed, the Dashboard offers a one-click install prompt; this section shows and manages installed certificates."
+      "text": "MITM, QUIC and other modes need the root certificate. Click \"Reset Certificate\" in the certificate section below to generate and install it silently (no dialogs); this section shows and manages installed certificates."
     },
     "s6": {
       "title": "TUN Mode",
@@ -172,15 +172,6 @@
     "cert_not_installed": "Root Cert Not Installed",
     "path_pending": "Path Pending",
     "conn_info": "Connection Info",
-    "install_cert": {
-      "title": "Install Root Certificate",
-      "subtitle": "Certificate required for bypassing",
-      "security_alert": "Security Alert",
-      "security_desc": "Windows will show a security confirmation dialog. Please click 'Yes' to proceed.",
-      "installing": "Installing...",
-      "install_now": "Install Now",
-      "remind_later": "Remind Me Later"
-    },
     "notifications": {
       "tun_not_running": "TUN is not running",
       "tun_updated": "TUN status updated",
@@ -961,6 +952,16 @@
   },
   "modal": {
     "close_dialog": "Close dialog"
+  },
+  "downloads": {
+    "title": "Downloads",
+    "origin_update": "App Update",
+    "started": "Download started",
+    "cancel": "Cancel download",
+    "cancelled": "Cancelled",
+    "failed": "Failed",
+    "done": "Completed",
+    "remaining": "{time} left"
   },
   "toast": {
     "close_notification": "Dismiss notification"

@@ -486,6 +486,9 @@ internal class EngineBridge(private val webView: WebView) {
             // UpdateWorker (see handle).
             "InstallUpdateAsset" -> { ApkUpdater.install(webView.context, a.string(0)); null }
             "GetPendingUpdate" -> ApkUpdater.pendingPath(webView.context)
+            // Runs on the shared worker while the download blocks UpdateWorker,
+            // so a cancel from the download dock is never queued behind it.
+            "CancelUpdateDownload" -> { ApkUpdater.cancelActiveDownload(); null }
 
             // ---- download source (Settings page, shared with the updater)
             "GetDownloadSource" -> app.getDownloadSource()

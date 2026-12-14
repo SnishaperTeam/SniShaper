@@ -66,6 +66,20 @@ internal object ApkUpdater {
     /** Last official-API HTTP status, for the rate_limited error detail. */
     private var officialStatus = 0
 
+    /**
+     * Connection of the in-flight APK download; disconnecting it aborts the
+     * blocking read so the frontend download dock can cancel the task
+     * (mirrors the desktop CancelUpdateDownload binding). Only touched from
+     * UpdateWorker (writer) and the shared worker (cancel), hence @Volatile.
+     */
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
+
+    /** Aborts the in-flight APK download, if any. */
+    fun cancelActiveDownload() {
+        activeConnection?.disconnect()
+    }
+
     // ------------------------------------------------------------------
     // Check
     // ------------------------------------------------------------------
@@ -213,6 +227,7 @@ internal object ApkUpdater {
         emit: (event: String, dataJson: String) -> Unit,
     ) {
         val connection = URL(url).openConnection() as HttpURLConnection
+        activeConnection = connection
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 60_000
@@ -261,6 +276,7 @@ internal object ApkUpdater {
                 throw IOException("cannot finalize the download")
             }
         } finally {
+            activeConnection = null
             connection.disconnect()
         }
     }

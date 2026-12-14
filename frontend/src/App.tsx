@@ -1,12 +1,13 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Box, CssBaseline, ThemeProvider, AppBar, Toolbar, Typography, CircularProgress, IconButton, useColorScheme } from '@mui/material';
+import { Box, Button, CssBaseline, ThemeProvider, AppBar, Toolbar, Typography, CircularProgress, IconButton, useColorScheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { keyframes } from '@emotion/react';
 import Sidebar from './components/Sidebar';
 import WindowControls from './components/WindowControls';
 import ToastProvider from './components/ToastProvider';
 import Footer from './components/Footer';
+import DownloadDock from './components/DownloadDock';
 import { appTheme, defaultTheme, availableThemes } from './theme';
 import {
   GetListenPort, GetListenAddress, GetCloseToTray, GetAutoStart, GetAutoStartMethod,
@@ -14,9 +15,10 @@ import {
   GetTUNConfig, GetTUNStatus, GetCloudflareConfig,
   GetCAInstallStatus, GetInstalledCerts, GetCloudflareIPStats,
   GetLanguage, GetTheme, SetTheme, GetIPv6Available, GetTutorialDone, GetAppearanceMode, EventsOn,
-  GetNetworkRecoveryReport, isAndroid
+  GetNetworkRecoveryReport, CheckUpdate, isAndroid
 } from './api/bindings';
 import { I18nProvider, useTranslation } from './i18n/I18nContext';
+import Modal from './components/Modal';
 import { toast } from './lib/toast';
 import logoUrl from './assets/logo.svg';
 import { Menu } from './lib/icons';
@@ -274,6 +276,21 @@ const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: 
   const [glowPos, setGlowPos] = useState({ x: 0.5, y: 0.3 });
   const glowRef = useRef<HTMLDivElement>(null);
 
+  // 启动时自动检查更新（Android 与桌面共用 bindings）：静默执行，发现新版
+  // 才提示一次；教程进行中不弹，教程结束后本次挂载内仍会补一次检查。
+  const [updateAvailableVersion, setUpdateAvailableVersion] = useState('');
+  useEffect(() => {
+    if (!settingsCache.language || showTutorial) return;
+    const timer = setTimeout(() => {
+      CheckUpdate().then((result: any) => {
+        if (result?.has_update && result?.latest_version) {
+          setUpdateAvailableVersion(String(result.latest_version));
+        }
+      }).catch(() => { /* best-effort, silent */ });
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [settingsCache.language, showTutorial]);
+
 // Sidebar visibility on narrow screens (Android WebView build): the adaptive
 // Sidebar collapses into a temporary drawer below the md breakpoint and is
 // toggled by the ☰ button in the top toolbar. Persisted in localStorage.
@@ -433,6 +450,27 @@ useEffect(() => {
             <Tutorial onFinish={onTutorialFinish} />
           </Suspense>
         )}
+        <Modal
+          isOpen={!!updateAvailableVersion}
+          onClose={() => setUpdateAvailableVersion('')}
+          title={t('about.update_available')}
+          maxWidth="xs"
+          footer={
+            <>
+              <Button variant="text" onClick={() => setUpdateAvailableVersion('')}>{t('common.cancel')}</Button>
+              <Button variant="contained" onClick={() => {
+                setUpdateAvailableVersion('');
+                window.location.hash = '#/about';
+                window.dispatchEvent(new Event('app:open-updater'));
+              }}>{t('about.download')}</Button>
+            </>
+          }
+        >
+          <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
+            {t('about.update_available_desc', { version: updateAvailableVersion })}
+          </Typography>
+        </Modal>
+        <DownloadDock />
       </Box>
     </Router>
   );

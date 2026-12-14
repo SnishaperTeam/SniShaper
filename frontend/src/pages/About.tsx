@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Box, Button, Grid, Typography, LinearProgress } from '@mui/material';
+import { Box, Button, Grid, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useTranslation } from '../i18n/I18nContext';
 import {
@@ -10,6 +10,7 @@ import {
 import logoUrl from '../assets/logo.svg';
 import { GetAppVersion, GetReleaseChannel, GetPendingUpdate, CheckUpdate, OpenURL, DownloadUpdateAsset, InstallUpdateAsset, EventsOn, isAndroid } from '../api/bindings';
 import Modal from '../components/Modal';
+import { downloadStore } from '../lib/downloadManager';
 import { toast } from '../lib/toast';
 
 interface UpdateAsset {
@@ -40,13 +41,6 @@ const fmtSize = (bytes: number) => {
   return `${bytes} B`;
 };
 
-const fmtSpeed = (bps: number) => {
-  if (!bps || bps <= 0) return '';
-  if (bps >= 1024 * 1024) return `${(bps / 1024 / 1024).toFixed(1)} MB/s`;
-  if (bps >= 1024) return `${(bps / 1024).toFixed(0)} KB/s`;
-  return `${bps.toFixed(0)} B/s`;
-};
-
 const About: React.FC = () => {
   const { t } = useTranslation();
   const [version, setVersion] = useState<string>('1.29');
@@ -54,10 +48,6 @@ const About: React.FC = () => {
   const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
   const [showRestartPrompt, setShowRestartPrompt] = useState<boolean>(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateResult | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<number>(0);
-  const [downloadSpeed, setDownloadSpeed] = useState<number>(0);
-  const [downloadReceived, setDownloadReceived] = useState<number>(0);
-  const [downloadTotal, setDownloadTotal] = useState<number>(0);
   const [pendingUpdate, setPendingUpdate] = useState<string | null>(null);
   const [releaseChannel, setReleaseChannel] = useState<string>('stable');
   const [contributors, setContributors] = useState<string>('wuguo13842, Calvin1-tech, lzpls');
@@ -101,17 +91,8 @@ const About: React.FC = () => {
       .catch(() => { /* unreachable: keep cached or static list */ });
   }, []);
 
-  useEffect(() => {
-    const off = EventsOn('update:download_progress', (data: any) => {
-      if (data && downloadingRef.current && data.asset_name === downloadingRef.current) {
-        setDownloadProgress(Math.round(data.percent || 0));
-        setDownloadSpeed(data.speed || 0);
-        setDownloadReceived(data.received || 0);
-        setDownloadTotal(data.total || 0);
-      }
-    });
-    return off;
-  }, []);
+  // 进度展示统一在右下角下载管理器（DownloadDock），这里不再消费
+  // update:download_progress 事件。
 
   const channelMap: Record<string, { key: string; color: string }> = {
     alpha: { key: 'about.channel_alpha', color: 'error.main' },
@@ -135,7 +116,6 @@ const About: React.FC = () => {
       switch (result.message) {
         case 'update_available':
           setUpdateInfo(result);
-          setDownloadProgress(0);
           setShowUpdateModal(true);
           break;
         case 'up_to_date':
@@ -161,6 +141,16 @@ const About: React.FC = () => {
     } finally { setCheckingUpdate(false); }
   };
 
+  // 启动自动检查发现新版时，App 弹提示并把用户带到这里，直接跑一次检查
+  // 展示更新弹窗（替代旧的证书弹窗同期的启动行为）。
+  const checkRef = useRef(handleCheckUpdate);
+  checkRef.current = handleCheckUpdate;
+  useEffect(() => {
+    const open = () => { checkRef.current(); };
+    window.addEventListener('app:open-updater', open);
+    return () => window.removeEventListener('app:open-updater', open);
+  }, []);
+
   const handleInstall = async (localPath: string) => {
     if (!localPath) return;
     try {
@@ -182,24 +172,35 @@ const About: React.FC = () => {
     }
   };
 
-  const handleDownload = async (asset: UpdateAsset) => {
+  // 下载交给右下角下载管理器：注册任务 → 关闭选择弹窗 → 后台跑完管线
+  // （下载完成仍按原逻辑走安装/重启提示）。取消由管理器发起，管线拒绝
+  // 被吞掉不再按失败提示。
+  const handleDownload = (asset: UpdateAsset) => {
     if (downloadingRef.current) return;
     downloadingRef.current = asset.name;
-    setDownloadProgress(0);
-    try {
-      const result = await DownloadUpdateAsset(asset.download_url);
-      await refreshPending();
-      toast.success(t('about.download_done'), asset.name);
-      if (asset.kind === 'zip' || asset.kind === '7z') {
-        setShowRestartPrompt(true);
-      } else {
-        await handleInstall(result?.local_path || '');
+    downloadStore.start({ id: asset.name, name: asset.name, url: asset.download_url, sourceKey: 'downloads.origin_update' });
+    setShowUpdateModal(false);
+    toast.info(t('downloads.started'), asset.name);
+    void (async () => {
+      try {
+        const result = await DownloadUpdateAsset(asset.download_url);
+        downloadStore.finish(asset.name);
+        await refreshPending();
+        toast.success(t('about.download_done'), asset.name);
+        if (asset.kind === 'zip' || asset.kind === '7z') {
+          setShowRestartPrompt(true);
+        } else {
+          await handleInstall(result?.local_path || '');
+        }
+      } catch (err: any) {
+        if (!downloadStore.cancelled(asset.name)) {
+          downloadStore.fail(asset.name);
+          toast.error(t('about.download_failed'), String(err?.message || err));
+        }
+      } finally {
+        downloadingRef.current = null;
       }
-    } catch (err: any) {
-      toast.error(t('about.download_failed'), String(err?.message || err));
-    } finally {
-      downloadingRef.current = null;
-    }
+    })();
   };
 
   const features = [
@@ -423,18 +424,9 @@ const About: React.FC = () => {
                           </Box>
                         </Box>
                         {isDownloading ? (
-                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5, minWidth: 120, flexShrink: 0 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
-                              <LinearProgress variant="determinate" value={downloadProgress} sx={{ flex: 1 }} />
-                              <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', flexShrink: 0 }}>
-                                {downloadProgress}%
-                              </Typography>
-                            </Box>
-                            <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'flex', gap: 1 }}>
-                              <Box component="span">{fmtSize(downloadReceived)} / {fmtSize(downloadTotal)}</Box>
-                              {downloadSpeed > 0 && <Box component="span" sx={{ color: 'primary.main' }}>{fmtSpeed(downloadSpeed)}</Box>}
-                            </Typography>
-                          </Box>
+                          <Button size="small" variant="outlined" disabled sx={{ flexShrink: 0 }}>
+                            {t('about.downloading')}
+                          </Button>
                         ) : (
                           <Button size="small" variant="outlined" startIcon={<Download size={14} />} sx={{ flexShrink: 0 }} onClick={() => handleDownload(asset)}>
                             {t('about.download')}

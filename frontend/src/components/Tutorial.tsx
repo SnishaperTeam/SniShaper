@@ -48,11 +48,9 @@ const Tutorial: React.FC<TutorialProps> = ({ onFinish }) => {
     setStep(step + 1);
   };
 
-  // Suppress the first-run certificate modal while the tutorial is active —
-  // the tutorial covers the certificate in its own step.
-  useEffect(() => {
-    sessionStorage.setItem('ca_modal_shown', 'true');
-  }, []);
+  // The first-run certificate modal no longer exists (issues moved cert
+  // guidance to this tutorial and the Settings reset action), so the old
+  // ca_modal_shown suppression hack is gone.
 
   // Navigate to the step's page, then locate and measure the target element.
   useEffect(() => {

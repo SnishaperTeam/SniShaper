@@ -7,9 +7,7 @@ import {
   Shield,
   Bolt,
   ShieldAlert,
-  Search,
-  Download,
-  Lock
+  Search
 } from '../lib/icons';
 import { alpha } from '@mui/material/styles';
 import {
@@ -32,7 +30,6 @@ import {
   DisableSystemProxy,
   GetCAInstallStatus,
   OpenCAFile,
-  InstallCA,
   GetLastMigrationReport,
   GetPostUpdateVersion,
   EventsOn,
@@ -80,8 +77,6 @@ const Dashboard: React.FC = () => {
   });
   const [isTUNBusy, setIsTUNBusy] = useState(false);
   const [caStatus, setCaStatus] = useState<any>({ Installed: false, CertPath: '', Platform: 'windows' });
-  const [showCertModal, setShowCertModal] = useState(false);
-  const [isInstallingCert, setIsInstallingCert] = useState(false);
   const [portOccupant, setPortOccupant] = useState<{ port: number; pid: number; name: string } | null>(null);
   const [showKillDialog, setShowKillDialog] = useState(false);
   const [migrationReport, setMigrationReport] = useState<any | null>(null);
@@ -123,12 +118,6 @@ const Dashboard: React.FC = () => {
       };
       setTunConfig(normalizedTunConfig);
       setTunStatus(normalizedTunStatus);
-      const statusPending = ca?.InstallHelp === '证书状态初始化中' || ca?.InstallHelp === '证书管理器未初始化';
-      if (ca?.Installed) setShowCertModal(false);
-      if (ca && !statusPending && !ca.Installed && !sessionStorage.getItem('ca_modal_shown')) {
-        setShowCertModal(true);
-        sessionStorage.setItem('ca_modal_shown', 'true');
-      }
     } catch (e) {
       console.error("Dashboard refresh error:", e);
     }
@@ -353,21 +342,6 @@ const Dashboard: React.FC = () => {
       delay = Math.min(delay + 200, 1500);
     }
     return false;
-  };
-
-  const handleInstallCA = async () => {
-    setIsInstallingCert(true);
-    try {
-      await InstallCA();
-      await new Promise(r => setTimeout(r, 2000));
-      const ca = await GetCAInstallStatus();
-      setCaStatus(ca || { Installed: false });
-      if (ca?.Installed) setShowCertModal(false);
-    } catch (err) {
-      console.error("Failed to install CA:", err);
-    } finally {
-      setIsInstallingCert(false);
-    }
   };
 
   return (
@@ -636,50 +610,6 @@ const Dashboard: React.FC = () => {
         </Grid>
       </Grid>
       </Box>
-
-      <Modal isOpen={showCertModal} onClose={() => setShowCertModal(false)} title={t('dashboard.install_cert.title')} maxWidth="md">
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, py: 1 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-            <Box sx={{ width: 56, height: 56, borderRadius: '50%', bgcolor: 'primary.main', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Lock size={24} color="primary.contrastText" />
-            </Box>
-          </Box>
-          <Box sx={{ textAlign: 'center' }}>
-            <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-              {t('dashboard.install_cert.subtitle')}
-            </Typography>
-          </Box>
-          <Box sx={{ bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
-              <Box sx={{ mt: 0.5, color: 'warning.main' }}>
-                <ShieldAlert size={20} />
-              </Box>
-              <Box>
-                <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                  {t('dashboard.install_cert.security_alert')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5, display: 'block' }}>
-                  {t('dashboard.install_cert.security_desc')}
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 1 }}>
-            <Button
-              onClick={handleInstallCA}
-              loading={isInstallingCert}
-              variant="contained"
-              fullWidth
-              startIcon={!isInstallingCert && <Download size={16} />}
-            >
-              {isInstallingCert ? t('dashboard.install_cert.installing') : t('dashboard.install_cert.install_now')}
-            </Button>
-            <Button onClick={() => setShowCertModal(false)} variant="text" fullWidth>
-              {t('dashboard.install_cert.remind_later')}
-            </Button>
-          </Box>
-        </Box>
-      </Modal>
 
       <Modal isOpen={showKillDialog} onClose={() => setShowKillDialog(false)} title={portOccupant && portOccupant.pid <= 0 ? t('dashboard.port_occupied.title_unavailable') : t('dashboard.port_occupied.title_occupied')} maxWidth="sm"
         footer={portOccupant && portOccupant.pid <= 0 ? (

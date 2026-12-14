@@ -108,7 +108,7 @@
     },
     "s5": {
       "title": "安装证书",
-      "text": "MITM、QUIC 等模式需要根证书。未安装时主页会自动弹出安装提示；这里可以查看和管理已安装的证书。"
+      "text": "MITM、QUIC 等模式需要根证书。在下方证书区域点击「重置证书」即可生成并静默安装（全程无弹窗）；这里可以查看和管理已安装的证书。"
     },
     "s6": {
       "title": "TUN 模式",
@@ -172,15 +172,6 @@
     "cert_not_installed": "未安装根证书",
     "path_pending": "路径待定",
     "conn_info": "连接信息",
-    "install_cert": {
-      "title": "安装根证书",
-      "subtitle": "需安装证书以启用绕过功能",
-      "security_alert": "系统安全提示",
-      "security_desc": "安装时 Windows 会弹出安全警告确认窗，请点击“是”以继续完成配置。",
-      "installing": "正在安装...",
-      "install_now": "立即安装证书",
-      "remind_later": "稍后提醒我"
-    },
     "notifications": {
       "tun_not_running": "TUN 未进入运行态",
       "tun_updated": "TUN 状态已更新",
@@ -961,6 +952,16 @@
   },
   "modal": {
     "close_dialog": "关闭对话框"
+  },
+  "downloads": {
+    "title": "下载任务",
+    "origin_update": "应用更新",
+    "started": "已开始下载",
+    "cancel": "取消下载",
+    "cancelled": "已取消",
+    "failed": "下载失败",
+    "done": "已完成",
+    "remaining": "剩余 {time}"
   },
   "toast": {
     "close_notification": "关闭提示"
