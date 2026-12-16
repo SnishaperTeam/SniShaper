@@ -711,7 +711,17 @@
       "duplicate_name": "An IP pool with this name already exists",
       "fetch_now": "Fetch Now",
       "fetched": "IP pool {name} updated from its subscription URL",
-      "url_saved": "Subscription URL of {name} saved"
+      "url_saved": "Subscription URL of {name} saved",
+      "test": "Test",
+      "test_aria": "Test IP pool {name}",
+      "testing": "Testing…",
+      "test_started": "Health check started for IP pool {name}",
+      "remove_invalid": "Remove invalid",
+      "remove_invalid_aria": "Remove invalid IPs from pool {name}",
+      "remove_invalid_done": "Removed {count} invalid IPs from pool {name}",
+      "stats_title": "Health (backend order)",
+      "stats_empty": "No health data yet",
+      "failures": "{count} failures"
     },
     "logs": {
       "title": "Log Files",

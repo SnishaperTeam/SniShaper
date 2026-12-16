@@ -711,7 +711,17 @@
       "duplicate_name": "Пул с таким именем уже существует",
       "fetch_now": "Обновить сейчас",
       "fetched": "Пул {name} обновлён по ссылке подписки",
-      "url_saved": "Ссылка подписки пула {name} сохранена"
+      "url_saved": "Ссылка подписки пула {name} сохранена",
+      "test": "Проверить",
+      "test_aria": "Проверить пул {name}",
+      "testing": "Проверка…",
+      "test_started": "Проверка пула {name} запущена",
+      "remove_invalid": "Удалить нерабочие IP",
+      "remove_invalid_aria": "Удалить нерабочие IP из пула {name}",
+      "remove_invalid_done": "Удалено нерабочих IP из пула {name}: {count}",
+      "stats_title": "Состояние (порядок сервера)",
+      "stats_empty": "Данных проверки пока нет",
+      "failures": "{count} ошибок"
     },
     "logs": {
       "title": "Файлы журналов",

@@ -17,6 +17,7 @@ import {
   GetCloudflareConfig, UpdateCloudflareConfig, GetCloudflareIPStats,
   ForceFetchCloudflareIPs, TriggerCFHealthCheck, RemoveInvalidCFIPs,
   GetIPPools, UpdateIPPools, ForceFetchIPPoolIPs,
+  GetIPPoolStats, TriggerIPPoolHealthCheck, RemoveInvalidIPPoolIPs,
   GetLanguage, SetLanguage,
   GetIPv6Available, RefreshIPv6Check,
   GetLogFiles, OpenLogFile, CleanOldLogs,
@@ -139,6 +140,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const installedCerts = cache.installedCerts || [];
   const [ipStats, setIpStats] = useState<any[]>(cache.ipStats || []);
   const [ipPools, setIpPools] = useState<any[]>(cache.ipPools || []);
+  const [poolStats, setPoolStats] = useState<Record<string, any[]>>({});
+  const [testingPools, setTestingPools] = useState<Record<string, boolean>>({});
   const [newPoolName, setNewPoolName] = useState('');
   const [newPoolIPs, setNewPoolIPs] = useState('');
   const [newPoolURL, setNewPoolURL] = useState('');
@@ -242,16 +245,56 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     }
   };
 
+  // Keep the last known stats for a pool when its fetch fails, so a transient
+  // proxy restart does not blank out the list.
+  const loadPoolStats = useCallback(async (pools: any[]) => {
+    const results: { name: string; stats: any[] | null }[] = await Promise.all(
+      pools.map(async (pool: any): Promise<{ name: string; stats: any[] | null }> => {
+        try {
+          const stats = await GetIPPoolStats(pool.name);
+          return { name: pool.name, stats: Array.isArray(stats) ? stats : [] };
+        } catch {
+          return { name: pool.name, stats: null };
+        }
+      })
+    );
+    setPoolStats((prev) => {
+      const next: Record<string, any[]> = {};
+      pools.forEach((pool: any) => { next[pool.name] = prev[pool.name] || []; });
+      results.forEach((r) => { if (r.stats) next[r.name] = r.stats; });
+      return next;
+    });
+  }, []);
+
+  // TriggerIPPoolHealthCheck returns before the scan finishes. Poll at a
+  // bounded cadence until the stats change, then stop; never leave an interval.
+  const pollPoolStats = useCallback(async (name: string, baseline: any[]) => {
+    const baselineJson = JSON.stringify(baseline);
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
+      try {
+        const stats = await GetIPPoolStats(name);
+        const list = Array.isArray(stats) ? stats : [];
+        setPoolStats((prev) => ({ ...prev, [name]: list }));
+        if (JSON.stringify(list) !== baselineJson) return;
+      } catch {
+        /* proxy restarting */
+      }
+    }
+  }, []);
+
   const reloadIPPools = useCallback(async () => {
     try {
       const pools = await GetIPPools();
       const list = Array.isArray(pools) ? pools : [];
       setIpPools(list);
       onCacheUpdate({ ipPools: list });
+      await loadPoolStats(list);
     } catch {
       /* ignore */
     }
-  }, [onCacheUpdate]);
+  }, [onCacheUpdate, loadPoolStats]);
 
   const handleAddPool = async () => {
     const name = newPoolName.trim().toLowerCase();
@@ -288,6 +331,30 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     try {
       await ForceFetchIPPoolIPs(name);
       toast.success(t('settings.ip_pools.fetched', { name }));
+      await reloadIPPools();
+    } catch (err: any) {
+      toast.error(t('common.failed'), String(err));
+    }
+  };
+
+  const handlePoolHealthCheck = async (name: string) => {
+    const baseline = poolStats[name] || [];
+    setTestingPools((prev) => ({ ...prev, [name]: true }));
+    try {
+      await TriggerIPPoolHealthCheck(name);
+      toast.info(t('settings.ip_pools.test_started', { name }));
+      await pollPoolStats(name, baseline);
+    } catch (err: any) {
+      toast.error(t('common.failed'), String(err));
+    } finally {
+      setTestingPools((prev) => ({ ...prev, [name]: false }));
+    }
+  };
+
+  const handlePoolRemoveInvalid = async (name: string) => {
+    try {
+      const removed = await RemoveInvalidIPPoolIPs(name);
+      toast.success(t('settings.ip_pools.remove_invalid_done', { name, count: removed ?? 0 }));
       await reloadIPPools();
     } catch (err: any) {
       toast.error(t('common.failed'), String(err));
@@ -1411,6 +1478,16 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                         {t('settings.ip_pools.fetch_now')}
                       </Button>
                     )}
+                    <Button size="small" variant="text" disabled={Boolean(testingPools[pool.name])}
+                      aria-label={t('settings.ip_pools.test_aria', { name: pool.name })}
+                      onClick={() => handlePoolHealthCheck(pool.name)}>
+                      {testingPools[pool.name] ? t('settings.ip_pools.testing') : t('settings.ip_pools.test')}
+                    </Button>
+                    <Button size="small" variant="text"
+                      aria-label={t('settings.ip_pools.remove_invalid_aria', { name: pool.name })}
+                      onClick={() => handlePoolRemoveInvalid(pool.name)}>
+                      {t('settings.ip_pools.remove_invalid')}
+                    </Button>
                     <Button size="small" variant="text" color="error" onClick={() => handleRemovePool(pool.name)}>
                       {t('common.delete')}
                     </Button>
@@ -1420,6 +1497,48 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                     defaultValue={String(pool.url || '')}
                     key={`${pool.name}:${String(pool.url || '')}`}
                     slotProps={{ input: { onBlur: (e: any) => void handlePoolURLChange(pool, e.target.value) } }} />
+                  {(poolStats[pool.name] || []).length === 0 ? (
+                    <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', px: 1 }}>
+                      {t('settings.ip_pools.stats_empty')}
+                    </Typography>
+                  ) : (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 'bold', color: 'text.secondary', px: 1 }}>
+                        {t('settings.ip_pools.stats_title')}
+                      </Typography>
+                      {poolStats[pool.name].map((stat: any, idx: number) => {
+                        const address = String(stat.ip || '').split('#')[0].trim();
+                        const matched = (pool.preferred_ips || []).find((entry: any) => String(entry).split('#')[0].trim() === address);
+                        const remark = matched ? String(matched).split('#').slice(1).join('#').trim() : '';
+                        const latency = parseLatencyMs(stat.latency);
+                        const failures = Number(stat.failures || 0);
+                        const ok = latency > 0 && failures === 0;
+                        return (
+                          <Box key={`${address}-${idx}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                            <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 'bold', color: 'text.secondary', width: 18, flexShrink: 0 }}>
+                              {idx + 1}
+                            </Typography>
+                            <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 'bold', minWidth: 0, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {address}
+                            </Typography>
+                            {remark && (
+                              <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', maxWidth: '35%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {remark}
+                              </Typography>
+                            )}
+                            {failures > 0 && (
+                              <Typography variant="caption" sx={{ fontSize: 10, color: 'error.main', flexShrink: 0 }}>
+                                {t('settings.ip_pools.failures', { count: failures })}
+                              </Typography>
+                            )}
+                            <Chip size="small" variant="outlined" color={ok ? 'success' : 'error'}
+                              label={stat.latency ? `${Math.round(latency)}ms` : '---'}
+                              sx={{ height: 20, fontSize: 10, flexShrink: 0 }} />
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  )}
                 </Box>
               ))}
 

@@ -711,7 +711,17 @@
       "duplicate_name": "已存在同名优选池",
       "fetch_now": "立即拉取",
       "fetched": "优选池 {name} 已按订阅链接更新",
-      "url_saved": "优选池 {name} 的订阅链接已保存"
+      "url_saved": "优选池 {name} 的订阅链接已保存",
+      "test": "检测",
+      "test_aria": "检测优选池 {name}",
+      "testing": "检测中…",
+      "test_started": "已触发优选池 {name} 的健康检测",
+      "remove_invalid": "移除失效 IP",
+      "remove_invalid_aria": "移除优选池 {name} 的失效 IP",
+      "remove_invalid_done": "优选池 {name} 已移除 {count} 个失效 IP",
+      "stats_title": "健康状态（按后端顺序）",
+      "stats_empty": "暂无检测数据",
+      "failures": "{count} 次失败"
     },
     "logs": {
       "title": "日志文件",
