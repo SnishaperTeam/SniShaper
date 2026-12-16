@@ -155,6 +155,7 @@ func (r *coreRuntime) start() error {
 	r.proxyServer.SetRuleManager(r.ruleManager)
 	r.proxyServer.SetSubscriptionDialer(r.subStore)
 	r.proxyServer.UpdateCloudflareIPPool(r.ruleManager.GetCloudflareConfig().PreferredIPs)
+	r.syncNamedIPPools()
 	r.proxyServer.SetCertGenerator(r.certManager)
 	r.proxyServer.SetLogCallback(r.appendLog)
 	r.ruleManager.InitAutoRouter(r.proxyServer.GetDoHResolver())
@@ -230,11 +231,33 @@ func (r *coreRuntime) reloadConfig() error {
 	r.proxyServer.SetRuleManager(r.ruleManager)
 	r.proxyServer.SetSubscriptionDialer(r.subStore)
 	r.proxyServer.UpdateCloudflareIPPool(r.ruleManager.GetCloudflareConfig().PreferredIPs)
+	r.syncNamedIPPools()
 	r.proxyServer.SetCertGenerator(r.certManager)
 	r.ruleManager.InitAutoRouter(r.proxyServer.GetDoHResolver())
 	// nativeTUN doesn't need restart on config reload
 	r.appendLog("[core] config reloaded")
 	return nil
+}
+
+// syncNamedIPPools keeps the core process's named IP pools aligned with the
+// persisted pool config (issue #244). The GUI owns settings.json and asks the
+// core to reload after pool edits/fetches; without this the rules reference
+// pools that were never registered in the process actually serving traffic.
+func (r *coreRuntime) syncNamedIPPools() {
+	wanted := make(map[string]bool)
+	for _, pc := range r.ruleManager.GetIPPoolsConfig() {
+		name := strings.ToLower(strings.TrimSpace(pc.Name))
+		if name == "" || name == "cloudflare" {
+			continue
+		}
+		wanted[name] = true
+		r.proxyServer.UpdateIPPool(name, pc.PreferredIPs)
+	}
+	for _, name := range r.proxyServer.IPPoolNames() {
+		if !wanted[name] {
+			r.proxyServer.RemoveIPPool(name)
+		}
+	}
 }
 
 func (r *coreRuntime) reloadCertificate() error {

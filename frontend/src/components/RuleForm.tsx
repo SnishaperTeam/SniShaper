@@ -136,6 +136,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     website: '',
     mode: 'mitm',
     upstream: '',
+    upstreams: [] as string[],
     domains: [] as string[],
     process: '',
     dns_mode: '',
@@ -158,6 +159,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
   });
   const [domainInput, setDomainInput] = useState('');
   const [domainFilter, setDomainFilter] = useState('');
+  const [upstreamsText, setUpstreamsText] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [echProfiles, setEchProfiles] = useState<any[]>([]);
   const [nat64Profiles, setNat64Profiles] = useState<any[]>([]);
@@ -178,11 +180,13 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
         data.upstream = '';
       }
       data.cert_verify = normalizeCertVerify(data.cert_verify);
+      data.upstreams = Array.isArray(data.upstreams) ? data.upstreams : [];
       data.nat64_enabled = Boolean(data.nat64_enabled);
       data.nat64_profile_id = String(data.nat64_profile_id || '');
       data.ip_pool = String(data.ip_pool || '');
       data.process = String(data.process || '');
       setFormData(data);
+      setUpstreamsText((data.upstreams || []).join('\n'));
       setFrag(fragFromBackend(data.frag));
       setQuic(quicFromBackend(data.quic));
       setDomainFilter('');
@@ -214,6 +218,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       upstream: String(formData.upstream || '').trim().toUpperCase() === 'DIRECT'
         ? ''
         : String(formData.upstream || '').trim(),
+      upstreams: splitListInput(upstreamsText),
       frag: currentMode === 'tls-rf' ? buildFragPayload() : null,
       quic: buildQuicPayload()
     };
@@ -516,6 +521,20 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                 })}
               </Box>
             </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.upstreams')}</Typography>
+            <TextField
+              type="text"
+              multiline
+              minRows={2}
+              size="small"
+              value={upstreamsText}
+              onChange={(e) => setUpstreamsText(e.target.value)}
+              placeholder={t('rules.form.upstreams_placeholder')}
+              sx={inputSx}
+            />
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>

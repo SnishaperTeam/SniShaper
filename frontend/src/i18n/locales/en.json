@@ -345,6 +345,8 @@
       "process_placeholder": "e.g. telegram.exe, discord.exe (empty = all applications)",
       "process_hint": "Applies only to connections from the listed processes (comma separated, case-insensitive). Process rules outrank domain rules; if the process cannot be identified the rule never applies. Empty domain list means all destinations for that process.",
       "upstream": "Upstream Server",
+      "upstreams": "Upstream IP List",
+      "upstreams_placeholder": "One IP or IP:port per line or comma-separated; leave empty for DNS",
       "upstream_placeholder": "Leave empty for direct, or enter 1.2.3.4:443",
       "dns_policy": "DNS Resolution Policy",
       "ech_auto": "Auto",

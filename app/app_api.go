@@ -111,6 +111,13 @@ func (a *App) StartProxy() error {
 
 	if a.core != nil {
 		err := a.core.StartProxy()
+		if err == nil && a.core.IsProxyRunning() {
+			port := a.GetListenPort()
+			if port == 0 {
+				port = 8080
+			}
+			cfpool.SetFetchProxy("http://" + net.JoinHostPort(common.LocalProxyHost(a.GetListenAddress()), strconv.Itoa(port)))
+		}
 		a.UpdateTrayMenu()
 		a.emitFrontendState()
 		return err
@@ -181,6 +188,7 @@ func (a *App) StopProxy() error {
 			_ = a.core.StopTUN()
 		}
 		err := a.core.StopProxy()
+		cfpool.SetFetchProxy("")
 		a.UpdateTrayMenu()
 		a.emitFrontendState()
 		return err
@@ -1195,6 +1203,9 @@ func (a *App) UpdateIPPools(pools []proxy.IPPoolConfig) error {
 			go a.RefreshIPPool(pc.Name)
 		}
 	}
+	if a.core != nil {
+		a.core.ReloadIfRunning()
+	}
 	return nil
 }
 
@@ -1264,7 +1275,13 @@ func (a *App) fetchIPPool(name string, force bool) error {
 	a.proxyServer.UpdateIPPool(name, ips)
 	a.proxyServer.SetIPPoolFetchTime(name, time.Now())
 	cfg.PreferredIPs = ips
-	return a.saveIPPoolConfig(*cfg)
+	if err := a.saveIPPoolConfig(*cfg); err != nil {
+		return err
+	}
+	if a.core != nil {
+		a.core.ReloadIfRunning()
+	}
+	return nil
 }
 
 // saveIPPoolConfig upserts a single named pool into the persisted list.

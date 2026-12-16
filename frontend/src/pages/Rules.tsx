@@ -172,6 +172,10 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
   const getEffectiveUpstream = (group: any) => {
     const upstream = String(group.upstream || '').trim();
     if (upstream && upstream.toUpperCase() !== 'DIRECT') return upstream;
+    const upstreams = Array.isArray(group.upstreams)
+      ? group.upstreams.map((item: any) => String(item).trim()).filter(Boolean)
+      : [];
+    if (upstreams.length > 0) return upstreams.join(', ');
     const pool = String(group.ip_pool || '').trim();
     if (pool) return t('rules.display.ip_pool_name', { name: pool });
     if (group.use_cf_pool) return t('rules.display.cf_ip_pool');

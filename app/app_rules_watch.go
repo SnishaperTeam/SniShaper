@@ -14,6 +14,9 @@ func (a *App) startRulesWatcher() {
 			return
 		}
 		a.proxyServer.UpdateCloudflareIPPool(a.ruleManager.GetCloudflareConfig().PreferredIPs)
+		for _, pc := range a.ruleManager.GetIPPoolsConfig() {
+			a.proxyServer.UpdateIPPool(pc.Name, pc.PreferredIPs)
+		}
 		if a.core != nil {
 			a.core.ReloadIfRunning()
 		}
