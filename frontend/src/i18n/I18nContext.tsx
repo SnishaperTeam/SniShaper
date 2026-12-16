@@ -31,7 +31,7 @@ const createTFunction = (language: Language) => {
     let text = typeof result === 'string' ? result : path;
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
-        text = text.replace(new RegExp(`{${key}}`, 'g'), String(value));
+        text = text.replace(new RegExp(`{${key}}`, 'g'), () => String(value));
       });
     }
     return text;

@@ -461,7 +461,9 @@ useEffect(() => {
               <Button variant="contained" onClick={() => {
                 setUpdateAvailableVersion('');
                 window.location.hash = '#/about';
-                window.dispatchEvent(new Event('app:open-updater'));
+                // HashRouter mounts About asynchronously; defer the event so its
+                // listener is registered. Already on About: same behavior as before.
+                setTimeout(() => window.dispatchEvent(new Event('app:open-updater')), 0);
               }}>{t('about.download')}</Button>
             </>
           }

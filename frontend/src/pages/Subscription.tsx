@@ -14,7 +14,7 @@ import {
 import ProxyNodeRow, { ProxyNode, ProxyGroup, NodeTestResult } from '../components/ProxyNodeRow';
 import { useTranslation } from '../i18n/I18nContext';
 import { toast } from '../lib/toast';
-import { extractErrorMessage, isTimeoutError, runWithConcurrency } from '../lib/utils';
+import { extractErrorMessage, formatBytes, isTimeoutError, runWithConcurrency } from '../lib/utils';
 import { SettingsCtx } from '../App';
 
 interface Subscription {
@@ -44,13 +44,6 @@ const TEST_CONCURRENCY = 4;
 // Results are keyed per subscription AND per node, so switching the viewed
 // subscription can never mix one provider's numbers into another's.
 const resultKey = (subId: string, nodeName: string) => `${subId}//${nodeName}`;
-
-const formatBytes = (bytes: number): string => {
-  if (bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
-};
 
 const formatDate = (unix: number): string => {
   if (!unix || unix <= 0) return '';

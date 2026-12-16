@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useDeferredValue } from 'react';
 import { Link, Search, Copy } from '../lib/icons';
 import { GetActiveConnections } from '../api/bindings';
+import { formatBytes } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 import {
   Box, Typography, TextField, InputAdornment, Table, TableBody, TableCell,
@@ -23,15 +24,6 @@ interface ConnInfo {
   bytes_up: number;
   bytes_down: number;
 }
-
-const formatBytes = (n: number): string => {
-  if (!Number.isFinite(n) || n <= 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB'];
-  let v = n;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
-};
 
 const formatAge = (startedAt: string, now: number, t: (k: string, params?: Record<string, string | number>) => string): string => {
   const start = Date.parse(startedAt);
@@ -97,7 +89,7 @@ const Connections: React.FC = () => {
         />
         {conns.length > 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-            ↑ {formatBytes(totalUp)} · ↓ {formatBytes(totalDown)}
+            ↑ {formatBytes(totalUp, true)} · ↓ {formatBytes(totalDown, true)}
           </Typography>
         )}
         <Box sx={{ flexGrow: 1 }} />
@@ -154,8 +146,8 @@ const Connections: React.FC = () => {
                   </TableCell>
                   <TableCell>{c.rule || '—'}</TableCell>
                   <TableCell>{c.mode || '—'}</TableCell>
-                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_up)}</TableCell>
-                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_down)}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_up, true)}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatBytes(c.bytes_down, true)}</TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatAge(c.started_at, now, t)}</TableCell>
                   <TableCell>
                     <Chip

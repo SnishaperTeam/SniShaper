@@ -225,7 +225,6 @@ const Dashboard: React.FC = () => {
           toast.error(t('dashboard.notifications.tun_failed'), state.tunMessage);
         }
       }
-      setTimeout(refresh, 50);
     });
 
     return () => {

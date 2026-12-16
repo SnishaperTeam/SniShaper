@@ -18,6 +18,7 @@ import { AddSiteGroup, UpdateSiteGroup, GetECHProfiles, GetNAT64Profiles, GetIPP
 import { useTranslation } from '../i18n/I18nContext';
 import { SettingsCtx } from '../App';
 import { toast } from '../lib/toast';
+import { splitListInput, joinListInput } from '../lib/utils';
 
 interface RuleFormProps {
   initialData?: any;
@@ -315,14 +316,6 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     });
     return payload;
   };
-
-  const splitListInput = (value: string) =>
-    value
-      .split(/[\n,;]+/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-  const joinListInput = (items: string[] | undefined) => (items || []).join('\n');
 
   const inputRootSx = {
     bgcolor: 'action.hover',
