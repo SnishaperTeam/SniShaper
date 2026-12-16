@@ -122,6 +122,14 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     { id: 'ipv6_only', label: t('rules.dns_options.ipv6_only'), desc: t('rules.dns_options.ipv6_only') }
   ];
 
+  const SNI_POLICY_OPTIONS = [
+    { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
+    { id: 'none', labelKey: 'rules.form.sni_policy_none', descKey: 'rules.form.sni_policy_none_desc' },
+    { id: 'original', labelKey: 'rules.form.sni_policy_original', descKey: 'rules.form.sni_policy_original_desc' },
+    { id: 'fake', labelKey: 'rules.form.sni_policy_fake', descKey: 'rules.form.sni_policy_fake_desc' },
+    { id: 'upstream', labelKey: 'rules.form.sni_policy_upstream', descKey: 'rules.form.sni_policy_upstream_desc' }
+  ];
+
   const CERT_VERIFY_MODES = [
     { id: 'strict_real', label: t('dns.modes.strict'), desc: t('dns.mode_descs.strict') },
     { id: 'allow_names', label: t('dns.modes.names'), desc: t('dns.mode_descs.names') },
@@ -141,6 +149,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     domains: [] as string[],
     process: '',
     dns_mode: '',
+    sni_policy: '',
     sni_fake: '',
     enabled: true,
     ech_enabled: false,
@@ -190,6 +199,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       data.nat64_enabled = Boolean(data.nat64_enabled);
       data.nat64_profile_id = String(data.nat64_profile_id || '');
       data.ip_pool = String(data.ip_pool || '');
+      data.sni_policy = String(data.sni_policy || '');
       data.process = String(data.process || '');
       setFormData(data);
       setUpstreamsText(upstreams.join('\n'));
@@ -537,17 +547,38 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
 
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
             {showSniFake && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                <Typography variant="caption" sx={sectionLabelSx}>{t('dns.sni_fake')}</Typography>
-                <TextField
-                  type="text"
-                  size="small"
-                  value={formData.sni_fake}
-                  onChange={(e) => setFormData({ ...formData, sni_fake: e.target.value })}
-                  placeholder={t('rules.form.placeholder_mapped')}
-                  sx={inputSx}
-                />
-              </Box>
+              <>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                  <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.sni_policy')}</Typography>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }} role="radiogroup" aria-label={t('rules.form.sni_policy')}>
+                    {SNI_POLICY_OPTIONS.map((option) => {
+                      const active = String(formData.sni_policy || '') === option.id;
+                      return (
+                        <Box key={option.id || 'default'} onClick={() => setFormData({ ...formData, sni_policy: option.id })}
+                          sx={cardSx(active, { row: true, inactiveBg: 'action.hover' })}
+                          role="radio" aria-checked={active} aria-label={t(option.labelKey)}>
+                          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                            <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>{t(option.labelKey)}</Typography>
+                            <Typography variant="caption" sx={{ fontSize: 10, lineHeight: 1.6, opacity: 0.8 }}>{t(option.descKey)}</Typography>
+                          </Box>
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+                  <Typography variant="caption" sx={sectionLabelSx}>{t('dns.sni_fake')}</Typography>
+                  <TextField
+                    type="text"
+                    size="small"
+                    value={formData.sni_fake || ''}
+                    onChange={(e) => setFormData({ ...formData, sni_fake: e.target.value })}
+                    placeholder={t('rules.form.placeholder_mapped')}
+                    sx={inputSx}
+                  />
+                  <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary', lineHeight: 1.5 }}>{t('rules.form.sni_fake_hint')}</Typography>
+                </Box>
+              </>
             )}
             {showEchConfig && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
