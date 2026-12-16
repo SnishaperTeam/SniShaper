@@ -404,14 +404,11 @@ jobs:
             winget install --id Microsoft.WinAppCLI -e --source winget --disable-interactivity --accept-source-agreements --accept-package-agreements
             if ($LASTEXITCODE -ne 0) {
               Write-Host "winget failed, trying GitHub release..." -ForegroundColor Yellow
-              # Standard winappcli install fallback: resolve the latest
-              # release tag first, then download its winappcli_x64.msix -
-              # a pinned tag would silently fall behind and break the
-              # fallback as soon as that version is retired.
-              $latest = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winappcli/releases/latest' -Headers @{ 'User-Agent' = 'SniShaper-CI' } -ErrorAction Stop
-              $winAppTag = $latest.tag_name
-              Write-Host "latest winappcli release: $winAppTag"
-              $url = "https://github.com/microsoft/winappcli/releases/download/$winAppTag/winappcli_x64.msix"
+              # Standard winappcli install fallback: fetch the x64 MSIX from
+              # the latest release via GitHub's asset redirect (no API call,
+              # so unauthenticated runner IPs cannot hit the API rate limit).
+              $url = 'https://github.com/microsoft/winappcli/releases/latest/download/winappcli_x64.msix'
+              Write-Host "downloading latest winappcli from $url"
               Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\winappcli_x64.msix" -ErrorAction Stop
               Add-AppxPackage -Path "$env:TEMP\winappcli_x64.msix" -ErrorAction Stop
               $pkg = Get-AppxPackage -Name "*WinApp*" | Select-Object -First 1
