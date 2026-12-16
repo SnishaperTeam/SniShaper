@@ -12,7 +12,9 @@ param(
     [Parameter(Mandatory = $false)][string]$LlmModel = "poolside/laguna-xs-2.1",
     [Parameter(Mandatory = $false)][string]$LlmBaseUrl = "https://integrate.api.nvidia.com/v1",
     [Parameter(Mandatory = $false)][int]$LlmMaxTokens = 2000,
-    [Parameter(Mandatory = $false)][int]$LlmMaxCommits = 80
+    [Parameter(Mandatory = $false)][int]$LlmMaxCommits = 80,
+    [Parameter(Mandatory = $false)][string]$CoreRepo = "SnishaperTeam/snishaper-core",
+    [Parameter(Mandatory = $false)][int]$LlmMaxCoreCommits = 30
 )
 
 if (-not $LlmApiKey -and $env:LLM_API_KEY) { $LlmApiKey = $env:LLM_API_KEY }
@@ -158,8 +160,92 @@ foreach ($k in $categoryOrder) {
     $budget -= $take
     $fedCount += $take
 }
-$commitText = $digestLines -join "`n"
-Write-Host "[release-notes] LLM input: $totalCommits commits -> $fedCount selected ($($digestLines.Count - $fedCount) group headings); dropped $droppedNoise automated/merge and $droppedDuplicate duplicate subject(s)"
+# --- snishaper-core engine commits -------------------------------------
+# The engine is a separate repository pinned in go.mod, so its commits
+# never show up in this repository's git log. Compare the version used by
+# the previous stable release with the one used now and feed both into the
+# same summary. Any failure here is non-fatal: the release still ships with
+# notes covering this repository only.
+function Get-CoreVersion {
+    param([string]$Text)
+    $m = [regex]::Match($Text, '(?m)^\s*github\.com/SnishaperTeam/snishaper-core\s+(v[^\s]+)')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ''
+}
+
+$coreCurrent = ''
+$corePrevious = ''
+$coreCommits = @()
+$coreNote = ''
+
+try {
+    $goModPath = Join-Path $RepoRoot 'go.mod'
+    if (-not (Test-Path $goModPath)) { throw "go.mod not found at $goModPath" }
+    $coreCurrent = Get-CoreVersion (Get-Content -LiteralPath $goModPath -Raw)
+    if (-not $coreCurrent) { throw 'snishaper-core requirement not found in go.mod' }
+
+    if ($PreviousTag) {
+        $prevGoMod = git show "${PreviousTag}:go.mod" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $prevGoMod) {
+            $corePrevious = Get-CoreVersion ($prevGoMod | Out-String)
+        }
+    }
+
+    if ($corePrevious -and $corePrevious -eq $coreCurrent) {
+        $coreNote = "snishaper-core unchanged at $coreCurrent"
+    } elseif (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        $coreNote = 'gh CLI unavailable; snishaper-core commits skipped'
+    } else {
+        if ($corePrevious) {
+            $apiPath = "repos/$CoreRepo/compare/$corePrevious...$coreCurrent"
+            $jq = '.commits[] | [.sha, (.commit.message | split("\n")[0]), (.author.login // .commit.author.name // "")] | @tsv'
+        } else {
+            $apiPath = "repos/$CoreRepo/commits?sha=$coreCurrent&per_page=$($LlmMaxCoreCommits + 10)"
+            $jq = '.[] | [.sha, (.commit.message | split("\n")[0]), (.author.login // .commit.author.name // "")] | @tsv'
+            $coreNote = "first tracked release; listing recent snishaper-core commits at $coreCurrent"
+        }
+        $tsv = gh api $apiPath --jq $jq 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "gh api $apiPath failed" }
+        foreach ($row in (($tsv | Out-String) -split "`r?`n")) {
+            if ([string]::IsNullOrWhiteSpace($row)) { continue }
+            $cols = $row -split "`t"
+            if ($cols.Count -lt 2) { continue }
+            $subject = $cols[1].Trim()
+            if ($subject -match '^(Merge |chore\(deps\)|deps:|Bump )') { continue }
+            $coreCommits += [PSCustomObject]@{
+                Hash    = $cols[0].Trim()
+                Subject = $subject
+                Author  = if ($cols.Count -gt 2) { $cols[2].Trim() } else { '' }
+            }
+        }
+    }
+} catch {
+    $coreNote = "snishaper-core commits skipped: $($_.Exception.Message)"
+}
+
+$coreCommitCount = $coreCommits.Count
+if ($coreCommitCount -gt 0 -and -not $coreNote) {
+    $coreRangeText = if ($corePrevious) { "$corePrevious -> $coreCurrent" } else { $coreCurrent }
+    $coreNote = "collected $coreCommitCount commit(s) for $coreRangeText"
+}
+if ($coreNote) {
+    Write-Host "[release-notes] snishaper-core: $coreCommitCount commit(s); $coreNote"
+    if ($coreNote -match 'skipped|failed|unavailable|not found') {
+        Write-Host "::warning::$coreNote"
+    }
+}
+
+$coreDigestLines = @()
+if ($coreCommitCount -gt 0) {
+    $coreLabel = if ($corePrevious) { "between $corePrevious and $coreCurrent" } else { "at $coreCurrent" }
+    $coreDigestLines += "### snishaper-core engine changes ($coreCommitCount commits $coreLabel)"
+    foreach ($item in ($coreCommits | Select-Object -First $LlmMaxCoreCommits)) {
+        $coreDigestLines += "- $($item.Subject)"
+    }
+}
+
+$commitText = ($digestLines + $coreDigestLines) -join "`n"
+Write-Host "[release-notes] LLM input: $totalCommits repo commits + $coreCommitCount core commits -> $fedCount repo selected ($($digestLines.Count - $fedCount) group headings); dropped $droppedNoise automated/merge and $droppedDuplicate duplicate subject(s)"
 
 $systemPrompt = @"
 You are a senior technical writer producing formal, rigorous English release notes for an open-source software project.
@@ -182,6 +268,7 @@ Hard limits (violating these makes the notes unusable):
 8. Rewrite each change as a user-facing statement. Never copy a commit subject verbatim and never emit a raw list of commit titles.
 9. Skip sections that have no changes.
 10. Every section MUST contain at least two bullet lines starting with "- ". Do not write long prose paragraphs.
+11. If the input contains a "snishaper-core engine changes" block, summarize it in a dedicated "### Core Engine (snishaper-core)" section. Keep those engine-level changes strictly separate from the application-level sections and never attribute them to the GUI or CLI codebase.
 
 Expected output shape (English only):
 ### New Features
@@ -206,6 +293,7 @@ Writing requirements:
 3. If a change touches multiple modules (proxy core, TUN, frontend UI, build scripts, etc.), break them out per module.
 4. Minor changes such as dependency bumps, formatting, or merges may be condensed into a single brief note.
 5. Write in formal, rigorous English. Strictly forbid emoji. Do not output commit hashes, and do not copy commit subjects verbatim.
+6. The optional "snishaper-core engine changes" block lists commits from a separate repository (github.com/SnishaperTeam/snishaper-core) that this application depends on. Put them in their own "### Core Engine (snishaper-core)" section with at least two bullets. Never mix those changes into the application-level sections, and never describe them as GUI or CLI changes.
 
 Grouped change list:
 $commitText
@@ -366,11 +454,25 @@ if ($PrereleaseSuffix) {
 [void]$sb.AppendLine("- Build time: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')")
 [void]$sb.AppendLine("- Version source: Package.appxmanifest")
 [void]$sb.AppendLine("- Commit range: $rangeDesc")
+if ($coreCurrent) {
+    if ($corePrevious -and $corePrevious -ne $coreCurrent) {
+        [void]$sb.AppendLine("- snishaper-core: [$corePrevious -> $coreCurrent](https://github.com/$CoreRepo/compare/$corePrevious...$coreCurrent)")
+    } elseif ($corePrevious) {
+        [void]$sb.AppendLine("- snishaper-core: $coreCurrent (unchanged since $corePrevious)")
+    } else {
+        [void]$sb.AppendLine("- snishaper-core: $coreCurrent")
+    }
+}
 [void]$sb.AppendLine("")
 [void]$sb.AppendLine("---")
 [void]$sb.AppendLine("")
 
-[void]$sb.AppendLine("## Changes ($totalCommits commits)")
+$changeTitle = if ($coreCommitCount -gt 0) {
+    "Changes ($totalCommits application commits, $coreCommitCount snishaper-core commits)"
+} else {
+    "Changes ($totalCommits commits)"
+}
+[void]$sb.AppendLine("## $changeTitle")
 [void]$sb.AppendLine("")
 
 if ($llmSummary) {
@@ -402,6 +504,19 @@ if ($llmSummary) {
         }
         [void]$sb.AppendLine("")
     }
+}
+
+if ($coreCommitCount -gt 0) {
+    [void]$sb.AppendLine("### Core Engine (snishaper-core) Commit References")
+    [void]$sb.AppendLine("")
+    foreach ($item in ($coreCommits | Select-Object -First 8)) {
+        $shortHash = $item.Hash.Substring(0, [Math]::Min(7, $item.Hash.Length))
+        [void]$sb.AppendLine("- [$shortHash](https://github.com/$CoreRepo/commit/$($item.Hash)) $($item.Subject)")
+    }
+    if ($coreCommitCount -gt 8) {
+        [void]$sb.AppendLine("- ... and $($coreCommitCount - 8) more core commits")
+    }
+    [void]$sb.AppendLine("")
 }
 
 [void]$sb.AppendLine("---")

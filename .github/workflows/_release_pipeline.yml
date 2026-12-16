@@ -1697,6 +1697,9 @@ jobs:
         id: release-notes
         shell: pwsh
         env:
+          # Used by generate-release-notes.ps1 to read snishaper-core commits
+          # from the engine repository via the GitHub compare API.
+          GH_TOKEN: ${{ github.token }}
           OLLAMA_READY: ${{ env.OLLAMA_READY }}
           OLLAMA_MODEL: ${{ env.OLLAMA_MODEL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
