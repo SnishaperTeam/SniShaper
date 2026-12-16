@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"snishaper/common"
@@ -62,7 +63,7 @@ type App struct {
 	logFileMu           sync.Mutex
 	logCaptureMu        sync.RWMutex
 	logCaptureEnabled   bool
-	shouldQuit          bool
+	shouldQuit          atomic.Bool
 	proxyOpMu           sync.Mutex // lock order: proxyOpMu → systemProxyOpMu (never reverse)
 	systemProxyOpMu     sync.Mutex
 	wg                  sync.WaitGroup
@@ -105,7 +106,7 @@ type App struct {
 }
 
 // ShouldQuit returns whether the app should quit.
-func (a *App) ShouldQuit() bool { return a.shouldQuit }
+func (a *App) ShouldQuit() bool { return a.shouldQuit.Load() }
 
 // RunSafeAsync runs a function safely in a goroutine.
 func (a *App) RunSafeAsync(taskName string, fn func()) { a.runSafeAsync(taskName, fn) }
@@ -428,7 +429,7 @@ func (a *App) startRouteEventsPoller() {
 			}
 			for _, e := range events {
 				a.invokeAsync(func() {
-					if !a.hasUI() || a.shouldQuit {
+					if !a.hasUI() || a.ShouldQuit() {
 						return
 					}
 					a.emitEvent("app:route", map[string]interface{}{
@@ -541,7 +542,7 @@ func (a *App) UpdateTrayMenu() {
 }
 
 func (a *App) emitFrontendState() {
-	if a.shouldQuit {
+	if a.ShouldQuit() {
 		return
 	}
 	a.UpdateTrayMenu()
@@ -549,7 +550,7 @@ func (a *App) emitFrontendState() {
 		return
 	}
 	a.invokeAsync(func() {
-		if !a.hasUI() || a.shouldQuit {
+		if !a.hasUI() || a.ShouldQuit() {
 			return
 		}
 		tunStatus := a.GetTUNStatus()

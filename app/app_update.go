@@ -660,16 +660,18 @@ func resolveChannelRelease(releases []githubRelease, channel string) *githubRele
 }
 
 func releaseRank(rel githubRelease) int {
-	if !rel.Prerelease {
-		return 3
-	}
+	// Rank strictly from the tag: GitHub's Prerelease checkbox is not a
+	// security boundary and may be unchecked on a beta/rc tag, which would
+	// otherwise let a pre-release ship to stable-channel users.
 	switch channelFromTag(rel.TagName) {
 	case "rc":
 		return 2
 	case "beta":
 		return 1
-	default:
+	case "alpha":
 		return 0
+	default:
+		return 3
 	}
 }
 
@@ -720,6 +722,13 @@ func isCLIAsset(lower string) bool {
 	return strings.HasPrefix(lower, "snishaper-cli-")
 }
 
+// looksLikeInstallerAsset is a conservative check for the release installer
+// (e.g. Snishaper-1.31.0-x64Setup.exe). An arbitrary .exe is never promoted
+// to the installer slot just because of its extension.
+func looksLikeInstallerAsset(lower string) bool {
+	return strings.Contains(lower, "setup") || strings.Contains(lower, "installer")
+}
+
 // assetMatchesRuntime keeps only the packages the running process can install:
 // same OS, same architecture, and the flavour of this binary. The signed MSIX
 // bundle (dongle.*.zip / dongle.*.7z) is dropped as well, since it carries no
@@ -747,6 +756,12 @@ func filterUpdateAssets(assets []githubAsset) []ReleaseAsset {
 		var kind string
 		switch {
 		case strings.HasSuffix(lower, ".exe"):
+			// A bare .exe is not evidence of an installer (it could be a
+			// helper binary or an unrelated upload). Only installer-named
+			// assets may take the rank-0 slot that becomes DownloadURL.
+			if !looksLikeInstallerAsset(lower) {
+				continue
+			}
 			kind = "exe"
 		case strings.HasSuffix(lower, ".zip"):
 			// Portable bundle in the format every supported Windows version
@@ -1195,7 +1210,7 @@ func (a *App) emitDownloadProgress(name string, received, total int64, speed flo
 		percent = float64(received) / float64(total) * 100
 	}
 	a.invokeAsync(func() {
-		if !a.hasUI() || a.shouldQuit {
+		if !a.hasUI() || a.ShouldQuit() {
 			return
 		}
 		a.emitEvent("update:download_progress", map[string]interface{}{

@@ -224,6 +224,9 @@ func (a *App) DeleteProfileJSON(name string) (err error) {
 // RenameProfileJSON renames a stored profile and keeps the marker in sync.
 func (a *App) RenameProfileJSON(oldName string, newName string) (err error) {
 	defer recoverError(&err)
+	if err := validateProfileName(oldName); err != nil {
+		return err
+	}
 	newName = strings.TrimSpace(newName)
 	if err := validateProfileName(newName); err != nil {
 		return err
@@ -247,6 +250,9 @@ func (a *App) RenameProfileJSON(oldName string, newName string) (err error) {
 // DuplicateProfileJSON copies a stored profile under a new name.
 func (a *App) DuplicateProfileJSON(srcName string, dstName string) (err error) {
 	defer recoverError(&err)
+	if err := validateProfileName(srcName); err != nil {
+		return err
+	}
 	dstName = strings.TrimSpace(dstName)
 	if err := validateProfileName(dstName); err != nil {
 		return err
@@ -269,6 +275,9 @@ func (a *App) DuplicateProfileJSON(srcName string, dstName string) (err error) {
 func (a *App) SwitchProfileJSON(name string) (err error) {
 	defer recoverError(&err)
 	name = strings.TrimSpace(name)
+	if err := validateProfileName(name); err != nil {
+		return err
+	}
 	if _, statErr := os.Stat(a.profileDir(name)); statErr != nil {
 		return fmt.Errorf("profile %q does not exist", name)
 	}
@@ -329,6 +338,9 @@ func (a *App) SwitchProfileJSON(name string) (err error) {
 // ExportProfileJSON renders a profile as a portable bundle (pretty JSON).
 func (a *App) ExportProfileJSON(name string) (out string, err error) {
 	defer recoverError(&err)
+	if err := validateProfileName(name); err != nil {
+		return "", err
+	}
 	dir := a.profileDir(name)
 	if _, statErr := os.Stat(dir); statErr != nil {
 		return "", fmt.Errorf("profile %q does not exist", name)

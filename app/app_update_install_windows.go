@@ -37,7 +37,7 @@ func (a *App) installUpdateAsset(localPath, expectedSHA string) error {
 	if message := archiveInstallError(localPath); message != "" {
 		return fmt.Errorf("%s", message)
 	}
-	return a.launchInstaller(localPath)
+	return a.launchInstaller(localPath, expectedSHA)
 }
 
 func archiveInstallError(localPath string) string {
@@ -82,7 +82,20 @@ func (a *App) launchPortableUpdater(exe, packagePath, sha256 string) error {
 	return shellExecute("open", exe, params, dir)
 }
 
-func (a *App) launchInstaller(localPath string) error {
+func (a *App) launchInstaller(localPath, expectedSHA string) error {
+	// TOCTOU guard: the file was hashed by InstallUpdateAsset, but an
+	// attacker may swap it between that check and the elevated ShellExecute.
+	// Re-hash the exact path immediately before handing it to the OS shell.
+	if strings.TrimSpace(expectedSHA) == "" {
+		return fmt.Errorf("refusing to launch installer without an expected SHA-256")
+	}
+	sum, err := fileSHA256Hex(localPath)
+	if err != nil {
+		return fmt.Errorf("installer integrity re-check failed: %v", err)
+	}
+	if !strings.EqualFold(sum, strings.TrimSpace(expectedSHA)) {
+		return fmt.Errorf("installer changed before launch (sha256 mismatch), refusing to run")
+	}
 	a.appendLog("[update] Launching installer in normal UI mode: " + localPath)
 	return shellExecute("runas", localPath, "", filepath.Dir(localPath))
 }

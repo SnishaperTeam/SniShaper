@@ -74,6 +74,9 @@ func RecoverBrokenSingleInstance(uniqueID string) {
 	if findSingleInstanceWindow(className, windowName) != 0 {
 		return
 	}
+	if singleInstanceMutexExists(uniqueID) {
+		return
+	}
 
 	exePath, err := os.Executable()
 	if err != nil {

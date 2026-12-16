@@ -1390,7 +1390,32 @@ function Build-UpdaterPayload {
         return $false
     }
 
+    # A key-less updater.json silently disables manifest signature checks.
+    # Emit the public key from the environment (or derive it from the seed),
+    # and fail the build when signing is enabled but no key is available.
+    $pubKey = $env:UPDATER_PUBLIC_KEY
+    if ([string]::IsNullOrWhiteSpace($pubKey) -and -not [string]::IsNullOrWhiteSpace($env:UPDATER_ED25519_SEED)) {
+        $pubOut = Join-Path ([System.IO.Path]::GetTempPath()) 'snishaper-updater-public-key.txt'
+        & go run ./updater/signmanifest -pub-out $pubOut
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pubOut)) {
+            Write-Host "[BUILD] UPDATER FAILED: cannot derive public key from UPDATER_ED25519_SEED" -ForegroundColor Red
+            return $false
+        }
+        $pubKey = (Get-Content -LiteralPath $pubOut -Raw).Trim()
+    }
+    $signingEnabled = ($env:UPDATER_SIGNING_READY -eq 'true' -or -not [string]::IsNullOrWhiteSpace($env:UPDATER_ED25519_SEED))
+    if ($signingEnabled -and [string]::IsNullOrWhiteSpace($pubKey)) {
+        Write-Host "[BUILD] UPDATER FAILED: signing enabled but updater public key missing (set UPDATER_PUBLIC_KEY or UPDATER_ED25519_SEED)" -ForegroundColor Red
+        return $false
+    }
+    $manifestURL = $env:UPDATER_MANIFEST_URL
+    if ([string]::IsNullOrWhiteSpace($manifestURL)) {
+        $manifestURL = "https://github.com/SnishaperTeam/SniShaper/releases/latest/download/updater-manifest-$Arch.json"
+    }
+
     $config = [ordered]@{
+        manifest_url = $manifestURL
+        public_key = $pubKey
         arch = $Arch
         installer_pattern = '*Setup.exe'
         installer_name = ''

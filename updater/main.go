@@ -206,9 +206,14 @@ func scheduleUpdaterSelfUpdate(stage, baseDir string, l *Logger) {
 	l.Logf("updater self-replacement scheduled for next reboot")
 }
 
-// execute 校验并安装主程序已下载好的更新包。更新器自身不发起任何网络
-// 请求：下载、镜像选择、版本判断都由主程序完成。
+// execute 校验并安装主程序已下载好的更新包。更新包下载、镜像选择与版本
+// 判断由主程序完成；配置了 public_key 时更新器会下载并验证发布清单签名。
 func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string, l *Logger) error {
+	// Fail closed before any installer work: a configured public key must
+	// be backed by a valid manifest signature.
+	if err := verifySignedManifest(cfg, l); err != nil {
+		return fmt.Errorf("%w: manifest signature: %v", errIntegrity, err)
+	}
 	if o.resume == "" {
 		relocated, err := maybeRelocate(o, cfg, cfgPath, baseDir, l)
 		if err != nil {

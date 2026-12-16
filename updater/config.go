@@ -13,10 +13,12 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// Config 描述更新器的安装行为。更新器不下载任何内容，manifest/公钥/
-// 版本字段已全部移除，由主程序负责版本判断、下载与镜像选择。
+// Config 描述更新器的安装行为。主程序负责版本判断与更新包下载；更新器
+// 在安装前用公钥校验发布端清单的 Ed25519 签名（配置了 public_key 时）。
 type Config struct {
 	Arch               string   `json:"arch"`
+	ManifestURL        string   `json:"manifest_url"`
+	PublicKey          string   `json:"public_key"`
 	InstallerPattern   string   `json:"installer_pattern"`
 	InstallerName      string   `json:"installer_name"`
 	ProcessNames       []string `json:"process_names"`
@@ -68,6 +70,16 @@ func (c Config) validate() error {
 	}
 	if c.MaxExtractBytes <= 0 {
 		return fmt.Errorf("max_extract_bytes must be positive")
+	}
+	if strings.TrimSpace(c.PublicKey) != "" {
+		// Fail closed at startup: a placeholder/malformed key must never
+		// silently downgrade to unsigned operation.
+		if _, err := decodeEd25519PublicKey(c.PublicKey); err != nil {
+			return err
+		}
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(c.ManifestURL)), "https://") {
+			return fmt.Errorf("manifest_url must use https when public_key is set")
+		}
 	}
 	return nil
 }

@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -226,6 +227,9 @@ func (a *App) ImportRulesAsProfile(name string, content string) (ProfileInfo, er
 
 // RenameProfile renames a stored profile, keeping the active marker in sync.
 func (a *App) RenameProfile(oldName, newName string) error {
+	if err := validateProfileName(oldName); err != nil {
+		return err
+	}
 	if err := validateProfileName(newName); err != nil {
 		return err
 	}
@@ -248,6 +252,9 @@ func (a *App) RenameProfile(oldName, newName string) error {
 
 // DuplicateProfile copies an existing profile under a new name.
 func (a *App) DuplicateProfile(srcName, dstName string) error {
+	if err := validateProfileName(srcName); err != nil {
+		return err
+	}
 	if err := validateProfileName(dstName); err != nil {
 		return err
 	}
@@ -301,6 +308,9 @@ func (a *App) DeleteProfile(name string) error {
 // back so nothing is lost; the live files are replaced from the target
 // profile and both rule managers (app + core subprocess) reload.
 func (a *App) SwitchProfile(name string) error {
+	if err := validateProfileName(name); err != nil {
+		return err
+	}
 	dir := profileDir(name)
 	if _, err := os.Stat(dir); err != nil {
 		return fmt.Errorf("profile %q does not exist", name)
@@ -341,6 +351,16 @@ func (a *App) SwitchProfile(name string) error {
 	}
 	if port := a.ruleManager.GetListenPort(); port != "" {
 		_ = a.proxyServer.SetListenAddr(net.JoinHostPort(a.GetListenAddress(), port))
+	}
+
+	port := a.GetListenPort()
+	if configured := a.ruleManager.GetListenPort(); configured != "" {
+		if parsed, err := strconv.Atoi(configured); err == nil {
+			port = parsed
+		}
+	}
+	if a.IsManagedSystemProxy() {
+		_ = a.applySystemProxy(true, port)
 	}
 
 	writeActiveProfile(name)

@@ -25,7 +25,7 @@ func TestBuildUpdateApplyScriptQuotesPaths(t *testing.T) {
 	if !strings.Contains(script, "4242") {
 		t.Fatal("pid missing from apply script")
 	}
-	for _, want := range []string{"kill -0 4242", "cp -a", "--startup", "rm -rf"} {
+	for _, want := range []string{"kill -0 4242", "tar -cf", "tar -xf", "--startup", "rm -rf"} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("apply script missing %q", want)
 		}

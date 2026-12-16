@@ -11,5 +11,5 @@ import (
 // The standalone CLI binary is now a thin shell around the shared cliapp
 // dispatcher, which also backs the desktop binary's bundled CLI mode.
 func main() {
-	os.Exit(cliapp.Run(os.Args[1:], false))
+	os.Exit(cliapp.Run(os.Args[1:], true))
 }

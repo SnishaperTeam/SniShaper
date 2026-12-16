@@ -260,6 +260,9 @@ func (a *App) restartProxy() error {
 		if err := a.core.StartProxy(); err != nil {
 			return err
 		}
+		if a.IsManagedSystemProxy() {
+			_ = a.applySystemProxy(true, a.GetListenPort())
+		}
 		a.UpdateTrayMenu()
 		a.emitFrontendState()
 		return nil
@@ -271,6 +274,9 @@ func (a *App) restartProxy() error {
 	time.Sleep(100 * time.Millisecond)
 	if err := a.proxyServer.Start(); err != nil {
 		return err
+	}
+	if a.IsManagedSystemProxy() {
+		_ = a.applySystemProxy(true, a.GetListenPort())
 	}
 	a.UpdateTrayMenu()
 	a.emitFrontendState()
@@ -298,6 +304,9 @@ func (a *App) SetListenPort(port int) error {
 		if err := a.restartProxy(); err != nil {
 			a.appendLog("[error] Failed to restart proxy on new port: " + err.Error())
 			return err
+		}
+		if a.IsManagedSystemProxy() {
+			_ = a.applySystemProxy(true, port)
 		}
 	} else {
 		if a.core != nil {
@@ -1540,7 +1549,7 @@ func (a *App) OpenURL(rawURL string) {
 }
 
 func (a *App) QuitApp() {
-	a.shouldQuit = true
+	a.shouldQuit.Store(true)
 	a.shutdown()
 	a.closeMainWindow()
 	a.quitAppUI()

@@ -150,7 +150,7 @@ func (a *App) hasMainWindow() bool { return a.liveMainWindow() != nil }
 // state to the adapter a frontend installs instead.
 func (a *App) hasUI() bool { return a.hasMainWindow() }
 
-func (a *App) IsHibernated() bool { return a.mainWindow == nil && !a.shouldQuit }
+func (a *App) IsHibernated() bool { return a.mainWindow == nil && !a.ShouldQuit() }
 
 func (a *App) IsMainWindowVisible() bool {
 	w := a.liveMainWindow()
@@ -219,7 +219,7 @@ func (a *App) AttachMainWindowHandlers(w *application.WebviewWindow) {
 }
 
 func (a *App) handleWindowClosing(event *application.WindowEvent, w *application.WebviewWindow) {
-	if a.shouldQuit || a.mainWindow == nil {
+	if a.ShouldQuit() || a.mainWindow == nil {
 		// Quitting, or a teardown this app already owns (hibernate): let the
 		// runtime destroy the window.
 		return

@@ -31,7 +31,13 @@ const (
 	maxRPCTokenLen = 128
 )
 
-var coreRPCToken string
+var (
+	coreRPCToken string
+	// coreTokenErr is set when the RPC token could not be generated from a
+	// cryptographic source. A time-based fallback would be guessable while
+	// guarding an elevated core, so core startup fails closed instead.
+	coreTokenErr error
+)
 
 // tokenMatches 常数时间比较 RPC token：短路比较会把前缀匹配长度泄露给
 // 能反复探测固定 RPC 端口的本地进程。
@@ -41,11 +47,11 @@ func tokenMatches(token string) bool {
 
 func init() {
 	b := make([]byte, 16)
-	if _, err := rand.Read(b); err == nil {
-		coreRPCToken = hex.EncodeToString(b)
-	} else {
-		coreRPCToken = fmt.Sprintf("%d", time.Now().UnixNano())
+	if _, err := rand.Read(b); err != nil {
+		coreTokenErr = fmt.Errorf("failed to generate core RPC token: %w", err)
+		return
 	}
+	coreRPCToken = hex.EncodeToString(b)
 }
 
 type coreService struct {
@@ -275,6 +281,10 @@ func verifyHandshake(conn net.Conn) bool {
 
 // RunCoreMain starts the core RPC server. Called from main when --core flag is present.
 func RunCoreMain() error {
+	if coreTokenErr != nil {
+		return coreTokenErr
+	}
+
 	// The core hosts the proxy, and its stderr goes nowhere when the desktop app
 	// spawned it, so a fatal error would be lost: write crash reports to a file.
 	if execPath, err := os.Executable(); err == nil {

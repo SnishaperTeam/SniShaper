@@ -94,12 +94,16 @@ func (a *App) applySystemProxySync(enabled bool, port int, sync bool) error {
 			return nil
 		}
 	} else {
-		if !status.Enabled {
+		if !status.Enabled || !a.isManagedSystemProxy(status) {
 			a.systemProxyOpMu.Unlock()
 			if err := a.clearManagedSystemProxyMarker(); err != nil {
 				a.appendLog("[warn] Failed to clear managed system proxy marker: " + err.Error())
 			}
-			a.appendLog("[action] DisableSystemProxy skipped: already disabled")
+			if !status.Enabled {
+				a.appendLog("[action] DisableSystemProxy skipped: already disabled")
+			} else {
+				a.appendLog("[action] DisableSystemProxy skipped: system proxy is not managed by SniShaper")
+			}
 			a.UpdateTrayMenu()
 			a.emitFrontendState()
 			return nil
@@ -113,7 +117,7 @@ func (a *App) applySystemProxySync(enabled bool, port int, sync bool) error {
 		var err error
 		if enabled {
 			err = sysproxy.SetSystemProxy(true, expected)
-		} else {
+		} else if a.IsManagedSystemProxy() {
 			err = sysproxy.DisableSystemProxy()
 		}
 		if err != nil {
@@ -367,7 +371,7 @@ func (a *App) WindowClose() {
 }
 
 func (a *App) HandleWindowClose() {
-	if !a.shouldQuit && a.hasMainWindow() {
+	if !a.ShouldQuit() && a.hasMainWindow() {
 		if a.GetHibernateOnClose() {
 			a.HibernateMainWindow()
 			return

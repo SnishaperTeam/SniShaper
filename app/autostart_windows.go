@@ -371,13 +371,6 @@ func isProcessElevated() bool {
 	return token.IsElevated()
 }
 
-// cleanupLegacyRunValue removes the HKCU Run value written by older builds.
-// Without this an upgrade would start two instances at logon: the leftover
-// Run entry and the new task.
-func cleanupLegacyRunValue(valueName string) {
-	_ = deleteRegistryRunValue(valueName)
-}
-
 func utf16LEWithBOM(s string) []byte {
 	units := utf16.Encode([]rune(s))
 	buf := make([]byte, 0, 2+len(units)*2)

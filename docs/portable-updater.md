@@ -28,17 +28,17 @@
 ## 2. 架构与流程
 
 ```
+[主程序] 版本比较 -> 下载更新包 -> 官方 GitHub API 提供 SHA-256 -> 启动更新器传 -package/-sha256
 [更新器原进程] --自身位于安装目录--> 复制到 %TEMP% 并以 --resume state.json 重启为独立进程 --> 原进程退出
 [独立更新进程]
   1 读 updater.json + 本地版本（卸载项 DisplayVersion / Package.appxmanifest / version.txt）
-  2 HTTPS 取 manifest.json + manifest.json.sig，Ed25519 验签
-  3 版本比较（数值段 + 通道 alpha<beta<rc<stable + 预发布序号）
-  4 下载 zip 到临时目录（超时/重试/Range 续传/大小校验）
-  5 SHA-256 校验包 -> 内置 zip 解压 -> 定位 Inno setup.exe -> 校验其 SHA-256（可选 Authenticode）
-  6 MessageBox 提示保存数据 -> WM_CLOSE 礼貌关闭旧进程 -> 超时后询问强制结束
-  7 ShellExecuteExW runas 启动安装包（lpParameters 为空，正常向导 UI）-> WaitForSingleObject + GetExitCodeProcess
-  8 退出码判定 -> 读注册表核对版本 -> 清理临时目录 -> 按需重启应用
-  9 任何失败：日志 + 弹窗 + 保留临时目录，旧版本文件从未被更新器改动
+  2 配置了 public_key 时 HTTPS 取 manifest.json + manifest.json.sig，Ed25519 验签（缺失/不符即终止）；为空时仅记 WARNING
+  3 校验主程序传来的更新包 SHA-256（防镜像篡改）
+  4 内置 zip 解压 -> 定位 Inno setup.exe -> 可选 Authenticode 校验
+  5 MessageBox 提示保存数据 -> WM_CLOSE 礼貌关闭旧进程 -> 超时后询问强制结束
+  6 ShellExecuteExW runas 启动安装包（lpParameters 为空，正常向导 UI）-> WaitForSingleObject + GetExitCodeProcess
+  7 退出码判定 -> 读注册表核对版本 -> 清理临时目录 -> 按需重启应用
+  8 任何失败：日志 + 弹窗 + 保留临时目录，旧版本文件从未被更新器改动
 ```
 
 状态与日志位置优先序：更新器同目录（`updater.json`、`updater.log`、`updater-work-*`）→ `%TEMP%\snishaper-updater\`。
@@ -48,16 +48,16 @@
 | 文件 | 职责 |
 | --- | --- |
 | `updater/main.go` | 流程编排、CLI 参数、工作目录、自我迁移、失败分类与退出码 |
-| `updater/config.go` | 配置/清单结构、卸载项读取（HKLM/HKCU × 32/64 视图）、本地版本、版本比较、续跑状态 |
-| `updater/download.go` | 内置 HTTPS 客户端、TLS/连接/响应超时、镜像回退、指数退避重试、`.part` + `Range` 断点续传 |
-| `updater/verify.go` | SHA-256、Ed25519 清单签名、WinVerifyTrust Authenticode（可选） |
+| `updater/config.go` | 配置（含 `public_key` / `manifest_url`）、卸载项读取（HKLM/HKCU × 32/64 视图）、续跑状态 |
+| `app/app_update.go` | 主程序侧版本比较、HTTPS 下载与官方 API SHA-256 校验（更新器不下载更新包） |
+| `updater/verify.go` | 清单下载与 Ed25519 验签、包 SHA-256、WinVerifyTrust Authenticode（可选） |
 | `updater/zip.go` | 内置 zip 解压、绝对路径/盘符/`..`/反斜杠穿越/符号链接/解压炸弹/条目数防护、安装包定位与 PE 头校验 |
 | `updater/winapi.go` | MessageBox、进程快照与路径核对、WM_CLOSE、TerminateProcess、ShellExecuteEx runas、等待与退出码、延迟替换 |
 | `updater/log.go` | 同目录/临时目录追加日志，每次写盘 `Sync` |
 | `updater/main_stub.go` | 非 Windows 占位，保证 `go build ./...` 在 Linux 也有可编译目标 |
 | `updater/*_test.go` | 版本比较、签名、zip 穿越/限额、安装包定位单测 |
 
-CLI：`-config <path>`、`-resume <state.json>`（内部用）、`-check-only`、`-force`。
+CLI：`-config <path>`、`-package <更新包>`、`-sha256 <期望摘要>`（后两者由主程序传入）、`-resume <state.json>`（内部用）。
 
 ## 4. 关键代码示例
 
@@ -190,7 +190,7 @@ if size := int64(f.UncompressedSize64); size < 0 || total+size > maxBytes {
 if !ed25519.Verify(pub, body, sig) { return fmt.Errorf("manifest signature verification failed") }
 ```
 
-签名覆盖 `manifest.json` 的原始字节，签名文件 `manifest.json.sig`（base64 文本或裸 64 字节）。公钥是 `updater.json` 中 base64 的 32 字节 raw Ed25519 公钥。**强制要求**：`public_key` 非空时必须同时下载并验证 `.sig`，否则拒绝更新；为空时只记 WARNING（开发调试用）。包与安装包各自再做 SHA-256 校验；`verify_authenticode=true` 时额外用 `WinVerifyTrust(WTD_UI_NONE)` 校验 setup.exe 的 Authenticode 签名。
+签名覆盖 `manifest.json` 的原始字节，签名文件 `manifest.json.sig`（base64 文本或裸 64 字节）。公钥是 `updater.json` 中 base64 的 32 字节 raw Ed25519 公钥。**强制要求**：`public_key` 非空时必须同时下载并验证 `.sig`，否则拒绝更新；为空时只记 WARNING（开发调试用）。验签在启动安装包之前完成；清单内容不用于挑选更新包（更新包由主程序下载并通过 `-sha256` 固定），签名失败即终止安装。包自身再做 SHA-256 校验；`verify_authenticode=true` 时额外用 `WinVerifyTrust(WTD_UI_NONE)` 校验 setup.exe 的 Authenticode 签名（启用全链吊销检查）。
 
 ### 4.5 自我占用处理（`updater/main.go`）
 
@@ -220,19 +220,19 @@ func maybeRelocate(cfg Config, cfgPath, baseDir string, l *Logger) (bool, error)
 
 ## 5. 配置与发布清单
 
-`updater/updater.example.json`、`updater/manifest.example.json` 是完整样例。要点：
+`updater/updater.example.json`、`updater/manifest.example.json` 是样例。`loadConfig` 忽略未识别的键；`mirror_urls` / `channel` / `local_version` / `http_timeout_minutes` / `max_retries` 是旧版遗留字段（下载与版本判断已移至主程序）。要点：
 
 | 字段 | 说明 |
 | --- | --- |
-| `manifest_url` | 必须 `https://`；`.sig` 从同 URL 加后缀取 |
-| `mirrors` / `mirror_urls` | 镜像前缀（如 `https://gh-proxy.org/`），原站失败后依次重试 |
-| `public_key` | 32 字节 raw Ed25519 公钥的 base64 |
+| `manifest_url` | 配置了 `public_key` 时必须为 `https://`；`.sig` 从同 URL 加后缀取 |
+| `public_key` | 32 字节 raw Ed25519 公钥的 base64；为空时只记 WARNING，不验签 |
+| `arch` | `auto` 时按运行时 GOARCH 解析 |
 | `app_id` | 必须与 `.iss` 的 `AppId` 完全一致；x64/x86/arm64 的 GUID 在 CI 里不同，按架构填 |
 | `installer_pattern` / `installer_name` | 定位安装包；清单里的 `installer.name` 优先 |
 | `process_names` | 需关闭的进程名，默认 `snishaper.exe` |
-| `local_version` | `auto` 时按 卸载项 DisplayVersion → `Package.appxmanifest` → `version.txt` → `0.0.0.0` |
 | `verify_authenticode` | CI 未给 setup.exe 做 Authenticode 签名时保持 `false` |
 | `restart_after_install` | 默认 `false`；Inno `[Run]` 的 postinstall 已提供启动勾选，避免重复启动 |
+| `max_extract_bytes` | zip 解压上限，默认 1 GiB |
 
 发布端已接入 CI（`release.yml` 的 `build-windows` 任务）：
 
