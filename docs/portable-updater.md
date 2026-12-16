@@ -234,7 +234,7 @@ func maybeRelocate(cfg Config, cfgPath, baseDir string, l *Logger) (bool, error)
 | `verify_authenticode` | CI 未给 setup.exe 做 Authenticode 签名时保持 `false` |
 | `restart_after_install` | 默认 `false`；Inno `[Run]` 的 postinstall 已提供启动勾选，避免重复启动 |
 
-发布端已接入 CI（`_release_pipeline.yml` 的 `build-windows` 任务）：
+发布端已接入 CI（`release.yml` 的 `build-windows` 任务）：
 
 1. 用 Inno Setup 6/7 编译 `Snishaper-<version>-<arch>Setup.exe`。
 2. `Build portable updater` 编译三架构 `SniShaperUpdater.exe` 到 `build/bin/updater/Windows/<arch>/`。
@@ -358,7 +358,7 @@ go vet ./updater/...
 go build -trimpath -ldflags "-s -w" -o build/bin/updater/Windows/x64/SniShaperUpdater.exe ./updater
 ```
 
-CI 侧由 `_release_pipeline.yml` 的 `build-windows` 任务负责三架构编译、更新包打包、清单生成与可选 Ed25519 签名；发布阶段把新资产（更新器 exe、更新包 zip、清单、签名、公钥）加入资产表、上传 pattern 与下载校验，asset 表新增对应用途说明。
+CI 侧由 `release.yml` 的 `build-windows` 任务负责三架构编译、更新包打包、清单生成与可选 Ed25519 签名；发布阶段把新资产（更新器 exe、更新包 zip、清单、签名、公钥）加入资产表、上传 pattern 与下载校验，asset 表新增对应用途说明。
 
 ### 8.1 GUI 内置更新路径（无 cmd / pwsh / tar / 7z）
 

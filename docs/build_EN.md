@@ -229,7 +229,7 @@ Build outputs:
 Dual-platform CI pipelines:
 
 - **`build.yml`**: Triggered on every push / PR. Builds Windows on `windows-2025` and Linux on `ubuntu-24.04`, then runs compilation and a binary smoke test.
-- **`_release_pipeline.yml`**: Release pipeline. The Windows runner produces the MSIX and `snishaper-windows-amd64.zip` portable archive, the Ubuntu runner produces `snishaper-linux-amd64.tar.gz`, and finally the Windows runner merges both platform artifacts and creates the GitHub Release. Release notes are generated first by a local Ollama instance on the runner (default `qwen3.5:2b`); when Ollama is unavailable, it falls back to a categorized commit list.
+- **`release.yml`**: Single release pipeline covering the release / beta / alpha / rc channels. Select `channel` when triggering manually; pushing a `v*` tag triggers the stable release. The Windows runner produces the MSIX and `snishaper-windows-amd64.zip` portable archive, the Ubuntu runner produces `snishaper-linux-amd64.tar.gz`, and finally the Windows runner merges both platform artifacts and creates the GitHub Release. Release notes are summarized by an LLM (external API or a local Ollama instance on the runner, default `qwen3.5:2b`); when neither is available, it falls back to a categorized commit list.
 
 ---
 

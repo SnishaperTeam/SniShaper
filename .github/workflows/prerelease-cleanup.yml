@@ -19,7 +19,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Same rules as the post-publish step in _release_pipeline.yml:
+      # Same rules as the post-publish step in release.yml:
       # prereleases below the latest stable release are deleted, and per
       # base version only the newest two prereleases survive. Git tags
       # are kept; stable releases and drafts are never touched.

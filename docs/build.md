@@ -259,7 +259,7 @@ Windows 与 Linux 构建均从此文件读取版本信息，并通过 ldflags �
 双平台 CI 流水线：
 
 - **`build.yml`**：每次 push / PR 触发，在 `windows-2025` 上构建 Windows、在 `ubuntu-24.04` 上构建 Linux，并执行编译与二进制冒烟验证。
-- **`_release_pipeline.yml`**：发布流水线。Windows runner 产出 MSIX 与 `snishaper-windows-amd64.zip` 便携包，Ubuntu runner 产出 `snishaper-linux-amd64.tar.gz`，最后在 Windows runner 合并两个平台的产物并创建 GitHub Release。Release notes 优先由 runner 本地 Ollama（默认 `qwen3.5:2b`）生成摘要；Ollama 不可用时降级为分类 commit 列表。
+- **`release.yml`**：单一发布流水线，覆盖 release / beta / alpha / rc 四个频道。手动触发时在 `channel` 中选择频道；推送 `v*` tag 触发正式版。Windows runner 产出 MSIX 与 `snishaper-windows-amd64.zip` 便携包，Ubuntu runner 产出 `snishaper-linux-amd64.tar.gz`，最后在 Windows runner 合并两个平台的产物并创建 GitHub Release。Release notes 优先由 LLM 生成摘要（外部 API 或 runner 本地 Ollama，默认 `qwen3.5:2b`）；两者都不可用时降级为分类 commit 列表。
 
 ---
 

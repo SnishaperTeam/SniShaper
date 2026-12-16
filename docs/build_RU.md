@@ -229,7 +229,7 @@ cd SniShaper
 Кроссплатформенные CI-конвейеры:
 
 - **`build.yml`**: запускается при каждом push / PR. Собирает Windows на `windows-2025` и Linux на `ubuntu-24.04`, затем выполняет компиляцию и smoke-тест бинарного файла.
-- **`_release_pipeline.yml`**: конвейер релиза. Windows-runner создаёт MSIX и портативный архив `snishaper-windows-amd64.zip`, Ubuntu-runner создаёт `snishaper-linux-amd64.tar.gz`, и в конце Windows-runner объединяет артефакты обеих платформ и создаёт GitHub Release. Release notes сначала генерируются локальным экземпляром Ollama на runner (по умолчанию `qwen3.5:2b`); если Ollama недоступна, используется классифицированный список коммитов.
+- **`release.yml`**: единый конвейер релиза для каналов release / beta / alpha / rc. При ручном запуске выберите `channel`; отправка тега `v*` запускает стабильный релиз. Windows-runner создаёт MSIX и портативный архив `snishaper-windows-amd64.zip`, Ubuntu-runner создаёт `snishaper-linux-amd64.tar.gz`, и в конце Windows-runner объединяет артефакты обеих платформ и создаёт GitHub Release. Release notes генерируются LLM (внешний API или локальный экземпляр Ollama на runner, по умолчанию `qwen3.5:2b`); если ни один из них недоступен, используется классифицированный список коммитов.
 
 ---
 
