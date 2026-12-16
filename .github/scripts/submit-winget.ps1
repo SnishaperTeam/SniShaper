@@ -11,6 +11,10 @@ param(
     # user -> <login>/winget-pkgs).
     [string]$ForkRepo = '',
 
+    # Public URL of the product privacy policy (repository policy 1.5.1).
+    # Empty = WINGET_PRIVACY_URL env, then the canonical docs/PRIVACY.md URL.
+    [string]$PrivacyUrl = '',
+
     [switch]$DryRun
 )
 
@@ -33,6 +37,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $Upstream = 'microsoft/winget-pkgs'
 $Archs = @('x64', 'x86', 'arm64')
+# Stable, version-independent URL to the published privacy policy. Policy
+# 1.5.1 requires this exact URL in the defaultLocale manifest.
+$CanonicalPrivacyUrl = 'https://github.com/SnishaperTeam/SniShaper/blob/main/docs/PRIVACY.md'
+if (-not $PrivacyUrl) { $PrivacyUrl = $CanonicalPrivacyUrl }
 # Stable Inno Setup AppIds, one per architecture (create-inno-installer.ps1).
 $ProductCodes = @{
     'x64'   = '{3F2E4DA1-5C8B-4ECD-BDC4-426A5965F8D4}_is1'
@@ -97,6 +105,19 @@ function Get-ExpectedFork {
     param([object]$Actor)
     if ($Actor.type -eq 'Bot' -or $Actor.login -like '*[bot]') { return 'SnishaperTeam/winget-pkgs' }
     return "$($Actor.login)/winget-pkgs"
+}
+
+function Test-PolicyUrl {
+    # Fail the submission early if the policy is not publicly reachable, so
+    # CI never opens/refreshes a PR that will be rejected by policy 1.5.1.
+    param([string]$Url)
+    if (-not $Url -or $Url -notmatch '^https://') { return $false }
+    try {
+        $response = Invoke-WebRequest -Uri $Url -Method Head -MaximumRedirection 5 `
+            -TimeoutSec 30 -SkipHttpErrorCheck
+        return ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 400)
+    }
+    catch { return $false }
 }
 
 function Build-Manifests {
@@ -195,9 +216,11 @@ function Build-Manifests {
             # plain scalar.
             "ShortDescription: '$($loc.Short.Replace("'", "''"))'",
             "Description: '$($loc.Long.Replace("'", "''"))'",
-            "Moniker: $($sharedLocale.Moniker)",
-            'Tags:'
+            "Moniker: $($sharedLocale.Moniker)"
         )
+        # Policy 1.5.1: the defaultLocale manifest must carry PrivacyUrl.
+        if ($loc.Type -eq 'defaultLocale') { $lines += "PrivacyUrl: $PrivacyUrl" }
+        $lines += 'Tags:'
         foreach ($t in $sharedLocale.Tags) { $lines += "- $t" }
         $lines += @("ReleaseNotesUrl: $($sharedLocale.ReleaseNotesUrl)", "ManifestType: $($loc.Type)", 'ManifestVersion: 1.12.0')
         $manifests["$base/$PackageId.locale.$($loc.Locale).yaml"] = ($lines -join "`n") + "`n"
@@ -248,6 +271,7 @@ function Build-PrBody {
         "- **License:** [AGPL-3.0-or-later]($repoUrl/blob/main/LICENSE)",
         "- **Locales:** ``en-US`` (default), ``zh-CN``, ``ru-RU``",
         "- **Homepage / source:** $repoUrl",
+        "- **Privacy policy:** $PrivacyUrl",
         "- **Contact:** SniShaper@proton.me",
         '',
         '### Installers',
@@ -268,6 +292,8 @@ function Build-PrBody {
         '  release assets.',
         '- Locales: the default locale is ``en-US``; localized ``zh-CN`` and ``ru-RU`` locale',
         '  manifests are included.',
+        '- The ``en-US`` default locale manifest includes ``PrivacyUrl`` pointing to the',
+        '  published privacy policy, per Windows Package Manager policy 1.5.1.',
         '- The branch carries only the ``' + $Version + '`` manifests; superseded pre-merge',
         '  versions were removed so the PR holds exactly one version directory.'
     )
@@ -467,11 +493,19 @@ $manifests = Build-Manifests -Version $version -ReleaseDate $releaseDate -Instal
 $prTitle = if ($isNewPackage) { "New package: $PackageId version $version" } else { "$PackageId version $version" }
 $prBody = Build-PrBody -Version $version -Installers $installers -IsNewPackage:$isNewPackage
 
+# Preflight: a dead privacy policy URL would fail review under policy 1.5.1.
+if (-not (Test-PolicyUrl -Url $PrivacyUrl)) {
+    Write-Host "::error::privacy policy URL is not publicly reachable: $PrivacyUrl (set WINGET_PRIVACY_URL to override)"
+    exit 1
+}
+Write-Host "::notice::privacy policy URL reachable: $PrivacyUrl"
+
 if ($DryRun) {
     Write-Host "::group::plan"
     Write-Host "identity: $($actor.login) ($($actor.type))"
     Write-Host "fork:     $ForkRepo"
     Write-Host "version:  $version (release $Tag, published $releaseDate)"
+    Write-Host "privacy:  $PrivacyUrl"
     Write-Host "title:    $prTitle"
     if ($reusable) { Write-Host "reuse:    PR #$($reusable.number) branch $($reusable.head.ref)" }
     else { Write-Host 'reuse:    none; a new branch and PR will be created' }

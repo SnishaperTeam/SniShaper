@@ -2235,7 +2235,8 @@ jobs:
   # published, submit (or refresh) the winget manifest PR. The script
   # prefers the policy bot app token (org fork SnishaperTeam/winget-pkgs)
   # and falls back to the FORK_SYNC_TOKEN PAT (dongle-china fork); see
-  # .github/scripts/submit-winget.ps1.
+  # .github/scripts/submit-winget.ps1. The en-US default locale manifest
+  # carries PrivacyUrl (repository policy 1.5.1), validated before submit.
   # ------------------------------------------------------------------
   winget:
     name: Winget submission
@@ -2266,6 +2267,9 @@ jobs:
         env:
           WINGET_APP_TOKEN: ${{ steps.bot.outputs.token }}
           WINGET_USER_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          # Override via repository variable when the policy URL moves; the
+          # script falls back to docs/PRIVACY.md on main when this is empty.
+          WINGET_PRIVACY_URL: ${{ vars.WINGET_PRIVACY_URL }}
         run: |
           $ErrorActionPreference = 'Stop'
           & .github/scripts/submit-winget.ps1 -Tag "${{ needs.check.outputs.tag }}"
