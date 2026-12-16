@@ -180,13 +180,18 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
         data.upstream = '';
       }
       data.cert_verify = normalizeCertVerify(data.cert_verify);
-      data.upstreams = Array.isArray(data.upstreams) ? data.upstreams : [];
+      const upstreams = Array.isArray(data.upstreams) ? data.upstreams.map(String) : [];
+      const legacy = String(data.upstream || '').trim();
+      if (legacy && legacy.toUpperCase() !== 'DIRECT' && !upstreams.includes(legacy)) {
+        upstreams.unshift(legacy);
+      }
+      data.upstreams = upstreams;
       data.nat64_enabled = Boolean(data.nat64_enabled);
       data.nat64_profile_id = String(data.nat64_profile_id || '');
       data.ip_pool = String(data.ip_pool || '');
       data.process = String(data.process || '');
       setFormData(data);
-      setUpstreamsText((data.upstreams || []).join('\n'));
+      setUpstreamsText(upstreams.join('\n'));
       setFrag(fragFromBackend(data.frag));
       setQuic(quicFromBackend(data.quic));
       setDomainFilter('');
@@ -215,9 +220,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     const payload = {
       ...formData,
       cert_verify: normalizeCertVerify(formData.cert_verify),
-      upstream: String(formData.upstream || '').trim().toUpperCase() === 'DIRECT'
-        ? ''
-        : String(formData.upstream || '').trim(),
+      upstream: '',
       upstreams: splitListInput(upstreamsText),
       frag: currentMode === 'tls-rf' ? buildFragPayload() : null,
       quic: buildQuicPayload()
@@ -494,17 +497,6 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       {showAdvanced && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 1 }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.upstream')}</Typography>
-              <TextField
-                type="text"
-                size="small"
-                value={formData.upstream}
-                onChange={(e) => setFormData({ ...formData, upstream: e.target.value })}
-                placeholder={t('rules.form.upstream_placeholder')}
-                sx={inputSx}
-              />
-            </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <Typography variant="caption" sx={sectionLabelSx}>{t('rules.form.dns_policy')}</Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
