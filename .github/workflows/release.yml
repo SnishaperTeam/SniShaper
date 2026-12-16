@@ -39,9 +39,9 @@ env:
   GOPROXY: https://proxy.golang.org,direct
   # Normalized release parameters. `inputs` is empty for tag pushes, so the
   # channel falls back to stable and the tag override comes from the ref.
-  REL_CHANNEL: ${{ inputs.channel || 'release' }}
-  REL_MSIX_VERSION: ${{ inputs.msix_version || '' }}
-  REL_VERSION_SUFFIX: ${{ inputs.version_suffix || '' }}
+  REL_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }}
+  REL_MSIX_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.msix_version || '' }}
+  REL_VERSION_SUFFIX: ${{ github.event_name == 'workflow_dispatch' && inputs.version_suffix || '' }}
   REL_TAG_OVERRIDE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
   REL_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.channel != 'release' && 'true' || 'false' }}
 
@@ -278,7 +278,7 @@ jobs:
   # without third-party tools, which is what the in-app updater relies on.
   # ------------------------------------------------------------------
   build-windows:
-    name: Build Windows (${{ env.REL_CHANNEL }})
+    name: Build Windows (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: windows-2025
@@ -830,7 +830,7 @@ jobs:
   # Linux build (ubuntu-26.04): portable tar.gz via build.sh.
   # ------------------------------------------------------------------
   build-linux:
-    name: Build Linux/${{ matrix.arch }} (${{ env.REL_CHANNEL }})
+    name: Build Linux/${{ matrix.arch }} (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: ${{ matrix.runner }}
@@ -1035,7 +1035,7 @@ jobs:
   # all seven targets on a single runner.
   # ------------------------------------------------------------------
   build-macos:
-    name: Build macOS/${{ matrix.arch }} (${{ env.REL_CHANNEL }})
+    name: Build macOS/${{ matrix.arch }} (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: ${{ matrix.runner }}
@@ -1171,7 +1171,7 @@ jobs:
   # installs.
   # ------------------------------------------------------------------
   build-android:
-    name: Build Android APK (${{ env.REL_CHANNEL }})
+    name: Build Android APK (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -1338,7 +1338,7 @@ jobs:
   # continues); deb/rpm are hard requirements.
   # ------------------------------------------------------------------
   build-linux-packages:
-    name: Build Linux packages/${{ matrix.arch }} (${{ env.REL_CHANNEL }})
+    name: Build Linux packages/${{ matrix.arch }} (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: ${{ matrix.runner }}
@@ -1491,7 +1491,7 @@ jobs:
   # release notes via Ollama, and create the GitHub release.
   # ------------------------------------------------------------------
   publish:
-    name: Publish Release (${{ env.REL_CHANNEL }})
+    name: Publish Release (${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'release' }})
     needs: [check, build-windows, build-linux, build-macos, build-android, build-linux-packages]
     if: needs.check.outputs.skip != 'true'
     runs-on: windows-2025
