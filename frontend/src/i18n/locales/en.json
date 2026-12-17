@@ -721,7 +721,11 @@
       "remove_invalid_done": "Removed {count} invalid IPs from pool {name}",
       "stats_title": "Health (backend order)",
       "stats_empty": "No health data yet",
-      "failures": "{count} failures"
+      "failures": "{count} failures",
+      "copy_label": "Copy raw entry",
+      "copy_aria": "Copy raw entry for {address}",
+      "copy_success": "Raw entry copied to clipboard",
+      "copy_failed": "Failed to copy raw entry"
     },
     "logs": {
       "title": "Log Files",

@@ -721,7 +721,11 @@
       "remove_invalid_done": "优选池 {name} 已移除 {count} 个失效 IP",
       "stats_title": "健康状态（按后端顺序）",
       "stats_empty": "暂无检测数据",
-      "failures": "{count} 次失败"
+      "failures": "{count} 次失败",
+      "copy_label": "复制原始条目",
+      "copy_aria": "复制 {address} 的原始条目",
+      "copy_success": "已复制原始条目到剪贴板",
+      "copy_failed": "复制失败"
     },
     "logs": {
       "title": "日志文件",

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert, Download, FolderOpen, RefreshCcw, Monitor, Anchor,
-  Cpu, Globe, BellRing, Activity, Bolt, Delete,
+  Cpu, Globe, BellRing, Activity, Bolt, Delete, Copy,
   AlertCircle, Sun, Moon, Wifi, FileText, Settings as SettingsIcon,
 } from '../lib/icons';
 import {
@@ -388,6 +388,39 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     } catch (err: any) {
       toast.error(t('common.failed'), String(err));
     }
+  };
+
+  // 复制健康条目的完整原始配置（host:port#remark），issue #256。
+  // 部分 webview 没有 Clipboard API 或会拒绝写入，回退到一次有界的 execCommand 复制。
+  const copyStatEntry = async (text: string) => {
+    const legacyCopy = (): boolean => {
+      const input = document.createElement('textarea');
+      input.value = text;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.top = '-1000px';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      try {
+        input.select();
+        input.setSelectionRange(0, text.length);
+        return document.execCommand('copy');
+      } finally {
+        document.body.removeChild(input);
+      }
+    };
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        /* fall through to the bounded fallback */
+      }
+    }
+    if (!copied) copied = legacyCopy();
+    if (copied) toast.success(t('settings.ip_pools.copy_success'));
+    else toast.error(t('settings.ip_pools.copy_failed'));
   };
 
   const reloadCriticalData = useCallback(async () => {
@@ -1534,6 +1567,16 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                             <Chip size="small" variant="outlined" color={ok ? 'success' : 'error'}
                               label={stat.latency ? `${Math.round(latency)}ms` : '---'}
                               sx={{ height: 20, fontSize: 10, flexShrink: 0 }} />
+                            <Button size="small" variant="text"
+                              sx={{ minWidth: 0, px: 0.5, flexShrink: 0 }}
+                              title={t('settings.ip_pools.copy_label')}
+                              aria-label={t('settings.ip_pools.copy_aria', { address })}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void copyStatEntry(matched ? String(matched) : address);
+                              }}>
+                              <Copy size={14} />
+                            </Button>
                           </Box>
                         );
                       })}
