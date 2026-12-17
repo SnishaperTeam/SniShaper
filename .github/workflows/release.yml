@@ -287,6 +287,12 @@ jobs:
     env:
       MSIX_PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
       MSIX_PFX_BASE64: ${{ secrets.MSIX_PFX_BASE64 }}
+      # Long-lived Authenticode certificate, generated once offline and
+      # restored from secrets only. Never generate a fresh key here: the
+      # public key published in release notes must stay verifiable across
+      # every build.
+      CODE_SIGN_PFX_BASE64: ${{ secrets.CODE_SIGN_PFX_BASE64 }}
+      CODE_SIGN_PFX_PASSWORD: ${{ secrets.CODE_SIGN_PFX_PASSWORD }}
       UPDATER_SIGNING_READY: ${{ secrets.UPDATER_ED25519_SEED != '' }}
       UPDATER_ED25519_SEED: ${{ secrets.UPDATER_ED25519_SEED }}
     steps:
@@ -437,6 +443,26 @@ jobs:
             Write-Host "::warning::MSIX_PFX_BASE64 not set; an ephemeral certificate will be generated for signing"
           }
 
+      - name: Restore code signing certificate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # This certificate is generated ONCE offline and distributed to CI
+          # only via secrets. Its public half is committed at
+          # build/cert/code-signing-public.pem and shown in every release
+          # note. Generating a throwaway key in CI would make that published
+          # public key useless, so a missing secret is a hard failure.
+          if (-not $env:CODE_SIGN_PFX_BASE64 -or -not $env:CODE_SIGN_PFX_PASSWORD) {
+            Write-Host "::error::CODE_SIGN_PFX_BASE64 / CODE_SIGN_PFX_PASSWORD secrets are required to sign distributed executables"
+            exit 1
+          }
+          $dir = Join-Path $env:GITHUB_WORKSPACE 'build/cert/private'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $pfx = Join-Path $dir 'code-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODE_SIGN_PFX_BASE64))
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $env:CODE_SIGN_PFX_PASSWORD)
+          Write-Host "::notice::code signing certificate restored: $($cert.Subject) (SHA1 $($cert.Thumbprint))"
+
       - name: Inject release metadata into manifest
         shell: pwsh
         run: |
@@ -474,6 +500,25 @@ jobs:
             exit 1
           }
           Write-Host "::notice::Package ready: $($msix.FullName)"
+
+      - name: Sign Windows GUI and updater executables
+        shell: pwsh
+        env:
+          CODE_SIGN_PFX_PASSWORD: ${{ secrets.CODE_SIGN_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $script = Join-Path $root '.github/scripts/sign-binaries.ps1'
+          $pfx = Join-Path $root 'build/cert/private/code-signing.pfx'
+          $targets = @()
+          # Signed before any zip/installer packaging so the signed bytes
+          # are what ships in every downstream archive.
+          foreach ($arch in @('x64', 'x86', 'arm64')) {
+            $targets += Join-Path $root "build/bin/gui/Windows/$arch/snishaper.exe"
+            $targets += Join-Path $root "build/bin/updater/Windows/$arch/SniShaperUpdater.exe"
+          }
+          & $script -PfxPath $pfx -PfxPassword $env:CODE_SIGN_PFX_PASSWORD -Targets $targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Create unsigned MSIX (Partner Center)
         shell: pwsh
@@ -680,6 +725,29 @@ jobs:
             Write-Host "::error::CLI smoke version empty"
             exit 1
           }
+
+      - name: Sign Windows CLI and installer executables
+        shell: pwsh
+        env:
+          CODE_SIGN_PFX_PASSWORD: ${{ secrets.CODE_SIGN_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $script = Join-Path $root '.github/scripts/sign-binaries.ps1'
+          $pfx = Join-Path $root 'build/cert/private/code-signing.pfx'
+          $targets = @()
+          foreach ($arch in @('x64', 'x86', 'arm64')) {
+            $targets += Join-Path $root "build/bin/cli/Windows/$arch/snishaper.exe"
+          }
+          # Inno Setup produces one *Setup.exe per architecture under installer/.
+          $setups = Get-ChildItem -Path (Join-Path $root 'installer') -File -Filter '*Setup.exe' -ErrorAction SilentlyContinue
+          if (-not $setups) {
+            Write-Host "::error::no Inno Setup installer found to sign"
+            exit 1
+          }
+          $targets += $setups.FullName
+          & $script -PfxPath $pfx -PfxPassword $env:CODE_SIGN_PFX_PASSWORD -Targets $targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Stage Windows artifacts
         shell: pwsh
@@ -1520,6 +1588,23 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The public certificate is committed (private key is not) so every
+      # release can ship it for users to trust the Authenticode signatures
+      # and verify the SHA-256 fingerprint printed in the release notes.
+      - name: Stage code signing public certificate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:GITHUB_WORKSPACE 'build/cert/code-signing-public.pem'
+          if (-not (Test-Path -LiteralPath $src)) {
+            Write-Host "::error::code signing public certificate missing: $src"
+            exit 1
+          }
+          $dst = Join-Path $env:GITHUB_WORKSPACE 'staging'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          Copy-Item -LiteralPath $src -Destination $dst -Force
+          Write-Host "::notice::staged code-signing-public.pem"
+
       - name: Download Windows artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1733,6 +1818,17 @@ jobs:
           Write-Host "::notice::Release notes written to $notesPath"
           Copy-Item $notesPath (Join-Path $env:GITHUB_WORKSPACE 'staging\RELEASE_NOTES.md') -Force
 
+      - name: Append code signing section to release notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $script = Join-Path $root '.github/scripts/append-code-signing-notes.ps1'
+          $cert = Join-Path $root 'build/cert/code-signing-public.pem'
+          $notes = Join-Path $root 'staging\RELEASE_NOTES.md'
+          & $script -CertPath $cert -NotesPath $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
@@ -1853,6 +1949,9 @@ jobs:
                 '^updater-public-key\.txt$' {
                     return 'Base64 Ed25519 public key for verifying updater manifests (set as public_key in updater.json)'
                 }
+                '^code-signing-public\.pem$' {
+                    return 'Authenticode code signing public certificate (PEM): import to trust all signed Windows executables; SHA-256 fingerprint is listed in Binary Signatures above'
+                }
                 '\.sha256$' {
                     return 'SHA-256 checksum sidecar for the matching asset (sha256sum -c)'
                 }
@@ -1882,6 +1981,7 @@ jobs:
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'updater-manifest-*.json' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'updater-manifest-*.json.sig' -ErrorAction SilentlyContinue | Sort-Object Name
           $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'updater-public-key.txt' -ErrorAction SilentlyContinue
+          $ordered += Get-ChildItem -Path $assetsDir -File -Filter 'code-signing-public.pem' -ErrorAction SilentlyContinue
 
           $listed = @{}
           foreach ($file in $ordered) {
@@ -1956,6 +2056,7 @@ jobs:
             (Join-Path $assetsDir 'snishaper-*-windows-*-update.zip'),
             (Join-Path $assetsDir 'updater-manifest-*.json*'),
             (Join-Path $assetsDir 'updater-public-key.txt'),
+            (Join-Path $assetsDir 'code-signing-public.pem'),
             (Join-Path $assetsDir '*.sha256')
           )
           $matched = @()

@@ -114,6 +114,10 @@ AGENTS.md
 # Development certificate
 devcert.pfx
 
+# Code signing private key material (public cert in build/cert/ is committed)
+build/cert/private/
+*.pfx
+
 # refactor backups
 reference/
 
