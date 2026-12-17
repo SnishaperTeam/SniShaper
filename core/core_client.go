@@ -361,6 +361,12 @@ func (c *CoreClient) GetActiveConnections() []proxy.ConnInfo {
 	return reply.Connections
 }
 
+// CloseConnection 关闭 core 中指定 ID 的活动连接；core 不可达或 RPC 失败时返回 false。
+func (c *CoreClient) CloseConnection(id uint64) bool {
+	var reply BoolReply
+	return c.Call("Core.CloseConnection", ConnectionArgs{ID: id}, &reply) == nil && reply.Value
+}
+
 func (c *CoreClient) SetProxyMode(mode string) error {
 	if err := c.EnsureRunning(); err != nil {
 		return err

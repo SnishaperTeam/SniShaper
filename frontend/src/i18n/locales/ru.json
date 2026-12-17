@@ -527,6 +527,11 @@
     "col_state": "Состояние",
     "state_active": "Активно",
     "copy_detail": "Копировать данные соединения",
+    "actions": "Действия",
+    "close": "Закрыть соединение",
+    "close_aria": "Закрыть соединение с {host}",
+    "close_success": "Соединение закрыто",
+    "close_failed": "Не удалось закрыть соединение",
     "age_seconds": "{s} с",
     "age_minutes": "{m} мин",
     "age_hours": "{h} ч"

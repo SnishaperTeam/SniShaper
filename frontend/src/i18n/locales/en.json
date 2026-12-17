@@ -527,6 +527,11 @@
     "col_state": "State",
     "state_active": "Active",
     "copy_detail": "Copy connection details",
+    "actions": "Actions",
+    "close": "Close connection",
+    "close_aria": "Close connection to {host}",
+    "close_success": "Connection closed",
+    "close_failed": "Failed to close connection",
     "age_seconds": "{s}s",
     "age_minutes": "{m}m",
     "age_hours": "{h}h"

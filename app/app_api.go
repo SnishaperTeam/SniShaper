@@ -732,6 +732,14 @@ func (a *App) GetActiveConnections() []proxy.ConnInfo {
 	return a.core.GetActiveConnections()
 }
 
+// CloseConnection 关闭 core 中指定 ID 的活动连接；core 进程不可用时返回 false。
+func (a *App) CloseConnection(id uint64) bool {
+	if a.core == nil {
+		return false
+	}
+	return a.core.CloseConnection(id)
+}
+
 // ExplainMatch 用与真实连接完全相同的匹配管线模拟 host 的处理决策
 //（不产生路由事件）。全局模式取运行中的 core；process 为可选的
 // 进程名（per-app 规则模拟）。

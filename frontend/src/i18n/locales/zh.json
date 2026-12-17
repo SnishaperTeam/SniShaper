@@ -527,6 +527,11 @@
     "col_state": "状态",
     "state_active": "活动",
     "copy_detail": "复制连接详情",
+    "actions": "操作",
+    "close": "关闭连接",
+    "close_aria": "关闭连接 {host}",
+    "close_success": "连接已关闭",
+    "close_failed": "关闭连接失败",
     "age_seconds": "{s} 秒",
     "age_minutes": "{m} 分钟",
     "age_hours": "{h} 小时"

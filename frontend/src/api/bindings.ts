@@ -153,6 +153,7 @@ export const GetRecentLogs = (limit: number) => appCall('GetRecentLogs', limit);
 
 // Live connection viewer
 export const GetActiveConnections = () => appCall('GetActiveConnections');
+export const CloseConnection = (id: number) => appCall('CloseConnection', id);
 
 // Rule match explanation (simulated, same pipeline as live matching)
 export const ExplainMatch = (host: string, process: string) => appCall('ExplainMatch', host, process);

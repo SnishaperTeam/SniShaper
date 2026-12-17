@@ -98,6 +98,10 @@ type SetModeArgs struct {
 	Mode string
 }
 
+type ConnectionArgs struct {
+	ID uint64
+}
+
 type ActiveConnectionsReply struct {
 	Connections []proxy.ConnInfo
 }
@@ -243,6 +247,14 @@ func (s *coreService) GetActiveConnections(_ EmptyArgs, reply *ActiveConnections
 	if reply.Connections == nil {
 		reply.Connections = []proxy.ConnInfo{}
 	}
+	return nil
+}
+
+// CloseConnection 关闭指定 ID 的活动连接。入口的 verifyHandshake 已按
+// token 隔离调用方，因此与其余 RPC 一样不会被本地无 token 进程驱动。
+// 返回值表示是否找到并关闭了该连接。
+func (s *coreService) CloseConnection(args ConnectionArgs, reply *BoolReply) error {
+	reply.Value = s.runtime.proxyServer.CloseConnection(args.ID)
 	return nil
 }
 
