@@ -506,15 +506,15 @@ if ($llmSummary) {
     }
 }
 
-if ($coreCommitCount -gt 0) {
+# With an LLM summary the Core Engine section is already covered, so the raw
+# commit list is redundant. Only fall back to it when no summary was produced,
+# and list every core commit with no "... and N more" truncation.
+if (-not $llmSummary -and $coreCommitCount -gt 0) {
     [void]$sb.AppendLine("### Core Engine (snishaper-core) Commit References")
     [void]$sb.AppendLine("")
-    foreach ($item in ($coreCommits | Select-Object -First 8)) {
+    foreach ($item in $coreCommits) {
         $shortHash = $item.Hash.Substring(0, [Math]::Min(7, $item.Hash.Length))
         [void]$sb.AppendLine("- [$shortHash](https://github.com/$CoreRepo/commit/$($item.Hash)) $($item.Subject)")
-    }
-    if ($coreCommitCount -gt 8) {
-        [void]$sb.AppendLine("- ... and $($coreCommitCount - 8) more core commits")
     }
     [void]$sb.AppendLine("")
 }
