@@ -13,8 +13,7 @@ param(
     [Parameter(Mandatory = $false)][string]$LlmBaseUrl = "https://integrate.api.nvidia.com/v1",
     [Parameter(Mandatory = $false)][int]$LlmMaxTokens = 2000,
     [Parameter(Mandatory = $false)][int]$LlmMaxCommits = 80,
-    [Parameter(Mandatory = $false)][string]$CoreRepo = "SnishaperTeam/snishaper-core",
-    [Parameter(Mandatory = $false)][int]$LlmMaxCoreCommits = 30
+    [Parameter(Mandatory = $false)][string]$CoreRepo = "SnishaperTeam/snishaper-core"
 )
 
 if (-not $LlmApiKey -and $env:LLM_API_KEY) { $LlmApiKey = $env:LLM_API_KEY }
@@ -88,7 +87,7 @@ function Test-SummaryShape {
         $items = ([regex]::Matches($Text, '(?m)^\s*(?:[-*\u2022]|\d+[.)])\s+\S')).Count
         if ($headings -lt 1) { $reason = 'no Markdown category heading' }
         elseif ($bodyLen -lt 200) { $reason = "content too short ($bodyLen chars after headings)" }
-        elseif ($items -gt 60) { $reason = "$items list items exceed the 60 limit" }
+        elseif ($items -gt 120) { $reason = "$items list items exceed the 120 limit" }
     }
     if (-not $reason) { return $true }
     Write-Host "::warning::summary rejected: $reason"
@@ -200,7 +199,7 @@ try {
             $apiPath = "repos/$CoreRepo/compare/$corePrevious...$coreCurrent"
             $jq = '.commits[] | [.sha, (.commit.message | split("\n")[0]), (.author.login // .commit.author.name // "")] | @tsv'
         } else {
-            $apiPath = "repos/$CoreRepo/commits?sha=$coreCurrent&per_page=$($LlmMaxCoreCommits + 10)"
+            $apiPath = "repos/$CoreRepo/commits?sha=$coreCurrent&per_page=100"
             $jq = '.[] | [.sha, (.commit.message | split("\n")[0]), (.author.login // .commit.author.name // "")] | @tsv'
             $coreNote = "first tracked release; listing recent snishaper-core commits at $coreCurrent"
         }
@@ -235,17 +234,34 @@ if ($coreNote) {
     }
 }
 
+# Merge identical subjects (e.g. the same change cherry-picked or reverted)
+# and feed every distinct core commit to the LLM. No cap: a release must
+# describe all engine changes in the version range.
+$coreSeenSubjects = @{}
+$coreUniqueCommits = @()
+foreach ($item in $coreCommits) {
+    $norm = $item.Subject.Trim().ToLowerInvariant()
+    if ($coreSeenSubjects.ContainsKey($norm)) { continue }
+    $coreSeenSubjects[$norm] = $true
+    $coreUniqueCommits += $item
+}
+$coreDigestCount = $coreUniqueCommits.Count
+$coreMergedCount = $coreCommitCount - $coreDigestCount
+
 $coreDigestLines = @()
-if ($coreCommitCount -gt 0) {
+if ($coreDigestCount -gt 0) {
     $coreLabel = if ($corePrevious) { "between $corePrevious and $coreCurrent" } else { "at $coreCurrent" }
-    $coreDigestLines += "### snishaper-core engine changes ($coreCommitCount commits $coreLabel)"
-    foreach ($item in ($coreCommits | Select-Object -First $LlmMaxCoreCommits)) {
+    $coreDigestLines += "### snishaper-core engine changes ($coreDigestCount distinct commits $coreLabel)"
+    foreach ($item in $coreUniqueCommits) {
         $coreDigestLines += "- $($item.Subject)"
     }
 }
+if ($coreMergedCount -gt 0) {
+    Write-Host "[release-notes] snishaper-core: merged $coreMergedCount duplicate subject(s)"
+}
 
 $commitText = ($digestLines + $coreDigestLines) -join "`n"
-Write-Host "[release-notes] LLM input: $totalCommits repo commits + $coreCommitCount core commits -> $fedCount repo selected ($($digestLines.Count - $fedCount) group headings); dropped $droppedNoise automated/merge and $droppedDuplicate duplicate subject(s)"
+Write-Host "[release-notes] LLM input: $totalCommits repo commits + $coreDigestCount distinct core commits -> $fedCount repo selected ($($digestLines.Count - $fedCount) group headings); dropped $droppedNoise automated/merge and $droppedDuplicate duplicate subject(s)"
 
 $systemPrompt = @"
 You are a senior technical writer producing formal, rigorous English release notes for an open-source software project.
@@ -263,12 +279,12 @@ Writing requirements:
 5. Output only the release-notes body. No preamble, postscript, or explanatory text.
 
 Hard limits (violating these makes the notes unusable):
-6. Use three to six bullet points per section and never exceed eight in one section.
+6. Use three to six bullet points per section and never exceed eight in one section, EXCEPT the "Core Engine (snishaper-core)" section, which must cover every distinct engine change listed in the input and may use up to twenty bullet points.
 7. The first line MUST be a Markdown heading (### ...). Never open with a sentence such as "Here is ...", a greeting, or any other preamble.
 8. Rewrite each change as a user-facing statement. Never copy a commit subject verbatim and never emit a raw list of commit titles.
 9. Skip sections that have no changes.
 10. Every section MUST contain at least two bullet lines starting with "- ". Do not write long prose paragraphs.
-11. If the input contains a "snishaper-core engine changes" block, summarize it in a dedicated "### Core Engine (snishaper-core)" section. Keep those engine-level changes strictly separate from the application-level sections and never attribute them to the GUI or CLI codebase.
+11. If the input contains a "snishaper-core engine changes" block, summarize it in a dedicated "### Core Engine (snishaper-core)" section. Cover ALL listed engine changes comprehensively, grouping related ones where appropriate, and do not drop entries just to keep the section short. Keep those engine-level changes strictly separate from the application-level sections and never attribute them to the GUI or CLI codebase.
 
 Expected output shape (English only):
 ### New Features
@@ -289,11 +305,11 @@ LANGUAGE CONSTRAINT (highest priority):
 
 Writing requirements:
 1. Organize the content by change type, e.g.: New Features, Bug Fixes, Performance Improvements, Refactoring, Documentation, Build & CI, Tests, Other.
-2. For each type, describe the core changes in detail: what was modified, why, and the impact on users or the system. Use three to six concise bullet points per section, at most eight.
+2. For each type, describe the core changes in detail: what was modified, why, and the impact on users or the system. Use three to six concise bullet points per section, at most eight; the "Core Engine (snishaper-core)" section is exempt and may use up to twenty bullets to cover every listed engine change.
 3. If a change touches multiple modules (proxy core, TUN, frontend UI, build scripts, etc.), break them out per module.
 4. Minor changes such as dependency bumps, formatting, or merges may be condensed into a single brief note.
 5. Write in formal, rigorous English. Strictly forbid emoji. Do not output commit hashes, and do not copy commit subjects verbatim.
-6. The optional "snishaper-core engine changes" block lists commits from a separate repository (github.com/SnishaperTeam/snishaper-core) that this application depends on. Put them in their own "### Core Engine (snishaper-core)" section with at least two bullets. Never mix those changes into the application-level sections, and never describe them as GUI or CLI changes.
+6. The optional "snishaper-core engine changes" block lists commits from a separate repository (github.com/SnishaperTeam/snishaper-core) that this application depends on. Put them in their own "### Core Engine (snishaper-core)" section and cover every listed engine change - do not silently omit entries. Never mix those changes into the application-level sections, and never describe them as GUI or CLI changes.
 
 Grouped change list:
 $commitText
@@ -467,8 +483,8 @@ if ($coreCurrent) {
 [void]$sb.AppendLine("---")
 [void]$sb.AppendLine("")
 
-$changeTitle = if ($coreCommitCount -gt 0) {
-    "Changes ($totalCommits application commits, $coreCommitCount snishaper-core commits)"
+$changeTitle = if ($coreDigestCount -gt 0) {
+    "Changes ($totalCommits application commits, $coreDigestCount snishaper-core commits)"
 } else {
     "Changes ($totalCommits commits)"
 }
@@ -509,10 +525,10 @@ if ($llmSummary) {
 # With an LLM summary the Core Engine section is already covered, so the raw
 # commit list is redundant. Only fall back to it when no summary was produced,
 # and list every core commit with no "... and N more" truncation.
-if (-not $llmSummary -and $coreCommitCount -gt 0) {
+if (-not $llmSummary -and $coreDigestCount -gt 0) {
     [void]$sb.AppendLine("### Core Engine (snishaper-core) Commit References")
     [void]$sb.AppendLine("")
-    foreach ($item in $coreCommits) {
+    foreach ($item in $coreUniqueCommits) {
         $shortHash = $item.Hash.Substring(0, [Math]::Min(7, $item.Hash.Length))
         [void]$sb.AppendLine("- [$shortHash](https://github.com/$CoreRepo/commit/$($item.Hash)) $($item.Subject)")
     }
