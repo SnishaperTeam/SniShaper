@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert, Download, FolderOpen, RefreshCcw, Monitor, Anchor,
-  Cpu, Globe, BellRing, Activity, Bolt, Delete, Copy,
+  Cpu, Globe, BellRing, Activity, Bolt, Delete,
   AlertCircle, Sun, Moon, Wifi, FileText, Settings as SettingsIcon,
 } from '../lib/icons';
 import {
@@ -17,7 +17,7 @@ import {
   GetCloudflareConfig, UpdateCloudflareConfig, GetCloudflareIPStats,
   ForceFetchCloudflareIPs, TriggerCFHealthCheck, RemoveInvalidCFIPs,
   GetIPPools, UpdateIPPools, ForceFetchIPPoolIPs,
-  GetIPPoolStats, TriggerIPPoolHealthCheck, RemoveInvalidIPPoolIPs,
+  GetIPPoolStats, TriggerIPPoolHealthCheck,
   GetLanguage, SetLanguage,
   GetIPv6Available, RefreshIPv6Check,
   GetLogFiles, OpenLogFile, CleanOldLogs,
@@ -32,7 +32,7 @@ import {
 import {
   Box, Button, TextField, Select, MenuItem, FormControl, InputLabel, Switch,
   FormControlLabel, Tooltip, Typography, Stack, Grid, Badge, Divider, CircularProgress,
-  Autocomplete, Chip,
+  Autocomplete, Chip, Tabs, Tab, Checkbox,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { toast } from '../lib/toast';
@@ -142,6 +142,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const [ipPools, setIpPools] = useState<any[]>(cache.ipPools || []);
   const [poolStats, setPoolStats] = useState<Record<string, any[]>>({});
   const [testingPools, setTestingPools] = useState<Record<string, boolean>>({});
+  const [activeTab, setActiveTab] = useState(0);
+  const [selectedIPs, setSelectedIPs] = useState<Record<string, string[]>>({});
   const [newPoolName, setNewPoolName] = useState('');
   const [newPoolIPs, setNewPoolIPs] = useState('');
   const [newPoolURL, setNewPoolURL] = useState('');
@@ -298,7 +300,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
 
   const handleAddPool = async () => {
     const name = newPoolName.trim().toLowerCase();
-    const ips = newPoolIPs.split(/[\s,;]+/).map((s: string) => s.trim()).filter(Boolean);
+    const ips = newPoolIPs.split(/\r?\n/).map((s: string) => s.trim()).filter(Boolean);
     const url = newPoolURL.trim();
     if (!name || name === 'cloudflare') {
       toast.error(t('common.failed'), t('settings.ip_pools.invalid_name'));
@@ -351,10 +353,25 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     }
   };
 
-  const handlePoolRemoveInvalid = async (name: string) => {
+  const toggleIPSelection = (poolName: string, entry: string) => {
+    setSelectedIPs((prev) => {
+      const current = prev[poolName] || [];
+      const next = current.includes(entry) ? current.filter((value) => value !== entry) : [...current, entry];
+      return { ...prev, [poolName]: next };
+    });
+  };
+
+  const handleDeleteSelectedIPs = async (pool: any) => {
+    const selected = selectedIPs[pool.name] || [];
+    if (selected.length === 0) return;
+    const remaining = (pool.preferred_ips || []).filter((entry: any) => !selected.includes(String(entry)));
+    const updated = remaining.length === 0
+      ? ipPools.filter((p: any) => p.name !== pool.name)
+      : ipPools.map((p: any) => (p.name === pool.name ? { ...p, preferred_ips: remaining } : p));
     try {
-      const removed = await RemoveInvalidIPPoolIPs(name);
-      toast.success(t('settings.ip_pools.remove_invalid_done', { name, count: removed ?? 0 }));
+      await UpdateIPPools(updated);
+      toast.success(t('settings.ip_pools.delete_selected_done', { name: pool.name, count: selected.length }));
+      setSelectedIPs((prev) => ({ ...prev, [pool.name]: [] }));
       await reloadIPPools();
     } catch (err: any) {
       toast.error(t('common.failed'), String(err));
@@ -756,8 +773,20 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
         </Box>
       </Box>
 
+      <Tabs
+        value={activeTab}
+        onChange={(_: React.SyntheticEvent, value: number) => setActiveTab(value)}
+        variant="fullWidth"
+        aria-label={t('settings.title')}
+        sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab label={t('settings.tabs.main')} />
+        <Tab label={t('settings.tabs.ip_pools')} />
+      </Tabs>
+
       <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%', pb: 6 }}>
       <Grid container spacing={3}>
+      {activeTab === 0 && (<>
         <Grid size={{ xs: 12, lg: 6 }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <SectionHeader icon={<Anchor size={18} />} label={t('settings.tabs.general')} />
@@ -1415,6 +1444,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
           </Box>
         </Grid>
 
+      </>)}
+      {activeTab === 1 && (<>
         <Grid size={12}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <SectionHeader icon={<Bolt size={18} />} label={t('rules.form.cf_pool')}
@@ -1494,7 +1525,9 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                   {t('settings.ip_pools.empty')}
                 </Typography>
               )}
-              {ipPools.map((pool: any) => (
+              {ipPools.map((pool: any) => {
+                const selected = selectedIPs[pool.name] || [];
+                return (
                 <Box key={pool.name} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', display: 'flex', flexDirection: 'column', gap: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <Globe size={14} />
@@ -1516,10 +1549,15 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                       onClick={() => handlePoolHealthCheck(pool.name)}>
                       {testingPools[pool.name] ? t('settings.ip_pools.testing') : t('settings.ip_pools.test')}
                     </Button>
-                    <Button size="small" variant="text"
-                      aria-label={t('settings.ip_pools.remove_invalid_aria', { name: pool.name })}
-                      onClick={() => handlePoolRemoveInvalid(pool.name)}>
-                      {t('settings.ip_pools.remove_invalid')}
+                    <Button size="small" variant="text" disabled={selected.length === 0}
+                      aria-label={t('settings.ip_pools.copy_selected_aria', { name: pool.name })}
+                      onClick={() => void copyStatEntry(selected.join('\n'))}>
+                      {t('settings.ip_pools.copy_selected')}
+                    </Button>
+                    <Button size="small" variant="text" color="error" disabled={selected.length === 0}
+                      aria-label={t('settings.ip_pools.delete_selected_aria', { name: pool.name })}
+                      onClick={() => void handleDeleteSelectedIPs(pool)}>
+                      {t('settings.ip_pools.delete_selected')}
                     </Button>
                     <Button size="small" variant="text" color="error" onClick={() => handleRemovePool(pool.name)}>
                       {t('common.delete')}
@@ -1542,12 +1580,16 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                       {poolStats[pool.name].map((stat: any, idx: number) => {
                         const address = String(stat.ip || '').split('#')[0].trim();
                         const matched = (pool.preferred_ips || []).find((entry: any) => String(entry).split('#')[0].trim() === address);
+                        const rawEntry = matched ? String(matched) : address;
                         const remark = matched ? String(matched).split('#').slice(1).join('#').trim() : '';
                         const latency = parseLatencyMs(stat.latency);
                         const failures = Number(stat.failures || 0);
                         const ok = latency > 0 && failures === 0;
                         return (
                           <Box key={`${address}-${idx}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                            <Checkbox size="small" checked={selected.includes(rawEntry)}
+                              aria-label={t('settings.ip_pools.select_aria', { address })}
+                              onChange={() => toggleIPSelection(pool.name, rawEntry)} />
                             <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 'bold', color: 'text.secondary', width: 18, flexShrink: 0 }}>
                               {idx + 1}
                             </Typography>
@@ -1567,23 +1609,14 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                             <Chip size="small" variant="outlined" color={ok ? 'success' : 'error'}
                               label={stat.latency ? `${Math.round(latency)}ms` : '---'}
                               sx={{ height: 20, fontSize: 10, flexShrink: 0 }} />
-                            <Button size="small" variant="text"
-                              sx={{ minWidth: 0, px: 0.5, flexShrink: 0 }}
-                              title={t('settings.ip_pools.copy_label')}
-                              aria-label={t('settings.ip_pools.copy_aria', { address })}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void copyStatEntry(matched ? String(matched) : address);
-                              }}>
-                              <Copy size={14} />
-                            </Button>
                           </Box>
                         );
                       })}
                     </Box>
                   )}
                 </Box>
-              ))}
+                );
+              })}
 
               <Divider />
               <Grid container columns={12} spacing={1}>
@@ -1592,8 +1625,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                     value={newPoolName} onChange={(e) => setNewPoolName(e.target.value)} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 8 }}>
-                  <TextField size="small" fullWidth multiline minRows={1} maxRows={3}
-                    label={t('settings.ip_pools.ips_label')} placeholder="13.226.69.219:8443, [2606:4700::1111]:443, 13.226.69.220"
+                  <TextField size="small" fullWidth multiline minRows={3} maxRows={6}
+                    label={t('settings.ip_pools.ips_label')} placeholder={t('settings.ip_pools.ips_placeholder')}
                     value={newPoolIPs} onChange={(e) => setNewPoolIPs(e.target.value)} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 10 }}>
@@ -1611,6 +1644,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
           </Box>
         </Grid>
 
+      </>)}
+      {activeTab === 0 && (<>
         {/* Log file browser: desktop-only (Android exposes logs in-app via the
             Logs page, not the on-disk folder). */}
         {!isAndroid && (
@@ -1660,6 +1695,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
           </Box>
         </Grid>
         )}
+      </>)}
 
       </Grid>
       </Box>

@@ -623,7 +623,9 @@
       "appearance": "UI & Theme",
       "startup": "Startup",
       "logs": "Logs",
-      "tun": "TUN Virtual NIC"
+      "tun": "TUN Virtual NIC",
+      "main": "Main Settings",
+      "ip_pools": "IP Pools"
     },
     "language": {
       "title": "Language",
@@ -700,7 +702,8 @@
       "subtitle": "Manually maintain named preferred-IP pools per CDN; rules can select them by name",
       "empty": "No custom IP pools yet — add one with the form below",
       "name_label": "Pool name",
-      "ips_label": "IP / preferred-domain list (comma/space/newline separated, ip:port supported)",
+      "ips_label": "IP / preferred-domain list (one entry per line, ip:port and #remark supported)",
+      "ips_placeholder": "13.226.69.219:8443# remark 1\n[2606:4700::1111]:443# remark 2",
       "url_label": "Subscription URL (plain-text IP/domain list, optional)",
       "add": "Add",
       "added": "IP pool {name} added",
@@ -716,16 +719,17 @@
       "test_aria": "Test IP pool {name}",
       "testing": "Testing…",
       "test_started": "Health check started for IP pool {name}",
-      "remove_invalid": "Remove invalid",
-      "remove_invalid_aria": "Remove invalid IPs from pool {name}",
-      "remove_invalid_done": "Removed {count} invalid IPs from pool {name}",
       "stats_title": "Health (backend order)",
       "stats_empty": "No health data yet",
       "failures": "{count} failures",
-      "copy_label": "Copy raw entry",
-      "copy_aria": "Copy raw entry for {address}",
-      "copy_success": "Raw entry copied to clipboard",
-      "copy_failed": "Failed to copy raw entry"
+      "select_aria": "Select {address}",
+      "copy_selected": "Copy selected",
+      "copy_selected_aria": "Copy selected entries in pool {name}",
+      "delete_selected": "Delete selected",
+      "delete_selected_aria": "Delete selected entries in pool {name}",
+      "delete_selected_done": "Deleted {count} entries from pool {name}",
+      "copy_success": "Selected entries copied to clipboard",
+      "copy_failed": "Failed to copy selected entries"
     },
     "logs": {
       "title": "Log Files",

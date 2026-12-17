@@ -623,7 +623,9 @@
       "appearance": "语言与主题",
       "startup": "启动与后台",
       "logs": "日志管理",
-      "tun": "TUN 虚拟网卡"
+      "tun": "TUN 虚拟网卡",
+      "main": "常规设置",
+      "ip_pools": "IP 池"
     },
     "language": {
       "title": "界面语言",
@@ -700,7 +702,8 @@
       "subtitle": "为不同 CDN 手动维护命名的优选 IP 池，规则编辑页可按名称选用",
       "empty": "暂无自定义优选池，使用下方表单添加",
       "name_label": "池名称",
-      "ips_label": "IP/优选域名列表（逗号/空格/换行分隔，支持 ip:端口）",
+      "ips_label": "IP/优选域名列表（每行一条，支持 ip:端口 与 #备注）",
+      "ips_placeholder": "13.226.69.219:8443# 备注1\n[2606:4700::1111]:443# 备注2",
       "url_label": "订阅链接（纯文本 IP/域名列表，可选）",
       "add": "添加",
       "added": "优选池 {name} 已添加",
@@ -716,15 +719,16 @@
       "test_aria": "检测优选池 {name}",
       "testing": "检测中…",
       "test_started": "已触发优选池 {name} 的健康检测",
-      "remove_invalid": "移除失效 IP",
-      "remove_invalid_aria": "移除优选池 {name} 的失效 IP",
-      "remove_invalid_done": "优选池 {name} 已移除 {count} 个失效 IP",
       "stats_title": "健康状态（按后端顺序）",
       "stats_empty": "暂无检测数据",
       "failures": "{count} 次失败",
-      "copy_label": "复制原始条目",
-      "copy_aria": "复制 {address} 的原始条目",
-      "copy_success": "已复制原始条目到剪贴板",
+      "select_aria": "选择 {address}",
+      "copy_selected": "复制选中",
+      "copy_selected_aria": "复制优选池 {name} 中选中的条目",
+      "delete_selected": "删除选中",
+      "delete_selected_aria": "删除优选池 {name} 中选中的条目",
+      "delete_selected_done": "已从优选池 {name} 删除 {count} 个条目",
+      "copy_success": "已复制选中条目到剪贴板",
       "copy_failed": "复制失败"
     },
     "logs": {
