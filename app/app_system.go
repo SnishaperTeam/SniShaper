@@ -50,8 +50,7 @@ func (a *App) isManagedSystemProxy(status SystemProxyStatus) bool {
 // IsManagedSystemProxy reports whether the system proxy currently in effect is
 // the one this app configured, so callers can safely change it back.
 func (a *App) IsManagedSystemProxy() bool {
-	status := a.GetSystemProxyStatus()
-	return status.Enabled && a.isManagedSystemProxy(status)
+	return a.GetSystemProxyStatus().Managed
 }
 
 func (a *App) saveManagedSystemProxyMarker(expected string) error {
@@ -221,12 +220,14 @@ var (
 )
 
 func (a *App) GetSystemProxyStatus() SystemProxyStatus {
-	status := sysproxyStatusFn()
-	return SystemProxyStatus{
-		Enabled:  status.Enabled,
-		Server:   status.Server,
-		Override: status.Override,
+	raw := sysproxyStatusFn()
+	status := SystemProxyStatus{
+		Enabled:  raw.Enabled,
+		Server:   raw.Server,
+		Override: raw.Override,
 	}
+	status.Managed = raw.Enabled && a.isManagedSystemProxy(status)
+	return status
 }
 
 func (a *App) GetAutoStart() bool {

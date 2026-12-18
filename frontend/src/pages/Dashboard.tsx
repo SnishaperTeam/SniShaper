@@ -90,7 +90,7 @@ const Dashboard: React.FC = () => {
       const [running, sysStatus, m, p, addr, ca, tunCfg, tunState] = await Promise.all([
         IsProxyRunning(),
         // Desktop-only (registry system proxy); Android stub rejects -> keep false.
-        safePromise(GetSystemProxyStatus(), { Enabled: false }),
+        safePromise(GetSystemProxyStatus(), { Enabled: false, Managed: false }),
         GetProxyMode(),
         GetListenPort(),
         GetListenAddress(),
@@ -99,7 +99,7 @@ const Dashboard: React.FC = () => {
         GetTUNStatus()
       ]);
       setProxyRunning(running);
-      setSysProxyEnabled(sysStatus.Enabled);
+      setSysProxyEnabled(sysStatus.Managed);
       setProxyMode(m.toUpperCase());
       setPort(p);
       setAddress(addr || '127.0.0.1');

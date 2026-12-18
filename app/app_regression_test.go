@@ -41,7 +41,21 @@ func withSimulatedSystemProxy(t *testing.T, enabled bool, server string, disable
 
 func newRecoveryTestApp(t *testing.T) *App {
 	t.Helper()
-	return &App{proxyMarkerPath: filepath.Join(t.TempDir(), "managed-sysproxy.marker.json")}
+	dir := t.TempDir()
+	rulesPath := filepath.Join(dir, "rules.json")
+	if err := os.WriteFile(rulesPath, []byte(`{"site_groups":[],"upstreams":[]}`), 0o644); err != nil {
+		t.Fatalf("seed rules: %v", err)
+	}
+	rm := proxy.NewRuleManager(filepath.Join(dir, "settings.json"), rulesPath)
+	if err := rm.LoadConfig(); err != nil {
+		t.Fatalf("load rules: %v", err)
+	}
+	// GetSystemProxyStatus now computes ownership eagerly, so even recovery
+	// tests need a real RuleManager behind GetListenPort/GetListenAddress.
+	return &App{
+		proxyMarkerPath: filepath.Join(dir, "managed-sysproxy.marker.json"),
+		ruleManager:     rm,
+	}
 }
 
 func markerExists(t *testing.T, a *App) bool {
@@ -172,23 +186,11 @@ func withRecordedDisable(t *testing.T, fn func()) bool {
 	return disabled
 }
 
-// newForceCleanupTestApp builds an App with a real (empty) RuleManager:
-// ForceCleanup's ownership check goes through GetListenPort, which needs one.
+// newForceCleanupTestApp is the same fully wired App: ForceCleanup's
+// ownership check goes through GetListenPort, which needs a RuleManager.
 func newForceCleanupTestApp(t *testing.T) *App {
 	t.Helper()
-	dir := t.TempDir()
-	rulesPath := filepath.Join(dir, "rules.json")
-	if err := os.WriteFile(rulesPath, []byte(`{"site_groups":[],"upstreams":[]}`), 0o644); err != nil {
-		t.Fatalf("seed rules: %v", err)
-	}
-	rm := proxy.NewRuleManager(filepath.Join(dir, "settings.json"), rulesPath)
-	if err := rm.LoadConfig(); err != nil {
-		t.Fatalf("load rules: %v", err)
-	}
-	return &App{
-		proxyMarkerPath: filepath.Join(dir, "managed-sysproxy.marker.json"),
-		ruleManager:     rm,
-	}
+	return newRecoveryTestApp(t)
 }
 
 // TestForceCleanupLeavesForeignProxyAlone: the crash/force-exit path must
@@ -221,6 +223,34 @@ func TestForceCleanupDisablesOwnedProxy(t *testing.T) {
 	if !disabled {
 		t.Fatal("ForceCleanup must disable the system proxy the app configured")
 	}
+}
+
+// TestGetSystemProxyStatusManaged separates the raw OS switch from SniShaper
+// ownership: a foreign proxy leaves Managed false, SniShaper's own server sets
+// it true, while Enabled tracks the raw switch in both cases.
+func TestGetSystemProxyStatusManaged(t *testing.T) {
+	a := newForceCleanupTestApp(t)
+	own := a.localProxyServer(a.GetListenPort())
+
+	withSimulatedSystemProxy(t, true, "10.0.0.5:3128", nil, func() {
+		status := a.GetSystemProxyStatus()
+		if !status.Enabled || status.Managed {
+			t.Fatalf("foreign proxy = %+v, want Enabled=true Managed=false", status)
+		}
+		if a.IsManagedSystemProxy() {
+			t.Fatal("foreign proxy must not be reported as managed")
+		}
+	})
+
+	withSimulatedSystemProxy(t, true, own, nil, func() {
+		status := a.GetSystemProxyStatus()
+		if !status.Enabled || !status.Managed {
+			t.Fatalf("own proxy = %+v, want Enabled=true Managed=true", status)
+		}
+		if !a.IsManagedSystemProxy() {
+			t.Fatal("own proxy must be reported as managed")
+		}
+	})
 }
 
 func itoa(n int) string {

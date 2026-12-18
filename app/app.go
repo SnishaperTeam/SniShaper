@@ -533,7 +533,7 @@ func (a *App) UpdateTrayMenu() {
 
 	status := a.GetSystemProxyStatus()
 	sysProxyLabel := "系统代理: 关"
-	if status.Enabled {
+	if status.Managed {
 		sysProxyLabel = "系统代理: 开"
 	}
 	if a.systemProxyItemV3 != nil {
@@ -556,7 +556,7 @@ func (a *App) emitFrontendState() {
 		tunStatus := a.GetTUNStatus()
 		a.emitEvent("app:state_changed", map[string]interface{}{
 			"proxyRunning":      a.IsProxyRunning(),
-			"systemProxyActive": a.GetSystemProxyStatus().Enabled,
+			"systemProxyActive": a.GetSystemProxyStatus().Managed,
 			"proxyMode":         a.GetProxyMode(),
 			"tunRunning":        tunStatus.Running,
 			"tunMessage":        tunStatus.Message,
@@ -575,6 +575,7 @@ type CAInstallStatus struct {
 
 type SystemProxyStatus struct {
 	Enabled  bool   `json:"Enabled"`
+	Managed  bool   `json:"Managed"`
 	Server   string `json:"Server"`
 	Override string `json:"Override"`
 }

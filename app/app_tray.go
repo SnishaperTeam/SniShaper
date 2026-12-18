@@ -107,14 +107,15 @@ func (a *App) buildSystemTray() {
 		})
 	})
 
+	systemProxyStatus := a.GetSystemProxyStatus()
 	systemProxyLabel := "系统代理: 关"
-	if a.GetSystemProxyStatus().Enabled {
+	if systemProxyStatus.Managed {
 		systemProxyLabel = "系统代理: 开"
 	}
 	systemProxyItem := menu.Add(systemProxyLabel)
 	systemProxyItem.OnClick(func(ctx *application.Context) {
 		a.RunSafeAsync("tray system proxy toggle", func() {
-			if a.GetSystemProxyStatus().Enabled {
+			if a.GetSystemProxyStatus().Managed {
 				_ = a.DisableSystemProxy()
 				return
 			}
