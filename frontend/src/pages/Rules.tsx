@@ -179,6 +179,7 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
     const pool = String(group.ip_pool || '').trim();
     if (pool) return t('rules.display.ip_pool_name', { name: pool });
     if (group.use_cf_pool) return t('rules.display.cf_ip_pool');
+    if (String(group.dns_mode || '') === 'system') return t('rules.dns_options.system');
     return t('rules.display.doh_dynamic');
   };
 
