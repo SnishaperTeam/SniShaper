@@ -76,25 +76,30 @@ func (a *App) applySystemProxy(enabled bool, port int) error {
 	return a.applySystemProxySync(enabled, port, false)
 }
 
-func (a *App) applySystemProxySync(enabled bool, port int, sync bool) error {
-	a.systemProxyOpMu.Lock()
+// applySystemProxyLocked does the guard and the OS write as one critical
+// section. Callers must hold systemProxyOpMu: releasing it between the check
+// and the write lets two callers both pass a stale guard and fight over the
+// OS setting (or the marker file).
+func (a *App) applySystemProxyLocked(enabled bool, port int) error {
+	// An async enable (autostart, TUN restore) can reach this point after
+	// shutdown has cleared the OS setting. Disables must still run so
+	// shutdown and StopProxy can clean up.
+	if enabled && a.ShouldQuit() {
+		return fmt.Errorf("application is shutting down")
+	}
 	status := a.GetSystemProxyStatus()
 	expected := a.localProxyServer(port)
 
 	if enabled {
 		if status.Enabled && strings.EqualFold(strings.TrimSpace(status.Server), expected) {
-			a.systemProxyOpMu.Unlock()
 			if err := a.saveManagedSystemProxyMarker(expected); err != nil {
 				a.appendLog("[warn] Failed to save managed system proxy marker: " + err.Error())
 			}
 			a.appendLog("[action] EnableSystemProxy skipped: already enabled")
-			a.UpdateTrayMenu()
-			a.emitFrontendState()
 			return nil
 		}
 	} else {
 		if !status.Enabled || !a.isManagedSystemProxy(status) {
-			a.systemProxyOpMu.Unlock()
 			if err := a.clearManagedSystemProxyMarker(); err != nil {
 				a.appendLog("[warn] Failed to clear managed system proxy marker: " + err.Error())
 			}
@@ -103,61 +108,57 @@ func (a *App) applySystemProxySync(enabled bool, port int, sync bool) error {
 			} else {
 				a.appendLog("[action] DisableSystemProxy skipped: system proxy is not managed by SniShaper")
 			}
-			a.UpdateTrayMenu()
-			a.emitFrontendState()
 			return nil
 		}
 	}
-	a.systemProxyOpMu.Unlock()
 
-	a.appendLog(fmt.Sprintf("[action] %s system proxy %s...", map[bool]string{true: "Enabling", false: "Disabling"}[enabled], map[bool]string{true: "synchronously", false: "asynchronously"}[sync]))
+	a.appendLog(fmt.Sprintf("[action] %s system proxy...", map[bool]string{true: "Enabling", false: "Disabling"}[enabled]))
 
-	work := func() error {
-		var err error
-		if enabled {
-			err = sysproxy.SetSystemProxy(true, expected)
-		} else if a.IsManagedSystemProxy() {
-			err = sysproxy.DisableSystemProxy()
-		}
-		if err != nil {
-			return err
-		}
-		if enabled {
-			if err := a.saveManagedSystemProxyMarker(expected); err != nil {
-				a.appendLog("[warn] Failed to save managed system proxy marker: " + err.Error())
-			}
-			a.appendLog(fmt.Sprintf("[action] EnableSystemProxy success: %s", expected))
-		} else {
-			if err := a.clearManagedSystemProxyMarker(); err != nil {
-				a.appendLog("[warn] Failed to clear managed system proxy marker: " + err.Error())
-			}
-			a.appendLog("[action] DisableSystemProxy success")
-		}
-		return nil
+	var err error
+	if enabled {
+		err = sysproxy.SetSystemProxy(true, expected)
+	} else if a.IsManagedSystemProxy() {
+		// Re-check ownership under the same lock: a foreign proxy installed
+		// between the guard and the write must never be disabled by us.
+		err = sysproxyDisableFn()
 	}
+	if err != nil {
+		return err
+	}
+	if enabled {
+		if err := a.saveManagedSystemProxyMarker(expected); err != nil {
+			a.appendLog("[warn] Failed to save managed system proxy marker: " + err.Error())
+		}
+		a.appendLog(fmt.Sprintf("[action] EnableSystemProxy success: %s", expected))
+	} else {
+		if err := a.clearManagedSystemProxyMarker(); err != nil {
+			a.appendLog("[warn] Failed to clear managed system proxy marker: " + err.Error())
+		}
+		a.appendLog("[action] DisableSystemProxy success")
+	}
+	return nil
+}
 
-	if sync {
+func (a *App) applySystemProxySync(enabled bool, port int, sync bool) error {
+	apply := func(mode string) error {
 		a.systemProxyOpMu.Lock()
-		err := work()
+		err := a.applySystemProxyLocked(enabled, port)
 		a.systemProxyOpMu.Unlock()
 		if err != nil {
-			a.appendLog("[error] Sync ApplySystemProxy failed: " + err.Error())
+			a.appendLog("[error] " + mode + " ApplySystemProxy failed: " + err.Error())
 		}
 		a.UpdateTrayMenu()
 		a.emitFrontendState()
 		return err
 	}
 
-	go func() {
-		a.systemProxyOpMu.Lock()
-		defer a.systemProxyOpMu.Unlock()
-		if err := work(); err != nil {
-			a.appendLog("[error] Async ApplySystemProxy failed: " + err.Error())
-		}
-		a.UpdateTrayMenu()
-		a.emitFrontendState()
-	}()
+	if sync {
+		return apply("Sync")
+	}
 
+	go func() {
+		_ = apply("Async")
+	}()
 	return nil
 }
 

@@ -109,6 +109,12 @@ func (a *App) StartProxy() error {
 	a.proxyOpMu.Lock()
 	defer a.proxyOpMu.Unlock()
 
+	// shutdown() may have been waiting for this lock; never resurrect the
+	// proxy after teardown has already run.
+	if a.ShouldQuit() {
+		return fmt.Errorf("application is shutting down")
+	}
+
 	if a.core != nil {
 		err := a.core.StartProxy()
 		if err == nil && a.core.IsProxyRunning() {
@@ -199,8 +205,10 @@ func (a *App) StopProxy() error {
 	var errs []error
 	status := a.GetSystemProxyStatus()
 	if status.Enabled && a.isManagedSystemProxy(status) {
-		a.appendLog("[info] Disabling system proxy as proxy core is stopping...")
-		if err := a.applySystemProxy(false, 0); err != nil {
+		a.appendLog("[info] Disabling system proxy synchronously as proxy core is stopping...")
+		// The listener is about to die: clear the OS setting before that
+		// happens, otherwise users are left pointing at a dead port.
+		if err := a.applySystemProxySync(false, 0, true); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -251,14 +259,35 @@ func (a *App) restartProxy() error {
 	a.proxyOpMu.Lock()
 	defer a.proxyOpMu.Unlock()
 
+	if a.ShouldQuit() {
+		return fmt.Errorf("application is shutting down")
+	}
+
 	a.appendLog("[action] restartProxy called")
 
 	if a.core != nil {
+		// TUN binds to the proxy listener: stop it before the restart and
+		// bring it back only if it was running beforehand.
+		tunWasRunning := a.core.GetTUNStatus().Running
+		if tunWasRunning {
+			a.appendLog("[action] restartProxy: stopping TUN before proxy restart")
+			if err := a.core.StopTUN(); err != nil {
+				a.appendLog("[error] restartProxy StopTUN failed: " + err.Error())
+				return err
+			}
+		}
 		if err := a.core.StopProxy(); err != nil {
 			return err
 		}
 		if err := a.core.StartProxy(); err != nil {
 			return err
+		}
+		if tunWasRunning {
+			a.appendLog("[action] restartProxy: restarting TUN after proxy restart")
+			if err := a.core.StartTUN(); err != nil {
+				a.appendLog("[error] restartProxy StartTUN failed: " + err.Error())
+				return err
+			}
 		}
 		if a.IsManagedSystemProxy() {
 			_ = a.applySystemProxy(true, a.GetListenPort())

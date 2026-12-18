@@ -66,6 +66,7 @@ type App struct {
 	shouldQuit          atomic.Bool
 	proxyOpMu           sync.Mutex // lock order: proxyOpMu → systemProxyOpMu (never reverse)
 	systemProxyOpMu     sync.Mutex
+	shutdownOnce        sync.Once
 	wg                  sync.WaitGroup
 	ctx                 context.Context
 	cancel              context.CancelFunc
@@ -443,9 +444,26 @@ func (a *App) startRouteEventsPoller() {
 }
 
 func (a *App) shutdown() {
+	a.shutdownOnce.Do(a.shutdownResources)
+}
+
+func (a *App) shutdownResources() {
 	a.appendLog("[shutdown] SniShaper shutdown hook entered")
+	// All shutdown entry points (QuitApp, ServiceShutdown, ShutdownCLI) must
+	// look shutting down to async callers: a StartProxy already waiting on
+	// proxyOpMu must not start a fresh proxy after the teardown below.
+	a.shouldQuit.Store(true)
 	a.cancel()
 	a.stopRulesWatcher()
+
+	// Serialize teardown with StartProxy/StopProxy/restartProxy. An
+	// autostart StartProxy that is already in flight must finish before we
+	// stop the resources it started; one that arrives later waits here and
+	// then bails out via ShouldQuit. Lock order is proxyOpMu →
+	// systemProxyOpMu, which applySystemProxySync below respects.
+	// Release before wg.Wait: tracked goroutines (e.g. the autostart retry
+	// loop) take proxyOpMu themselves and would otherwise deadlock.
+	a.proxyOpMu.Lock()
 
 	var errs []string
 
@@ -483,6 +501,8 @@ func (a *App) shutdown() {
 		a.appendLog("[shutdown] Shutting down core...")
 		a.core.ShutdownIfRunning()
 	}
+
+	a.proxyOpMu.Unlock()
 
 	if len(errs) > 0 {
 		log.Printf("[shutdown] Shutdown completed with errors: %s", strings.Join(errs, "; "))
