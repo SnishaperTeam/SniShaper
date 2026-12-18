@@ -77,8 +77,8 @@ Windows 端 PowerShell 对同一个命名参数只绑定一次，重复取值请
 
 | GUI 目标 | 运行器 | 说明 |
 | --- | --- | --- |
-| `linux/arm64` | `ubuntu-24.04-arm` | 原生 ARM64 Linux 运行器 |
-| `linux/x64` | `ubuntu-latest` | 原生 x64 Linux |
+| `linux/arm64` | `ubuntu-26.04-arm` | 原生 ARM64 Linux 运行器 |
+| `linux/x64` | `ubuntu-26.04` | 原生 x64 Linux |
 | `windows/x64/x86/arm64` | `windows-latest` | Go 以 `CGO_ENABLED=0` 直接产出三个架构；GitHub 提供原生 Windows ARM64 运行器后可切换 |
 
 `--ci` / `-CI` 下脚本不会导出任何 `CC`/`CXX`，因此 ARM64 任务的日志中不会出现 `aarch64-linux-gnu-gcc` 或 `osxcross`；CI 会额外检索这两个关键字，命中即判定失败。Windows GUI 的版本资源在每次链接前按目标架构用 go-winres 现场生成（`--arch amd64/386/arm64`，命名 `rsrc_windows_<arch>.syso`），仓库不保留任何裸 syso——因此 Linux/Darwin 构建永远不会链接 Windows 资源对象。
@@ -258,7 +258,7 @@ Windows 与 Linux 构建均从此文件读取版本信息，并通过 ldflags �
 
 双平台 CI 流水线：
 
-- **`build.yml`**：每次 push / PR 触发，在 `windows-2025` 上构建 Windows、在 `ubuntu-24.04` 上构建 Linux，并执行编译与二进制冒烟验证。
+- **`build.yml`**：每次 push / PR 触发，在 `windows-latest` 上构建 Windows、在 `ubuntu-26.04` 与 `ubuntu-26.04-arm` 上构建 Linux，并执行编译、二进制冒烟、`go vet`、`go test -tags with_gvisor`、`tsc --noEmit` 与前端 Vitest 测试。
 - **`release.yml`**：单一发布流水线，覆盖 release / beta / alpha / rc 四个频道。手动触发时在 `channel` 中选择频道；推送 `v*` tag 触发正式版。Windows runner 产出 MSIX 与 `snishaper-windows-amd64.zip` 便携包，Ubuntu runner 产出 `snishaper-linux-amd64.tar.gz`，最后在 Windows runner 合并两个平台的产物并创建 GitHub Release。Release notes 优先由 LLM 生成摘要（外部 API 或 runner 本地 Ollama，默认 `qwen3.5:2b`）；两者都不可用时降级为分类 commit 列表。
 
 ---

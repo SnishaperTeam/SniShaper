@@ -4,11 +4,11 @@
 
 ## Автоматизированные случаи (без повышения прав, локальный запуск)
 
-CI выполняет только сборку и смоук-тесты и не запускает тесты; разработчики запускают следующее локально (команды проверки — в `AGENTS.md`):
+CI запускает `go vet -tags with_gvisor ./...`, `go test -tags with_gvisor ./...`, `npx tsc --noEmit` и тесты frontend на Vitest под `windows-latest` (см. `.github/workflows/build.yml`). Следующие команды запускаются локально для проверки гонок и других платформ:
 
 ```pwsh
 go test -race -tags with_gvisor ./...
-cd frontend && npx tsc --noEmit
+cd frontend && npm test
 ```
 
 Покрытие:

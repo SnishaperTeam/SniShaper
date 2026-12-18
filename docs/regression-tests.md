@@ -4,11 +4,11 @@
 
 ## 自动化用例（无提权要求，本地运行）
 
-CI 只做构建冒烟，不跑测试；以下用例由开发者在本地运行（见 `AGENTS.md` 的验证命令）：
+CI 在 `windows-latest` 上运行 `go vet -tags with_gvisor ./...`、`go test -tags with_gvisor ./...`、`npx tsc --noEmit` 和前端 Vitest 测试（见 `.github/workflows/build.yml`）。以下命令在本地运行，竞态检测与其余平台的覆盖由开发者在本地补齐：
 
 ```pwsh
 go test -race -tags with_gvisor ./...
-cd frontend && npx tsc --noEmit
+cd frontend && npm test
 ```
 
 覆盖范围：

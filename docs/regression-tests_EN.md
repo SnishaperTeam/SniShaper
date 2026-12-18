@@ -4,11 +4,11 @@ Scope, execution and limits of the network regression tests in this repository. 
 
 ## Automated cases (no elevation required, run locally)
 
-CI is build-and-smoke only and does not run the tests; developers run the following locally (see the verification commands in `AGENTS.md`):
+CI runs `go vet -tags with_gvisor ./...`, `go test -tags with_gvisor ./...`, `npx tsc --noEmit` and the frontend Vitest suite on `windows-latest` (see `.github/workflows/build.yml`). Run the following locally to add race detection and platform coverage:
 
 ```pwsh
 go test -race -tags with_gvisor ./...
-cd frontend && npx tsc --noEmit
+cd frontend && npm test
 ```
 
 Coverage:

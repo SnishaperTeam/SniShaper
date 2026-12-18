@@ -33,7 +33,7 @@ tar -xzf snishaper-linux-amd64.tar.gz
 sudo ./SniShaper
 ```
 
-程序会自动申请 root 权限（TUN 模式需要），如提权失败则 TUN 功能不可用但代理等其他功能正常。当前提供 **amd64** 构建，基于 **GTK4 + WebKitGTK 6.0**（亦支持 GTK3）。
+程序会自动申请 root 权限（TUN 模式需要），如提权失败则 TUN 功能不可用但代理等其他功能正常。当前提供 **amd64** 与 **arm64** 构建，基于 **GTK4 + WebKitGTK 6.0**（亦支持 GTK3）。
 
 ### CLI 版
 

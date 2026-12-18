@@ -33,7 +33,7 @@ tar -xzf snishaper-linux-amd64.tar.gz
 sudo ./SniShaper
 ```
 
-The app requests root privileges automatically (required for TUN mode). If elevation fails, TUN is unavailable but other features (proxy, etc.) work normally. The current build targets **amd64** and is based on **GTK4 + WebKitGTK 6.0** (GTK3 is also supported).
+The app requests root privileges automatically (required for TUN mode). If elevation fails, TUN is unavailable but other features (proxy, etc.) work normally. The current build targets **amd64** and **arm64** and is based on **GTK4 + WebKitGTK 6.0** (GTK3 is also supported).
 
 ### CLI Version (Headless)
 
