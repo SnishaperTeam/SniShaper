@@ -149,6 +149,12 @@ func (s *coreService) Shutdown(args AuthArgs, _ *EmptyArgs) error {
 	if !tokenMatches(args.Token) {
 		return errors.New("shutdown rejected: invalid token")
 	}
+	// Teardown finishes before the RPC returns. The client uses a failed Ping
+	// as the signal that the old core is gone, so a second core must not start
+	// while the first one still owns the TUN device.
+	if s.runtime != nil {
+		s.runtime.shutdown()
+	}
 	if s.stop != nil {
 		s.stop()
 	}

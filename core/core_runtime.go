@@ -80,6 +80,7 @@ type coreRuntime struct {
 	logCaptureEnabled bool
 	proxyOpMu         sync.Mutex
 	tunOpMu           sync.Mutex
+	shutdownOnce      sync.Once
 	tunStateMu        sync.RWMutex
 	tunStarting       bool
 	tunStartErr       string
@@ -189,17 +190,27 @@ func (r *coreRuntime) start() error {
 }
 
 func (r *coreRuntime) shutdown() {
-	if r.rulesWatchStop != nil {
-		r.rulesWatchStop()
-		r.rulesWatchStop = nil
-	}
-	if r.nativeTUN != nil {
-		//进程退出路径用 Shutdown：这是唯一允许终态关闭 Handler 的地方，
-		// 可确保 TUN 停止后残留派发的连接也无法再生效。
-		_ = r.nativeTUN.Shutdown()
-	}
-	_ = r.proxyServer.Stop()
-	r.appendLog("[core] runtime stopped")
+	r.shutdownOnce.Do(func() {
+		// StopTUN runs in its own goroutine and holds tunOpMu until the Wintun
+		// device and gvisor stack are released. Wait for it before the terminal
+		// Shutdown call, otherwise both paths close the same device.
+		r.tunOpMu.Lock()
+		defer r.tunOpMu.Unlock()
+
+		if r.rulesWatchStop != nil {
+			r.rulesWatchStop()
+			r.rulesWatchStop = nil
+		}
+		if r.nativeTUN != nil {
+			// 进程退出路径用 Shutdown：这是唯一允许终态关闭 Handler 的地方，
+			// 可确保 TUN 停止后残留派发的连接也无法再生效。
+			_ = r.nativeTUN.Shutdown()
+		}
+		if r.proxyServer != nil {
+			_ = r.proxyServer.Stop()
+		}
+		r.appendLog("[core] runtime stopped")
+	})
 }
 
 func (r *coreRuntime) reloadConfig() error {

@@ -17,6 +17,13 @@ import (
 	"github.com/SnishaperTeam/snishaper-core/proxy"
 )
 
+// startCoreProcessFn is the seam used by tests to simulate a core process
+// that starts but never becomes reachable, without launching a real one.
+var startCoreProcessFn = startCoreProcess
+
+// corePingAttempts bounds how long EnsureRunning waits for a new core.
+var corePingAttempts = 75
+
 // CoreClient is an RPC client that communicates with the core process.
 type CoreClient struct {
 	startMu sync.Mutex
@@ -142,10 +149,10 @@ func (c *CoreClient) ensureRunningWithElevation(requireElevated bool) error {
 		return err
 	}
 	c.invalidateToken()
-	if err := startCoreProcess(execPath, requireElevated); err != nil {
+	if err := startCoreProcessFn(execPath, requireElevated); err != nil {
 		return err
 	}
-	for i := 0; i < 75; i++ {
+	for i := 0; i < corePingAttempts; i++ {
 		time.Sleep(200 * time.Millisecond)
 		if err := c.Call("Core.Ping", AuthArgs{Token: c.readToken()}, &pong); err == nil && pong.Value {
 			if wasLogCaptureEnabled {
@@ -172,7 +179,7 @@ func (c *CoreClient) ensureRunningWithElevation(requireElevated bool) error {
 		// ping 失败：token 文件可能尚未写入或已被新 core 覆盖，下次重读磁盘
 		c.invalidateToken()
 	}
-	return fmt.Errorf("core process did not become ready after 75 retries (15s): check admin rights, antivirus, and core process logs")
+	return fmt.Errorf("core process did not become ready after %d retries: check admin rights, antivirus, and core process logs", corePingAttempts)
 }
 
 func (c *CoreClient) getInfo() (CoreInfoReply, error) {
