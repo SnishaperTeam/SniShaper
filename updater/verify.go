@@ -102,11 +102,14 @@ func httpReadLimited(client *http.Client, url string, limit int64) ([]byte, erro
 }
 
 // verifySignedManifest gates installation on the signed release manifest.
-// With no public key it only logs a WARNING (development mode); with one set,
-// a missing or invalid signature aborts the update before any file is run.
+// A config without a public key fails closed unless it explicitly opts into
+// unsigned development operation with allow_unsigned_manifest.
 func verifySignedManifest(cfg Config, l *Logger) error {
 	if strings.TrimSpace(cfg.PublicKey) == "" {
-		l.Logf("WARNING: public_key is empty; manifest signature verification disabled")
+		if !cfg.AllowUnsignedManifest {
+			return fmt.Errorf("public_key is empty and allow_unsigned_manifest is not enabled: refusing to install an unsigned update")
+		}
+		l.Logf("WARNING: public_key is empty; manifest signature verification disabled by allow_unsigned_manifest")
 		return nil
 	}
 	url := strings.TrimSpace(cfg.ManifestURL)

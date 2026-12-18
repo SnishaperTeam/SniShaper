@@ -22,6 +22,10 @@ var (
 	errExtract            = errors.New("extract")
 	errInstall            = errors.New("install")
 	errConfig             = errors.New("config")
+	// errPostInstall means the update itself succeeded but a follow-up step
+	// (relaunch, self-replacement, cleanup) failed. It must not be reported
+	// with the usual "old version untouched" message.
+	errPostInstall = errors.New("post-install failure")
 )
 
 type options struct {
@@ -185,25 +189,24 @@ const stagedUpdaterName = "SniShaperUpdater.exe"
 
 // scheduleUpdaterSelfUpdate 把解压目录里的新版更新器登记为下次重启时替换
 // 当前更新器。整包 sha256 已由 -sha256 校验通过，包内文件无需再单独校验。
-func scheduleUpdaterSelfUpdate(stage, baseDir string, l *Logger) {
+func scheduleUpdaterSelfUpdate(stage, baseDir string, l *Logger) error {
 	staged := findByName(stage, stagedUpdaterName)
 	if staged == "" {
-		return
+		return nil
 	}
 	currentExe, err := os.Executable()
 	if err != nil {
-		return
+		return fmt.Errorf("%w: locate running updater for self-replacement: %v", errPostInstall, err)
 	}
 	pending := filepath.Join(baseDir, "updater.pending.exe")
 	if err := copyFile(staged, pending); err != nil {
-		l.Logf("WARNING: staged updater copy failed: %v", err)
-		return
+		return fmt.Errorf("%w: staged updater copy failed: %v", errPostInstall, err)
 	}
 	if err := scheduleReplacement(pending, currentExe); err != nil {
-		l.Logf("WARNING: delayed self-replacement not registered: %v", err)
-		return
+		return fmt.Errorf("%w: delayed self-replacement not registered: %v", errPostInstall, err)
 	}
 	l.Logf("updater self-replacement scheduled for next reboot")
+	return nil
 }
 
 // execute 校验并安装主程序已下载好的更新包。更新包下载、镜像选择与版本
@@ -240,6 +243,7 @@ func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string,
 	}
 	l.Logf("package sha256 verified")
 
+	var postErrs []error
 	setupPath := o.packagePath
 	portableRoot := ""
 	if !strings.EqualFold(filepath.Ext(o.packagePath), ".exe") {
@@ -262,39 +266,130 @@ func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string,
 			// 替换目标，重启时新更新器先落到克隆上再被一并删除。安装目录里
 			// 的原更新器进程已退出、未被锁定，安装器会直接替换它。
 			if state == nil {
-				scheduleUpdaterSelfUpdate(stage, baseDir, l)
+				if err := scheduleUpdaterSelfUpdate(stage, baseDir, l); err != nil {
+					postErrs = append(postErrs, err)
+				}
 			}
 		}
 	}
 
+	var installErr error
 	if portableRoot != "" {
-		if err := installPortable(cfg, portableRoot, baseDir, l); err != nil {
-			return err
-		}
+		installErr = installPortable(cfg, portableRoot, baseDir, l)
 	} else {
-		if err := runInstallerFlow(cfg, setupPath, installed, l); err != nil {
-			return err
-		}
+		installErr = runInstallerFlow(cfg, setupPath, installed, l)
 	}
+	// A post-install failure means the new version is already installed;
+	// work directory and clone cleanup must still be attempted.
+	if installErr != nil && !errors.Is(installErr, errPostInstall) {
+		return installErr
+	}
+	if installErr != nil {
+		postErrs = append(postErrs, installErr)
+	}
+	if err := cleanupAfterInstall(baseDir, workDir, state, o, l); err != nil {
+		postErrs = append(postErrs, err)
+	}
+	if len(postErrs) > 0 {
+		return fmt.Errorf("%w: %v", errPostInstall, errors.Join(postErrs...))
+	}
+	return nil
+}
 
-	if err := os.RemoveAll(workDir); err != nil {
-		l.Logf("WARNING: cleanup failed for %s: %v", workDir, err)
+// cleanupAfterInstall removes updater-owned temporary data. Every failure is
+// reported; operations that are allowed to be absent on a fresh install (a
+// missing resume file or an unreadable base directory) are not fatal.
+func cleanupAfterInstall(baseDir, workDir string, state *ResumeState, o options, l *Logger) error {
+	var errs []error
+	if err := removeAllWithRetry(workDir); err != nil {
+		errs = append(errs, fmt.Errorf("remove work directory %s: %w", workDir, err))
 	} else {
 		l.Logf("temporary files removed")
 	}
 	if state != nil {
-		if exe, err := os.Executable(); err == nil {
-			if err := scheduleDeletion(exe); err != nil {
-				l.Logf("WARNING: cannot schedule updater clone cleanup: %v", err)
-			} else {
-				l.Logf("updater clone scheduled for deletion on next reboot")
-			}
+		exe, err := os.Executable()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("locate updater clone for cleanup: %w", err))
+		} else if err := scheduleDeletionWithRetry(exe); err != nil {
+			errs = append(errs, fmt.Errorf("schedule updater clone cleanup: %w", err))
+		} else {
+			l.Logf("updater clone scheduled for deletion on next reboot")
 		}
 		if o.resume != "" {
-			_ = os.Remove(o.resume)
+			if err := removeFileWithRetry(o.resume); err != nil {
+				errs = append(errs, fmt.Errorf("remove resume file %s: %w", o.resume, err))
+			}
 		}
 	}
+	cleanupStaleWorkDirs(baseDir, workDir, l)
+	if len(errs) > 0 {
+		return errors.Join(errs...)
+	}
 	return nil
+}
+
+func removeAllWithRetry(path string) error {
+	err := os.RemoveAll(path)
+	if err == nil {
+		return nil
+	}
+	time.Sleep(300 * time.Millisecond)
+	return os.RemoveAll(path)
+}
+
+func removeFileWithRetry(path string) error {
+	err := os.Remove(path)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	time.Sleep(300 * time.Millisecond)
+	err = os.Remove(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func scheduleDeletionWithRetry(path string) error {
+	err := scheduleDeletion(path)
+	if err == nil {
+		return nil
+	}
+	time.Sleep(300 * time.Millisecond)
+	return scheduleDeletion(path)
+}
+
+// cleanupStaleWorkDirs removes only directories this updater created in
+// baseDir (updater-work-*) that are at least a week old. Anything else in the
+// install directory is left untouched.
+func cleanupStaleWorkDirs(baseDir, currentWorkDir string, l *Logger) {
+	if strings.TrimSpace(baseDir) == "" {
+		return
+	}
+	entries, err := os.ReadDir(baseDir)
+	if err != nil {
+		l.Logf("WARNING: cannot scan %s for stale updater work directories: %v", baseDir, err)
+		return
+	}
+	cutoff := time.Now().Add(-7 * 24 * time.Hour)
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(strings.ToLower(e.Name()), "updater-work-") {
+			continue
+		}
+		p := filepath.Join(baseDir, e.Name())
+		if strings.EqualFold(p, currentWorkDir) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			continue
+		}
+		if err := os.RemoveAll(p); err != nil {
+			l.Logf("WARNING: cannot remove stale updater work directory %s: %v", p, err)
+			continue
+		}
+		l.Logf("removed stale updater work directory %s", p)
+	}
 }
 
 // runInstallerFlow 是带安装器（Advanced Installer）的安装路径。
@@ -332,15 +427,23 @@ func runInstallerFlow(cfg Config, setupPath string, installed installedInfo, l *
 	post := readInstalled(cfg)
 	l.Logf("installed version %s (dir %s)", post.Version, post.Dir)
 	if cfg.RestartAfter && post.Dir != "" {
-		exePath := filepath.Join(post.Dir, appExeName)
-		if _, err := os.Stat(exePath); err == nil {
-			if _, err := shellExecute("open", exePath, "", post.Dir, false); err != nil {
-				l.Logf("WARNING: relaunch failed: %v", err)
-			} else {
-				l.Logf("relaunched %s", exePath)
-			}
+		if err := relaunchApp(filepath.Join(post.Dir, appExeName), post.Dir, l); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// relaunchApp reports relaunch failures instead of silently leaving the user
+// with a closed application after a successful update.
+func relaunchApp(exePath, dir string, l *Logger) error {
+	if _, err := os.Stat(exePath); err != nil {
+		return fmt.Errorf("%w: installed application missing at %s: %v", errPostInstall, exePath, err)
+	}
+	if _, err := shellExecute("open", exePath, "", dir, false); err != nil {
+		return fmt.Errorf("%w: relaunch %s failed: %v", errPostInstall, exePath, err)
+	}
+	l.Logf("relaunched %s", exePath)
 	return nil
 }
 
@@ -364,15 +467,7 @@ func installPortable(cfg Config, payloadRoot, baseDir string, l *Logger) error {
 		return fmt.Errorf("%w: %v", errInstall, err)
 	}
 	l.Logf("application directory updated: %s", baseDir)
-	exePath := filepath.Join(baseDir, appExeName)
-	if _, err := os.Stat(exePath); err == nil {
-		if _, err := shellExecute("open", exePath, "", baseDir, false); err != nil {
-			l.Logf("WARNING: relaunch failed: %v", err)
-		} else {
-			l.Logf("relaunched %s", exePath)
-		}
-	}
-	return nil
+	return relaunchApp(filepath.Join(baseDir, appExeName), baseDir, l)
 }
 
 // preservedFiles 是覆盖安装时保留用户本地版本的文件（相对路径，小写、
@@ -439,6 +534,8 @@ func exitCode(err error) int {
 		return 12
 	case errors.Is(err, errInstall):
 		return 15
+	case errors.Is(err, errPostInstall):
+		return 18
 	case errors.Is(err, errConfig):
 		return 2
 	default:
@@ -480,6 +577,12 @@ func run() int {
 	if err == nil {
 		l.Logf("=== updater finished ===")
 		return 0
+	}
+	if errors.Is(err, errPostInstall) {
+		l.Logf("UPDATE INSTALLED; POST-INSTALL FAILURE: %v", err)
+		messageBox("更新已安装，但后续步骤失败："+err.Error()+"\n请按提示手动完成。日志："+l.Path(),
+			"SniShaper 更新器", mbOK|mbIconWarning)
+		return exitCode(err)
 	}
 	l.Logf("FAILED: %v (work directory retained)", err)
 	if errors.Is(err, errRestartRequired) {

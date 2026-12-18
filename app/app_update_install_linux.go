@@ -27,6 +27,21 @@ func (a *App) installUpdateAsset(localPath, expectedSHA string) error {
 	}
 }
 
+// prepareLinuxUpdateStage creates a fresh applier staging directory. The
+// downloader writes the archive to os.TempDir()/snishaper-update, so reusing
+// that name here would delete the archive before it is extracted.
+func prepareLinuxUpdateStage() (string, string, error) {
+	base := filepath.Join(os.TempDir(), "snishaper-apply")
+	stage := filepath.Join(base, "stage")
+	if err := os.RemoveAll(base); err != nil {
+		return "", "", err
+	}
+	if err := os.MkdirAll(stage, 0755); err != nil {
+		return "", "", err
+	}
+	return base, stage, nil
+}
+
 // installTarGz replaces the running application with the contents of a
 // .tar.gz release bundle. The archive may contain a top-level directory
 // (e.g. SniShaper/); the binary and payload are located inside and copied
@@ -50,14 +65,13 @@ func (a *App) installTarGz(localPath string) error {
 		return fmt.Errorf("dir_not_writable")
 	}
 
-	base := filepath.Join(os.TempDir(), "snishaper-update")
-	stage := filepath.Join(base, "stage")
-	os.RemoveAll(base)
-	if err := os.MkdirAll(stage, 0755); err != nil {
+	base, stage, err := prepareLinuxUpdateStage()
+	if err != nil {
 		return err
 	}
 
-	// 1. Extract the bundle into a staging directory.
+	// 1. Extract the bundle into a staging directory. localPath lives in the
+	// download directory, which must not be removed here.
 	a.appendLog("[update] Extracting update bundle...")
 	if err := extractTarGz(localPath, stage); err != nil {
 		os.RemoveAll(base)

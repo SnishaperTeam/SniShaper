@@ -1416,6 +1416,7 @@ function Build-UpdaterPayload {
     $config = [ordered]@{
         manifest_url = $manifestURL
         public_key = $pubKey
+        allow_unsigned_manifest = -not $signingEnabled
         arch = $Arch
         installer_pattern = '*Setup.exe'
         installer_name = ''

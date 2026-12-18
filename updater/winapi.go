@@ -158,6 +158,17 @@ func queryFullImageName(pid uint32) string {
 	return syscall.UTF16ToString(buf[:size])
 }
 
+// processTargetAllowed requires a verified image path before a process is
+// eligible for termination. A same-named process whose path cannot be read
+// (or lies outside installDir) must never be killed just because its base
+// name matches.
+func processTargetAllowed(name, fullPath string, names []string, installDir string) bool {
+	if fullPath == "" || !matchProcessName(name, names) {
+		return false
+	}
+	return pathWithin(fullPath, installDir)
+}
+
 func snapshotProcesses(names []string, installDir string, selfPID uint32) ([]targetProcess, error) {
 	snap, _, _ := procCreateToolhelp32Snapshot.Call(uintptr(th32csSnapProcess), 0)
 	if snap == invalidHandleValue {
@@ -170,9 +181,9 @@ func snapshotProcesses(names []string, installDir string, selfPID uint32) ([]tar
 	list := []targetProcess{}
 	for r != 0 {
 		name := syscall.UTF16ToString(entry.SzExeFile[:])
-		if matchProcessName(name, names) && entry.Th32ProcessID != selfPID {
+		if entry.Th32ProcessID != selfPID {
 			full := queryFullImageName(entry.Th32ProcessID)
-			if full == "" || pathWithin(full, installDir) {
+			if processTargetAllowed(name, full, names, installDir) {
 				list = append(list, targetProcess{PID: entry.Th32ProcessID, Name: name, Path: full})
 			}
 		}

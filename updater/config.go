@@ -25,8 +25,13 @@ type Config struct {
 	AppID              string   `json:"app_id"`
 	InstallDir         string   `json:"install_dir"`
 	VerifyAuthenticode bool     `json:"verify_authenticode"`
-	RestartAfter       bool     `json:"restart_after_install"`
-	MaxExtractBytes    int64    `json:"max_extract_bytes"`
+	// AllowUnsignedManifest is the explicit, per-config opt-out for unsigned
+	// development builds. It defaults to false so a release config with an
+	// empty public_key fails closed instead of silently skipping signature
+	// verification.
+	AllowUnsignedManifest bool  `json:"allow_unsigned_manifest"`
+	RestartAfter          bool  `json:"restart_after_install"`
+	MaxExtractBytes       int64 `json:"max_extract_bytes"`
 }
 
 type ResumeState struct {
