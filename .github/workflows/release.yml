@@ -348,6 +348,7 @@ jobs:
               manifest_url = "https://github.com/$repo/releases/latest/download/updater-manifest-$a.json"
               mirror_urls = @()
               public_key = $pubKey
+              allow_unsigned_manifest = ($env:UPDATER_PUBLIC_KEY_READY -ne 'true')
               channel = 'stable'
               arch = $a
               installer_pattern = '*Setup.exe'
@@ -1850,6 +1851,39 @@ jobs:
           }
           Write-Host "::notice::wrote $($assets.Count) checksum sidecars"
 
+      - name: Verify SHA-256 checksums
+        shell: pwsh
+        run: |
+          # Recompute every staged asset and fail the release if a sidecar
+          # does not match. A checksum that was written but never checked
+          # does not protect the release.
+          $ErrorActionPreference = 'Stop'
+          $assetsDir = Join-Path $env:GITHUB_WORKSPACE 'staging'
+          $sidecars = Get-ChildItem -Path $assetsDir -File -Filter '*.sha256'
+          if (-not $sidecars) {
+            Write-Host "::error::no SHA-256 sidecars found"
+            exit 1
+          }
+          foreach ($sidecar in $sidecars) {
+            $line = (Get-Content -LiteralPath $sidecar.FullName -Raw).Trim()
+            $parts = $line -split '\s+', 2
+            if ($parts.Count -ne 2 -or $parts[0] -notmatch '^[0-9a-f]{64}$') {
+              Write-Host "::error::malformed checksum sidecar $($sidecar.Name)"
+              exit 1
+            }
+            $asset = Join-Path $assetsDir $parts[1]
+            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) {
+              Write-Host "::error::checksum target missing: $($parts[1])"
+              exit 1
+            }
+            $actual = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $parts[0]) {
+              Write-Host "::error::SHA-256 mismatch for $($parts[1])"
+              exit 1
+            }
+          }
+          Write-Host "::notice::verified $($sidecars.Count) checksum sidecars"
+
       - name: Append asset manifest to release notes
         shell: pwsh
         run: |
@@ -2133,6 +2167,63 @@ jobs:
             exit 1
           }
           Write-Host "::notice::all $($expected.Count) staged assets are attached to $tag"
+
+          # Names are not bytes: download a defined, explicit subset from the
+          # published release and compare what actually arrives with the
+          # SHA-256 sidecar written earlier. Subset = updater manifests, the
+          # updater public key and the code-signing public certificate (the
+          # small, security-critical files consumed out of band). Large
+          # installers are covered by the local checksum step plus the name
+          # check above; re-downloading every one of them is expensive.
+          $hashPatterns = @(
+            'updater-manifest-*.json',
+            'updater-public-key.txt',
+            'code-signing-public.pem'
+          )
+          $hashCandidates = @()
+          foreach ($file in $expected) {
+            foreach ($pattern in $hashPatterns) {
+              if ($file.Name -like $pattern) {
+                $hashCandidates += $file
+                break
+              }
+            }
+          }
+          if ($hashCandidates.Count -eq 0) {
+            Write-Host "::error::no sidecar-backed verification candidate staged (updater manifest, updater key or signing cert)"
+            exit 1
+          }
+          $verifyDir = Join-Path $env:RUNNER_TEMP 'release-hash-verify'
+          New-Item -ItemType Directory -Force -Path $verifyDir | Out-Null
+          foreach ($file in $hashCandidates) {
+            $sidecar = Join-Path $assetsDir "$($file.Name).sha256"
+            if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) {
+              Write-Host "::error::no SHA-256 sidecar for $($file.Name)"
+              exit 1
+            }
+            $line = (Get-Content -LiteralPath $sidecar -Raw).Trim()
+            $parts = $line -split '\s+', 2
+            if ($parts.Count -ne 2 -or $parts[0] -notmatch '^[0-9a-f]{64}$' -or $parts[1] -ne $file.Name) {
+              Write-Host "::error::malformed checksum sidecar for $($file.Name)"
+              exit 1
+            }
+            # gh --pattern is a glob; escape glob metacharacters so the
+            # literal asset name is selected (asset names here are plain).
+            $escapedName = $file.Name -replace '([\\*?\[\]])', '[$1]'
+            $downloaded = Join-Path $verifyDir $file.Name
+            gh release download $tag --pattern "$escapedName" --dir "$verifyDir" --clobber
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $downloaded -PathType Leaf)) {
+              Write-Host "::error::cannot download $($file.Name) from $tag"
+              exit 1
+            }
+            $actual = (Get-FileHash -LiteralPath $downloaded -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $parts[0]) {
+              Write-Host "::error::downloaded bytes do not match sidecar for $($file.Name): expected $($parts[0]), got $actual"
+              exit 1
+            }
+            Write-Host "::notice::hash verified for downloaded $($file.Name): $actual"
+          }
+          Write-Host "::notice::byte-for-byte hash verified for $($hashCandidates.Count) downloaded asset(s) against their sidecars"
           exit 0
 
       - name: Append GitHub generated contributor list

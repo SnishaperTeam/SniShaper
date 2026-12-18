@@ -1,20 +1,28 @@
 name: cla
 
 # Contributor-guidelines hint driven by the SniShaper Policy Bot App
-# identity. CI runs on every pull request with no gate (see build.yml);
-# this workflow never blocks or unlocks anything:
-#   pull_request_target[opened,reopened] -> exemption check ->
-#     guidelines hint comment (anchor upsert) + reviewer assignment
+# identity, plus a dedicated CLA status check that gates merging:
+#   pull_request_target[opened,reopened,labeled,unlabeled,synchronize]
+#     -> exemption check
+#     -> guidelines hint comment (anchor upsert) + reviewer assignment
+#        (opened/reopened only)
+#     -> "CLA" check: fails until a maintainer adds the "cla-signed" label
+#        after confirming the collaborator agreement (bots exempt)
 #
 # The hint flow MUST use pull_request_target, not pull_request: fork PRs
 # hide repository secrets from plain pull_request events, so the policy-bot
 # App token step would always fail exactly for external contributors. This
 # workflow never checks out the fork head - checkout stays on the base ref
-# and the job only calls the GitHub API - so pull_request_target is safe
-# here.
+# and the jobs only call the GitHub API - so pull_request_target is safe
+# here. The gate reads labels with the read-only github.token and never
+# executes PR code. Branch protection must require the "CLA" check for the
+# gate to actually block a merge.
 on:
   pull_request_target:
-    types: [opened, reopened]
+    # labeled/unlabeled let the gate re-evaluate when a maintainer signs off;
+    # synchronize keeps the check fresh on every push. The guidance job is
+    # restricted to opened/reopened so it does not re-post on those events.
+    types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -23,7 +31,7 @@ permissions:
 jobs:
   guidance:
     name: Guidelines hint and reviewers (policy-bot)
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request_target' && (github.event.action == 'opened' || github.event.action == 'reopened')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,7 +73,9 @@ jobs:
 
           Thank you for opening this pull request! CI is already running — no confirmation is needed to start it.
 
-          Before your changes are reviewed, please make sure you have read:
+          Before your changes are reviewed, please make sure you have read the
+          documents below, then ask a maintainer to confirm and add the
+          \`cla-signed\` label - the separate **CLA** check stays red until then:
 
           - [\`docs/CODE_OF_CONDUCT.md\`](https://github.com/${GH_REPO}/blob/main/docs/CODE_OF_CONDUCT.md) — code of conduct
           - [\`docs/COLLABORATOR_AGREEMENT.md\`](https://github.com/${GH_REPO}/blob/main/docs/COLLABORATOR_AGREEMENT.md) — contributor agreement
@@ -114,3 +124,37 @@ jobs:
               "${args[@]}" >/dev/null
           fi
           sync_labels "$PR_NUMBER" "reviewers-assigned" ""
+
+  # Dedicated required check: unlike the guidance job this one fails, so
+  # branch protection can make the CLA sign-off a hard merge gate. It only
+  # reads labels with the read-only github.token; no PR code is executed.
+  cla:
+    name: CLA
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require CLA sign-off label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          source .github/scripts/bots/common.sh
+          if is_exempt "$AUTHOR"; then
+            echo "::notice::CLA gate skipped for exempt author $AUTHOR"
+            exit 0
+          fi
+          # A maintainer applies cla-signed only after verifying that the
+          # contributor agreement (docs/COLLABORATOR_AGREEMENT.md) is signed.
+          labels="$(gh_retry gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/labels" --jq '.[].name' || true)"
+          if ! printf '%s\n' "$labels" | grep -Fxq 'cla-signed'; then
+            echo "::error::CLA not confirmed: maintainer must add the 'cla-signed' label after the contributor agreement is signed"
+            exit 1
+          fi
+          echo "::notice::CLA confirmed via the 'cla-signed' label"

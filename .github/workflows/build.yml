@@ -6,9 +6,9 @@ name: build
 #
 #   push(main)                                -> build only
 #   pull_request(opened/synchronize/reopened) -> build + bots (CI always
-#                                                runs; cla.yml only posts
-#                                                a contributor-guidelines
-#                                                hint comment)
+#                                                runs; cla.yml posts a
+#                                                contributor-guidelines
+#                                                hint and gates merging)
 #   workflow_dispatch (manual)                -> build only
 #
 # Bot label writes never re-trigger this workflow (labeled is not a trigger
@@ -614,6 +614,20 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
+      # Same narrow compiler cache the build jobs use; without it go vet and
+      # go test recompile the whole tree on every pull request.
+      - name: Cache Go build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/AppData/Local/go-build
+            ~/.cache/go-build
+            ~/Library/Caches/go-build
+          key: go-build-${{ runner.os }}-test-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-build-${{ runner.os }}-test-
+            go-build-${{ runner.os }}-
+
       # main.go embeds all:frontend/dist; vet/test compile the main package,
       # which needs the pattern to match at least one file (contents unused).
       - name: Create frontend/dist placeholder for embed
@@ -639,6 +653,10 @@ jobs:
       - name: Frontend type check (tsc --noEmit)
         working-directory: frontend
         run: npx tsc --noEmit
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: npm test
 
   # ------------------------------------------------------------------
   # Stable single-point summary used as the required status check in
