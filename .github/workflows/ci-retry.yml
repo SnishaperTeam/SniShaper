@@ -1,0 +1,55 @@
+name: ci-retry
+
+# Re-run failed jobs of the build workflow when the failure is transient
+# (runner timeout, lost runner, network or resource exhaustion). Compile,
+# test, lint and deterministic script failures are never retried, and the
+# retry budget is capped so a broken commit cannot spin in a re-run loop.
+#
+# workflow_run runs on the default branch, so the classifier and driver come
+# from main, never from the PR head. Only `completed` is listened to: the
+# `requested` activity type does not fire on re-runs, so this workflow cannot
+# be re-triggered by its own re-run request.
+# Every build/verification workflow is watched, including the build jobs of
+# the release workflow. Bot and side-effect workflows (cla, dependabot
+# automerge, prerelease cleanup, fork sync, badge update, review status) are
+# excluded so a re-run cannot repeat a release, delete, label or merge.
+# ci-retry is excluded so its own completion cannot trigger a retry loop.
+on:
+  workflow_run:
+    workflows: [build, CodeQL, linux-packages, Release]
+    types: [completed]
+
+concurrency:
+  group: ci-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    name: retry transient CI failures
+    # Re-runs use the privileges of the actor who started the original run.
+    # Fork PRs run with a read-only token, so a re-run request would be
+    # rejected; skip them instead of producing a permanent permission error.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Classify failures and re-run transient jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          MAX_RETRIES: '3'
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/ci/classify-ci-failure.sh .github/scripts/ci/retry-ci-jobs.sh
+          .github/scripts/ci/retry-ci-jobs.sh "$RUN_ID"
