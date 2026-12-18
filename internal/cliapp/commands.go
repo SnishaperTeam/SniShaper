@@ -101,13 +101,31 @@ func opEnableSysProxy(out cmdOut) int {
 	return 0
 }
 
-func opDisableSysProxy(out cmdOut) int {
-	if err := sysproxy.DisableSystemProxy(); err != nil {
+// disableSysProxyIfManaged 是 CLI sysproxy off 的执行核心：与 App.shutdown、
+// StopProxy 使用同一所有权规则，只关闭本程序设置的系统代理，绝不覆盖用户
+// 自己或第三方应用的配置。所有权判定与平台动作以参数传入，便于在不改动
+// 真实系统代理的测试中验证守卫逻辑。
+func disableSysProxyIfManaged(managed bool, disable func() error, out cmdOut) int {
+	if !managed {
+		out("系统代理不是本程序设置的，未做改动")
+		return 0
+	}
+	if err := disable(); err != nil {
 		out("关闭系统代理失败: " + err.Error())
 		return 1
 	}
 	out("系统代理已关闭")
 	return 0
+}
+
+func opDisableSysProxy(out cmdOut) int {
+	// configApp 复用 app 的 marker 路径（common.ConfigProxyMarker），因此
+	// IsManagedSystemProxy 与桌面进程判定的是同一份 marker、同一条规则。
+	a := configApp(out)
+	if a == nil {
+		return 1
+	}
+	return disableSysProxyIfManaged(a.IsManagedSystemProxy(), sysproxy.DisableSystemProxy, out)
 }
 
 // statusJSON 是 `snishaper status --json` 的输出结构，也是 macOS 菜单栏

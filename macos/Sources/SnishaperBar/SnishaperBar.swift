@@ -141,7 +141,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(logs)
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "退出 SniShaper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "退出 SniShaper", action: #selector(quitApp), keyEquivalent: "q")
+        quit.target = self
         menu.addItem(quit)
 
         statusItem.menu = menu
@@ -220,6 +221,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let dir = URL(fileURLWithPath: CLI.binaryPath()).deletingLastPathComponent()
             .appendingPathComponent("log")
         NSWorkspace.shared.open(dir)
+    }
+
+    @objc private func quitApp() {
+        // 先经 CLI stop 让 --serve 进程走 App.shutdown：它会同步还原本程序
+        // 设置的系统代理并关闭代理端口。直接 terminate 只退出菜单栏应用，
+        // 服务被强制结束时系统代理会残留指向已关闭端口，导致断网。
+        _ = CLI.run(["stop"])
+        NSApplication.shared.terminate(self)
     }
 }
 
