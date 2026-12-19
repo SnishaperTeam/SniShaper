@@ -20,6 +20,7 @@ import {
 import { I18nProvider, useTranslation } from './i18n/I18nContext';
 import Modal from './components/Modal';
 import { toast } from './lib/toast';
+import { getDefaultPage } from './lib/userPreferences';
 import logoUrl from './assets/logo.svg';
 import { Menu } from './lib/icons';
 
@@ -252,7 +253,7 @@ const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: a
       <SettingsCtx.Provider value={{ cache: settingsCache, updateCache: updateSettingsCache }}>
         <Suspense fallback={routeFallback}>
           <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<Navigate to={getDefaultPage()} replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
 <Route path="/proxies" element={<Proxies />} />
           <Route path="/subscriptions" element={<SubscriptionProfiles />} />

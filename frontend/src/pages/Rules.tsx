@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus, Search, Filter, Edit, ExternalLink, Delete, Activity, Bolt, RefreshCcw, X, History, Monitor, Shield
 } from '../lib/icons';
@@ -25,12 +25,36 @@ const formatDiffValue = (value: any): string => {
 import RuleForm from '../components/RuleForm';
 import { toast } from '../lib/toast';
 import { useTranslation } from '../i18n/I18nContext';
+import { loadViewState, saveViewState } from '../lib/pageViewState';
+import { getRulesDefaultGroup } from '../lib/userPreferences';
 
 const FILTER_MODES = ['ALL', 'MITM', 'TLS-RF', 'QUIC', 'TRANSPARENT', 'MIGRATION'] as const;
 type FilterMode = typeof FILTER_MODES[number];
 
 const SOURCE_FILTERS = ['all', 'default', 'override', 'user'] as const;
 type SourceFilter = typeof SOURCE_FILTERS[number];
+
+const VIEW_STATE_KEY = '/rules';
+
+interface RulesViewState {
+  filterMode: FilterMode;
+  sourceFilter: SourceFilter;
+  search: string;
+}
+
+const loadRulesViewState = (): RulesViewState => {
+  const defaults: RulesViewState = {
+    filterMode: 'ALL',
+    sourceFilter: getRulesDefaultGroup() as SourceFilter,
+    search: '',
+  };
+  const saved = loadViewState(VIEW_STATE_KEY, defaults);
+  return {
+    filterMode: (FILTER_MODES as readonly string[]).includes(saved.filterMode) ? saved.filterMode : defaults.filterMode,
+    sourceFilter: (SOURCE_FILTERS as readonly string[]).includes(saved.sourceFilter) ? saved.sourceFilter : defaults.sourceFilter,
+    search: typeof saved.search === 'string' ? saved.search : defaults.search,
+  };
+};
 
 const normalizeMode = (value: unknown) => String(value || '').trim().toLowerCase();
 
@@ -249,11 +273,12 @@ const RuleItem: React.FC<{ group: any; layer?: string; onEdit: (group: any) => v
 
 const Rules: React.FC = () => {
   const { t } = useTranslation();
+  const initialViewState = useMemo(loadRulesViewState, []);
   const [groups, setGroups] = useState<any[]>([]);
   const [layerInfo, setLayerInfo] = useState<any>({});
-  const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<FilterMode>('ALL'); // Explicit generic type
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [search, setSearch] = useState(initialViewState.search);
+  const [filterMode, setFilterMode] = useState<FilterMode>(initialViewState.filterMode);
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>(initialViewState.sourceFilter);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<any>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<any>(null);
@@ -284,6 +309,10 @@ const Rules: React.FC = () => {
     const unlisten = EventsOn('app:rules_changed', () => { loadData(); });
     return () => { if (unlisten) unlisten(); };
   }, []);
+
+  useEffect(() => {
+    saveViewState(VIEW_STATE_KEY, { filterMode, sourceFilter, search });
+  }, [filterMode, sourceFilter, search]);
 
   const handleAdd = () => { setEditingGroup(null); setIsModalOpen(true); };
 

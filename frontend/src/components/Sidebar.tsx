@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useCallback, useMemo } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { Box, Drawer, IconButton, Tooltip, Typography, useColorScheme, useMediaQuery, useTheme } from '@mui/material';
 import { Sun, Moon } from '../lib/icons';
 import logoUrl from '../assets/logo.svg';
@@ -18,6 +18,7 @@ import {
 } from '../lib/icons';
 import { useTranslation } from '../i18n/I18nContext';
 import { SetAppearanceMode } from '../api/bindings';
+import { clearViewState } from '../lib/pageViewState';
 
 const DRAWER_WIDTH = 240;
 
@@ -38,7 +39,14 @@ const getNavItems = (t: any) => [
 const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { t } = useTranslation();
   const { mode, setMode } = useColorScheme();
+  const navigate = useNavigate();
   const navItems = useMemo(() => getNavItems(t), [t]);
+
+  const handleNavDoubleClick = useCallback((path: string) => {
+    clearViewState(path);
+    navigate(path);
+    onNavigate?.();
+  }, [navigate, onNavigate]);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -57,7 +65,13 @@ const SidebarContent: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
 
       <Box component="nav" aria-label={t('sidebar.nav_label')} sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 0.5, px: 1, py: 1, overflowY: 'auto' }}>
         {navItems.map((item) => (
-          <NavLink key={item.path} to={item.path} style={{ textDecoration: 'none', color: 'inherit' }} onClick={onNavigate}>
+          <NavLink
+            key={item.path}
+            to={item.path}
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            onClick={onNavigate}
+            onDoubleClick={() => handleNavDoubleClick(item.path)}
+          >
             {({ isActive }) => (
               <Box
                 sx={{

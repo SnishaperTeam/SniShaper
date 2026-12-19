@@ -751,6 +751,14 @@
       "port_invalid": "Please enter a valid port between 1 and 65535",
       "address_invalid": "Please enter a valid IP address (IPv4/IPv6), or leave it empty"
     },
+    "default_page": {
+      "title": "Default Startup Page",
+      "desc": "The page opened by default when the app starts."
+    },
+    "rules_default_group": {
+      "title": "Rules Default Group",
+      "desc": "The group shown by default when the Rules page is first opened."
+    },
     "theme": {
       "label": "Color Scheme",
       "desc": "Choose the interface color scheme (both support dark/light mode).",

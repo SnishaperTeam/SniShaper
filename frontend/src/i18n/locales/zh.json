@@ -751,6 +751,14 @@
       "port_invalid": "请输入 1-65535 范围内的有效端口",
       "address_invalid": "请输入有效的 IP 地址（IPv4/IPv6），或留空"
     },
+    "default_page": {
+      "title": "默认启动页面",
+      "desc": "启动应用时默认打开的页面。"
+    },
+    "rules_default_group": {
+      "title": "规则页默认分组",
+      "desc": "分流规则页首次打开时默认显示的分组。"
+    },
     "theme": {
       "label": "配色方案",
       "desc": "选择界面配色方案（均支持深色/浅色模式）。",

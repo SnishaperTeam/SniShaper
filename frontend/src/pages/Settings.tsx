@@ -37,6 +37,12 @@ import {
 import { alpha } from '@mui/material/styles';
 import { toast } from '../lib/toast';
 import { parseLatencyMs, safePromise } from '../lib/utils';
+import { clearViewState } from '../lib/pageViewState';
+import {
+  DEFAULT_PAGE_OPTIONS, RULES_DEFAULT_GROUP_OPTIONS,
+  getDefaultPage, setDefaultPage, getRulesDefaultGroup, setRulesDefaultGroup,
+  type RulesDefaultGroup,
+} from '../lib/userPreferences';
 import { useTranslation } from '../i18n/I18nContext';
 import { useColorScheme } from '@mui/material';
 import { availableThemes } from '../theme';
@@ -149,6 +155,8 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const [newPoolURL, setNewPoolURL] = useState('');
   const [isIpv6Checking, setIsIpv6Checking] = useState(false);
   const ipv6Available = cache.ipv6Available !== false;
+  const [defaultPage, setDefaultPageState] = useState<string>(getDefaultPage());
+  const [rulesDefaultGroup, setRulesDefaultGroupState] = useState<RulesDefaultGroup>(getRulesDefaultGroup());
   const [updateChannel, setUpdateChannel] = useState<string>(cache.updateChannel || 'stable');
   // 与后端 defaultDownloadSource 一致：未选择过下载源时默认 smart。
   const [downloadSource, setDownloadSource] = useState<string>(cache.downloadSource || 'smart');
@@ -968,6 +976,63 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                           {t(th.nameKey)}
                         </MenuItem>
                       ))}
+                    </Select>
+                  </FormControl>
+                </Box>
+              </SettingRowInline>
+
+              <SettingRowInline title={t('settings.default_page.title')} desc={t('settings.default_page.desc')} icon={<Monitor size={18} />}>
+                <Box sx={{ width: 220, flexShrink: 0 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="default-page-label">{t('settings.default_page.title')}</InputLabel>
+                    <Select
+                      labelId="default-page-label"
+                      id="default-page-select"
+                      value={defaultPage}
+                      label={t('settings.default_page.title')}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setDefaultPageState(value);
+                        setDefaultPage(value);
+                      }}
+                    >
+                      {DEFAULT_PAGE_OPTIONS.map((option) => {
+                        const translated = t(option.labelKey);
+                        return (
+                          <MenuItem key={option.path} value={option.path}>
+                            {translated !== option.labelKey ? translated : option.path}
+                          </MenuItem>
+                        );
+                      })}
+                    </Select>
+                  </FormControl>
+                </Box>
+              </SettingRowInline>
+
+              <SettingRowInline title={t('settings.rules_default_group.title')} desc={t('settings.rules_default_group.desc')} icon={<ShieldAlert size={18} />}>
+                <Box sx={{ width: 220, flexShrink: 0 }}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel id="rules-default-group-label">{t('settings.rules_default_group.title')}</InputLabel>
+                    <Select
+                      labelId="rules-default-group-label"
+                      id="rules-default-group-select"
+                      value={rulesDefaultGroup}
+                      label={t('settings.rules_default_group.title')}
+                      onChange={(e) => {
+                        const value = e.target.value as RulesDefaultGroup;
+                        setRulesDefaultGroupState(value);
+                        setRulesDefaultGroup(value);
+                        clearViewState('/rules');
+                      }}
+                    >
+                      {RULES_DEFAULT_GROUP_OPTIONS.map((group) => {
+                        const translated = t(`rules.source_${group}`);
+                        return (
+                          <MenuItem key={group} value={group}>
+                            {translated !== `rules.source_${group}` ? translated : group}
+                          </MenuItem>
+                        );
+                      })}
                     </Select>
                   </FormControl>
                 </Box>
