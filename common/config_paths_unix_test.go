@@ -40,6 +40,19 @@ func mustRead(t *testing.T, path string) string {
 	return string(data)
 }
 
+// assertMigratedDirEmpty pins the portable-layout contract: the XDG directory
+// itself stays, only the entries copied into execDir are removed.
+func assertMigratedDirEmpty(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("XDG dir %s should remain after migration: %v", dir, err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("migrated entries should be removed from %s, found %d entries", dir, len(entries))
+	}
+}
+
 func TestPortablePathsFreshExtractUsesExecDir(t *testing.T) {
 	execDir, xdgRoot := setupPortableEnv(t)
 
@@ -61,7 +74,7 @@ func TestPortablePathsFreshExtractUsesExecDir(t *testing.T) {
 	}
 }
 
-func TestPortableMigrationOverwritesSeedsAndCleansXDG(t *testing.T) {
+func TestPortableMigrationOverwritesSeedsAndCleansMigratedEntries(t *testing.T) {
 	execDir, xdgRoot := setupPortableEnv(t)
 
 	// 发行包种子文件（应被 XDG 用户数据覆盖）。
@@ -85,12 +98,8 @@ func TestPortableMigrationOverwritesSeedsAndCleansXDG(t *testing.T) {
 	if data := mustRead(t, ConfigRulesPath(execDir)); !strings.Contains(data, `"user":"data"`) {
 		t.Fatalf("rules should migrate to execDir, got %s", data)
 	}
-	if _, err := os.Stat(filepath.Join(xdgRoot, "config")); !os.IsNotExist(err) {
-		t.Fatalf("XDG config dir should be removed after migration: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(xdgRoot, "rules")); !os.IsNotExist(err) {
-		t.Fatalf("XDG rules dir should be removed after migration: %v", err)
-	}
+	assertMigratedDirEmpty(t, filepath.Join(xdgRoot, "config"))
+	assertMigratedDirEmpty(t, filepath.Join(xdgRoot, "rules"))
 	if _, err := os.Stat(filepath.Join(xdgRoot, "cert", "ca.crt")); err != nil {
 		t.Fatalf("cert must stay untouched in XDG dir: %v", err)
 	}
@@ -108,9 +117,7 @@ func TestPortableMigrationIdempotent(t *testing.T) {
 	if data := mustRead(t, second); !strings.Contains(data, "12345") {
 		t.Fatalf("settings content changed on second call: %s", data)
 	}
-	if _, err := os.Stat(filepath.Join(xdgRoot, "config")); !os.IsNotExist(err) {
-		t.Fatalf("XDG config dir should stay removed: %v", err)
-	}
+	assertMigratedDirEmpty(t, filepath.Join(xdgRoot, "config"))
 }
 
 func TestPortableFallbackWhenExecDirUnwritable(t *testing.T) {
