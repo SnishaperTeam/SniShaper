@@ -659,6 +659,30 @@ jobs:
         run: npm test
 
   # ------------------------------------------------------------------
+  # Race detector on a Linux runner. The lifecycle tests use fake TUN and
+  # system-proxy seams, so they exercise Start/Stop concurrency without a
+  # real Wintun device or elevation. Kept separate from the Windows test job
+  # so the expensive -race build does not run twice.
+  # ------------------------------------------------------------------
+  race:
+    name: race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Create frontend/dist placeholder for embed
+        shell: bash
+        run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html
+
+      - name: go test -race
+        run: go test -race -tags with_gvisor ./...
+
+  # ------------------------------------------------------------------
   # Stable single-point summary used as the required status check in
   # branch protection ("ci"). Succeeds when every build job succeeded
   # or was skipped; fails on any real failure so a red build blocks
@@ -666,7 +690,7 @@ jobs:
   # ------------------------------------------------------------------
   ci:
     name: ci
-    needs: [matrix-build, darwin, android, test]
+    needs: [matrix-build, darwin, android, test, race]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     permissions:

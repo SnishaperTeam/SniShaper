@@ -4,8 +4,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-
-	"snishaper/common"
 )
 
 // StartupConfigOnly prepares logging and loads the settings and rules without
@@ -13,9 +11,7 @@ import (
 // log file and keeps loader output off stdout, so a one-shot CLI command stays
 // quiet and does not litter the log directory.
 func (a *App) StartupConfigOnly() error {
-	if a.logBuffer == nil {
-		a.logBuffer = common.NewRingLogWriter(500)
-	}
+	_ = a.logWriter()
 	log.SetOutput(&gatedLogWriter{app: a})
 	a.resolveLogDir()
 	return a.ruleManager.LoadConfig()

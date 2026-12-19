@@ -20,16 +20,16 @@ import (
 	"strings"
 	"time"
 
-	"snishaper/common"
-	"snishaper/core"
-	"snishaper/pkg/sysproxy"
 	"github.com/SnishaperTeam/snishaper-core/certmanager"
 	"github.com/SnishaperTeam/snishaper-core/cfpool"
 	"github.com/SnishaperTeam/snishaper-core/dohresolver"
-	"github.com/SnishaperTeam/snishaper-core/netiface"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
+	"github.com/SnishaperTeam/snishaper-core/netiface"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
 	"github.com/SnishaperTeam/snishaper-core/subscription"
+	"snishaper/common"
+	"snishaper/core"
+	"snishaper/pkg/sysproxy"
 )
 
 func NewApp() *App {
@@ -555,19 +555,39 @@ func (a *App) SetTUNInterface(name string) error {
 	return a.StartTUN()
 }
 
+// tunOperations is the narrow seam the TUN lifecycle uses. Tests replace it
+// with a fake core so lifecycle ordering is asserted without elevation or a
+// real Wintun device. Production uses *core.CoreClient.
+type tunOperations interface {
+	StartTUN() error
+	StopTUN() error
+	GetTUNStatus() proxy.TUNStatus
+	StartLogCapture() error
+}
+
+func (a *App) coreTUN() tunOperations {
+	if a.tunOps != nil {
+		return a.tunOps
+	}
+	return a.core
+}
+
 func (a *App) StartTUN() error {
-	if a.core == nil {
+	tun := a.coreTUN()
+	if tun == nil {
 		return fmt.Errorf("core client not initialized")
 	}
 
 	a.appendLog("[action] StartTUN called")
 
-	// Disable managed system proxy before TUN to avoid port/resource conflicts
+	// The disable must complete before TUN starts: a fire-and-forget write can
+	// be overtaken by the restore goroutine and leave the OS pointing at a
+	// listener that is about to be replaced by the TUN device.
 	status := a.GetSystemProxyStatus()
 	restoreSysProxy := false
 	if status.Enabled && a.isManagedSystemProxy(status) {
 		a.appendLog("[action] StartTUN: disabling managed system proxy before TUN")
-		if err := a.applySystemProxy(false, 0); err != nil {
+		if err := a.applySystemProxySync(false, 0, true); err != nil {
 			a.appendLog("[warn] StartTUN: failed to disable system proxy: " + err.Error())
 		} else {
 			restoreSysProxy = true
@@ -578,42 +598,57 @@ func (a *App) StartTUN() error {
 	captureEnabled := a.IsLogCaptureEnabled()
 
 	a.runSafeAsync("start TUN", func() {
-		err := a.core.StartTUN()
-		if err == nil && captureEnabled {
-			_ = a.core.StartLogCapture()
-		}
-		if err != nil {
-			a.appendLog("[error] StartTUN failed: " + err.Error())
-			// 启动失败必须把系统代理还原回去：此前已为 TUN 关闭，
-			// 若不复原，用户会同时失去 TUN 与系统代理两条通路，表现为彻底断网。
-			// StartTUN 是异步 RPC，此处 err 为 nil 时仍需用实际状态复核。
-			if a.GetTUNStatus().Running {
-				a.restoreSysProxyAfterTUN()
-			} else {
+		succeeded := false
+		// Restoration must run on every exit path, including a panic in the
+		// RPC or the status check. runSafeAsync recovers outside this closure,
+		// so a plain `if err != nil` would skip it and leave the user offline.
+		defer func() {
+			if !succeeded {
 				a.appendLog("[warn] StartTUN: TUN not running, restoring managed system proxy")
 				a.restoreSysProxyAfterTUN()
 			}
+			a.emitFrontendState()
+		}()
+
+		err := tun.StartTUN()
+		if err != nil {
+			a.appendLog("[error] StartTUN failed: " + err.Error())
+			return
 		}
-		a.emitFrontendState()
+		if !tun.GetTUNStatus().Running {
+			a.appendLog("[error] StartTUN returned success but TUN is not running")
+			return
+		}
+		if captureEnabled {
+			_ = tun.StartLogCapture()
+		}
+		succeeded = true
 	})
 	return nil
 }
 
 func (a *App) StopTUN() error {
-	if a.core == nil {
+	tun := a.coreTUN()
+	if tun == nil {
 		return fmt.Errorf("core client not initialized")
 	}
 
-	err := a.core.StopTUN()
+	err := tun.StopTUN()
 	if err != nil {
 		a.appendLog("[error] StopTUN failed: " + err.Error())
+		// Even when the RPC fails, the managed proxy must be restored unless
+		// TUN is still demonstrably up; otherwise shutdown leaves it disabled.
+		if !tun.GetTUNStatus().Running {
+			a.restoreSysProxyAfterTUN()
+		}
+		return err
 	}
 
-	// Restore system proxy if it was disabled for TUN
+	// The StopTUN RPC now completes only after the device and TUN mode are
+	// released, so restoring the system proxy here cannot race teardown.
 	a.restoreSysProxyAfterTUN()
-
 	a.emitFrontendState()
-	return err
+	return nil
 }
 
 func (a *App) setTUNRestoreSysProxy(value bool) {
@@ -634,7 +669,9 @@ func (a *App) restoreSysProxyAfterTUN() {
 	}
 	port := a.GetListenPort()
 	a.appendLog(fmt.Sprintf("[action] restoring managed system proxy on :%d", port))
-	if err := a.applySystemProxy(true, port); err != nil {
+	// Restore synchronously: an untracked goroutine can outlive StopTUN and
+	// shutdown, leaving the user without a proxy after the app exits.
+	if err := a.applySystemProxySync(true, port, true); err != nil {
 		a.appendLog("[error] failed to restore system proxy: " + err.Error())
 	}
 }
@@ -770,7 +807,7 @@ func (a *App) CloseConnection(id uint64) bool {
 }
 
 // ExplainMatch 用与真实连接完全相同的匹配管线模拟 host 的处理决策
-//（不产生路由事件）。全局模式取运行中的 core；process 为可选的
+// （不产生路由事件）。全局模式取运行中的 core；process 为可选的
 // 进程名（per-app 规则模拟）。
 func (a *App) ExplainMatch(host, process string) proxy.MatchExplanation {
 	return a.ruleManager.ExplainMatch(host, a.GetProxyMode(), process)

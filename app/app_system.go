@@ -116,7 +116,7 @@ func (a *App) applySystemProxyLocked(enabled bool, port int) error {
 
 	var err error
 	if enabled {
-		err = sysproxy.SetSystemProxy(true, expected)
+		err = sysproxyEnableFn(true, expected)
 	} else if a.IsManagedSystemProxy() {
 		// Re-check ownership under the same lock: a foreign proxy installed
 		// between the guard and the write must never be disabled by us.
@@ -218,6 +218,7 @@ func (a *App) DisableSystemProxy() error {
 var (
 	sysproxyStatusFn  = sysproxy.GetSystemProxyStatus
 	sysproxyDisableFn = sysproxy.DisableSystemProxy
+	sysproxyEnableFn  = sysproxy.SetSystemProxy
 )
 
 func (a *App) GetSystemProxyStatus() SystemProxyStatus {

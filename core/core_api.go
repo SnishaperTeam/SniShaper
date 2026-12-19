@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"snishaper/common"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"snishaper/common"
 )
 
 const coreRPCAddr = "127.0.0.1:18933"
@@ -127,7 +127,7 @@ func (s *coreService) GetInfo(_ EmptyArgs, reply *CoreInfoReply) error {
 	reply.PID = os.Getpid()
 	reply.Executable = s.runtime.execPath
 	reply.Elevated = isProcessElevated()
-	
+
 	info, err := os.Stat(s.runtime.execPath)
 	if err == nil {
 		reply.ModTime = info.ModTime().UnixNano()
@@ -180,35 +180,19 @@ func (s *coreService) GetStats(_ EmptyArgs, reply *StatsReply) error {
 }
 
 func (s *coreService) StartTUN(_ EmptyArgs, _ *EmptyArgs) error {
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				s.runtime.failTUNStart(fmt.Errorf("core StartTUN panic: %v", r))
-			}
-		}()
-		if err := s.runtime.startTUN(); err != nil {
-			s.runtime.appendLog("[core] StartTUN failed: " + err.Error())
-		}
-	}()
-	return nil
+	err := s.runtime.startTUN()
+	if err != nil {
+		s.runtime.appendLog("[core] StartTUN failed: " + err.Error())
+	}
+	return err
 }
 
 func (s *coreService) StopTUN(_ EmptyArgs, _ *EmptyArgs) error {
-	go func() {
-		// StopTUN 与 StartTUN 一样需要 recover：释放路径要动 Wintun 设备与
-		// gvisor 栈，两者都可能 panic，缺了保护会连带整个 core 子进程退出，
-		// 表现为 GUI 侧所有 RPC 一起断连。
-		defer func() {
-			if rec := recover(); rec != nil {
-				s.runtime.appendLog("[core] StopTUN panic: " + fmt.Sprint(rec))
-				s.runtime.appendLog(string(debug.Stack()))
-			}
-		}()
-		if err := s.runtime.stopTUN(); err != nil {
-			s.runtime.appendLog("[core] StopTUN failed: " + err.Error())
-		}
-	}()
-	return nil
+	err := s.runtime.stopTUN()
+	if err != nil {
+		s.runtime.appendLog("[core] StopTUN failed: " + err.Error())
+	}
+	return err
 }
 
 func (s *coreService) GetTUNStatus(_ EmptyArgs, reply *TUNStatusReply) error {

@@ -14,13 +14,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"snishaper/common"
-	"snishaper/core"
 	"github.com/SnishaperTeam/snishaper-core/certmanager"
 	"github.com/SnishaperTeam/snishaper-core/evolution"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/netiface"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"snishaper/common"
+	"snishaper/core"
 )
 
 // UIAdapter is an optional event sink used by headless builds (the CLI /
@@ -34,45 +34,46 @@ type App struct {
 	// GUI-only UI references. Kept as `any` so the headless build (with the
 	// `headless` build tag) never links the wails runtime; the GUI build
 	// accesses them through the typed helpers in app_ui_wails.go.
-	wailsApp     any // *application.App
-	mainWindow   any // *application.WebviewWindow
-	systemTray   any // *application.SystemTray
-	trayMenuV3   any // *application.Menu
-	proxyItemV3  any // *application.MenuItem
+	wailsApp          any // *application.App
+	mainWindow        any // *application.WebviewWindow
+	systemTray        any // *application.SystemTray
+	trayMenuV3        any // *application.Menu
+	proxyItemV3       any // *application.MenuItem
 	systemProxyItemV3 any // *application.MenuItem
 
 	// Headless-only event sink (set via SetUIAdapter in the CLI build).
-	ui          UIAdapter
-	cliMode     bool
+	ui           UIAdapter
+	cliMode      bool
 	silentStdout bool
 
-	proxyServer         *proxy.ProxyServer
-	certManager         *certmanager.CertManager
-	certManagerMu       sync.Mutex // 保护 certManager：GUI 绑定与启动钩子并发初始化
-	ruleManager         *proxy.RuleManager
-	settingsPath        string
-	rulesPath           string
-	evolutionTester     *evolution.Tester
-	evolutionTesterMu   sync.Mutex
-	certPath            string
-	proxyMarkerPath     string
-	logBuffer           *common.RingLogWriter
-	logDir              string
-	logFilePath         string
-	logFile             *os.File
-	logFileMu           sync.Mutex
-	logCaptureMu        sync.RWMutex
-	logCaptureEnabled   bool
-	shouldQuit          atomic.Bool
-	proxyOpMu           sync.Mutex // lock order: proxyOpMu → systemProxyOpMu (never reverse)
-	systemProxyOpMu     sync.Mutex
-	shutdownOnce        sync.Once
-	wg                  sync.WaitGroup
-	ctx                 context.Context
-	cancel              context.CancelFunc
-	launchedAtStartup   bool
-	autoProxyAtStartup  bool
-	recoveryReport      LeftoverSystemProxyReport
+	proxyServer        *proxy.ProxyServer
+	certManager        *certmanager.CertManager
+	certManagerMu      sync.Mutex // 保护 certManager：GUI 绑定与启动钩子并发初始化
+	ruleManager        *proxy.RuleManager
+	settingsPath       string
+	rulesPath          string
+	evolutionTester    *evolution.Tester
+	evolutionTesterMu  sync.Mutex
+	certPath           string
+	proxyMarkerPath    string
+	logBuffer          *common.RingLogWriter
+	logBufferMu        sync.Mutex
+	logDir             string
+	logFilePath        string
+	logFile            *os.File
+	logFileMu          sync.Mutex
+	logCaptureMu       sync.RWMutex
+	logCaptureEnabled  bool
+	shouldQuit         atomic.Bool
+	proxyOpMu          sync.Mutex // lock order: proxyOpMu → systemProxyOpMu (never reverse)
+	systemProxyOpMu    sync.Mutex
+	shutdownOnce       sync.Once
+	wg                 sync.WaitGroup
+	ctx                context.Context
+	cancel             context.CancelFunc
+	launchedAtStartup  bool
+	autoProxyAtStartup bool
+	recoveryReport     LeftoverSystemProxyReport
 	// postUpdatePrevVersion 非空表示本次启动紧跟一次版本更新（.last_version
 	// 标记与当前版本不同），由 GetPostUpdateVersion 暴露给前端提示用户
 	// 从应用内手动更新规则。
@@ -80,9 +81,10 @@ type App struct {
 	// startupMigrationReport 是启动加载配置时产生的迁移/校验报告，
 	// 由 GetLastMigrationReport 暴露给前端展示（无内容时各列表为空）。
 	startupMigrationReport proxy.MigrationReport
-	core                *core.CoreClient
+	core                   *core.CoreClient
+	tunOps                 tunOperations
 	// ifaces 用于 UI 侧网卡列举与配置变更后的缓存失效。
-	ifaces *netiface.Selector
+	ifaces              *netiface.Selector
 	tunSysProxyMu       sync.Mutex // 保护 tunRestoreSysProxy：调用方与 StartTUN 异步 goroutine 并发访问
 	tunRestoreSysProxy  bool
 	pendingShow         bool
@@ -96,10 +98,10 @@ type App struct {
 	activeDownloadsMu sync.Mutex
 	activeDownloads   map[string]context.CancelFunc
 	sourceRankMu      sync.Mutex
-	sourceRankCache     map[string][]string
-	sourceRankAt        map[string]time.Time
-	rulesWatchMu        sync.Mutex
-	rulesWatchStop      func()
+	sourceRankCache   map[string][]string
+	sourceRankAt      map[string]time.Time
+	rulesWatchMu      sync.Mutex
+	rulesWatchStop    func()
 
 	noticesMu      sync.Mutex
 	noticesPayload *NoticesPayload
@@ -123,10 +125,17 @@ func (g *gatedLogWriter) Write(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-func (a *App) setupFileLogger() {
+func (a *App) logWriter() *common.RingLogWriter {
+	a.logBufferMu.Lock()
+	defer a.logBufferMu.Unlock()
 	if a.logBuffer == nil {
 		a.logBuffer = common.NewRingLogWriter(500)
 	}
+	return a.logBuffer
+}
+
+func (a *App) setupFileLogger() {
+	_ = a.logWriter()
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	if a.silentStdout {
 		log.SetOutput(&gatedLogWriter{app: a})
@@ -199,10 +208,7 @@ func (a *App) appendLog(message string) {
 		formatted = time.Now().Format("2006/01/02 15:04:05.000000") + " " + trimmed
 	}
 
-	if a.logBuffer == nil {
-		a.logBuffer = common.NewRingLogWriter(500)
-	}
-	a.logBuffer.Write([]byte(formatted + "\n"))
+	a.logWriter().Write([]byte(formatted + "\n"))
 	a.writeLogFile(formatted + "\n")
 }
 

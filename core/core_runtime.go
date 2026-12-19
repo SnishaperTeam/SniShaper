@@ -16,13 +16,13 @@ import (
 
 	"github.com/miekg/dns"
 
-	"snishaper/common"
 	"github.com/SnishaperTeam/snishaper-core/certmanager"
-	"github.com/SnishaperTeam/snishaper-core/netiface"
-	"github.com/SnishaperTeam/snishaper-core/singtun"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
+	"github.com/SnishaperTeam/snishaper-core/netiface"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"github.com/SnishaperTeam/snishaper-core/singtun"
 	"github.com/SnishaperTeam/snishaper-core/subscription"
+	"snishaper/common"
 )
 
 // ProductName is the user-visible product name used when the core library
@@ -65,6 +65,62 @@ var logBufPool = sync.Pool{
 	},
 }
 
+type tunController interface {
+	Start(cfg proxy.TUNConfig, proxyAddr string) error
+	Stop() error
+	Status() proxy.TUNStatus
+	Shutdown() error
+}
+
+type tunPhase int
+
+const (
+	tunStopped tunPhase = iota
+	tunStarting
+	tunRunning
+	tunStopping
+	tunFailed
+)
+
+func (p tunPhase) String() string {
+	switch p {
+	case tunStarting:
+		return "starting"
+	case tunRunning:
+		return "running"
+	case tunStopping:
+		return "stopping"
+	case tunFailed:
+		return "failed"
+	default:
+		return "stopped"
+	}
+}
+
+var (
+	isProcessElevatedFn = isProcessElevated
+	verifyDataPlaneFn   = verifyTUNDataPlane
+	tunConfigureFn      = func(r *coreRuntime, tunCfg proxy.TUNConfig) {
+		r.proxyServer.SetTUNMode(true)
+		r.ifaces.Invalidate()
+		if binding, selErr := r.ifaces.Select(netiface.FamilyIPv4, tunCfg.InterfaceConfig(), r.appendLog); selErr == nil {
+			r.appendLog("[core] TUN outbound interface: " + binding.Describe())
+		}
+	}
+	tunProxyAddrFn = func(r *coreRuntime) (string, error) {
+		if !r.proxyServer.IsRunning() {
+			if err := r.startProxy(); err != nil {
+				return "", fmt.Errorf("start proxy before TUN: %w", err)
+			}
+		}
+		port := r.currentListenPort()
+		if port == "" {
+			return "", fmt.Errorf("proxy listen port is empty")
+		}
+		return net.JoinHostPort(common.LocalProxyHost(r.ruleManager.GetListenAddress()), port), nil
+	}
+)
+
 type coreRuntime struct {
 	mu                sync.RWMutex
 	execPath          string
@@ -73,7 +129,7 @@ type coreRuntime struct {
 	ruleManager       *proxy.RuleManager
 	subStore          *subscription.Store
 	proxyServer       *proxy.ProxyServer
-	nativeTUN         *singtun.Manager
+	tun               tunController
 	certManager       *certmanager.CertManager
 	logBuffer         *common.RingLogWriter
 	logCaptureMu      sync.RWMutex
@@ -82,13 +138,61 @@ type coreRuntime struct {
 	tunOpMu           sync.Mutex
 	shutdownOnce      sync.Once
 	tunStateMu        sync.RWMutex
-	tunStarting       bool
+	tunState          tunPhase
 	tunStartErr       string
 	routeEventsMu     sync.Mutex
 	routeEvents       []RouteEvent
 	rulesWatchStop    func()
 	// ifaces 网卡选择器实例；原包级缓存已随库化改为实例持有。
 	ifaces *netiface.Selector
+}
+
+func (r *coreRuntime) phase() tunPhase {
+	r.tunStateMu.RLock()
+	defer r.tunStateMu.RUnlock()
+	return r.tunState
+}
+
+func (r *coreRuntime) setPhase(p tunPhase, err error) {
+	r.tunStateMu.Lock()
+	defer r.tunStateMu.Unlock()
+	r.tunState = p
+	if err != nil {
+		r.tunStartErr = strings.TrimSpace(err.Error())
+		return
+	}
+	r.tunStartErr = ""
+}
+
+// beginStart reports whether the caller should perform the device start.
+// A running or starting instance is idempotent; a stop in progress is an
+// error, because starting during teardown would race the device release.
+func (r *coreRuntime) beginStart() (bool, error) {
+	r.tunStateMu.Lock()
+	defer r.tunStateMu.Unlock()
+	switch r.tunState {
+	case tunRunning, tunStarting:
+		return false, nil
+	case tunStopping:
+		return false, fmt.Errorf("TUN stop in progress")
+	default:
+		r.tunState = tunStarting
+		r.tunStartErr = ""
+		return true, nil
+	}
+}
+
+func (r *coreRuntime) beginStop() bool {
+	r.tunStateMu.Lock()
+	defer r.tunStateMu.Unlock()
+	switch r.tunState {
+	case tunStopped, tunFailed:
+		return false
+	default:
+		r.tunState = tunStopping
+		r.tunStartErr = ""
+		return true
+	}
 }
 
 func newCoreRuntime() (*coreRuntime, error) {
@@ -130,15 +234,16 @@ func newCoreRuntime() (*coreRuntime, error) {
 		ifaces:      netiface.NewSelector(),
 		logBuffer:   common.NewRingLogWriter(5000),
 	}
-	// Initialize nativeTUN with DoH resolver
+	// Initialize native TUN with DoH resolver
 	// 日志经 appendTunLog 过滤：core 不过滤级别，每连接 debug 日志默认在这里丢弃。
-	r.nativeTUN = singtun.NewManager(r.proxyServer.GetDoHResolver(), r.appendTunLog)
+	tunMgr := singtun.NewManager(r.proxyServer.GetDoHResolver(), r.appendTunLog)
 	// TUN UDP traffic must be able to use the bound subscription node.
-	r.nativeTUN.SetUDPRelay(r.proxyServer)
+	tunMgr.SetUDPRelay(r.proxyServer)
 	// TUN fake-ip UDP：按站点规则重写 QUIC Initial（CircumVolve QUIC rewrite）。
 	// MatchQUICStrategies 每次调用都读当前规则，规则热加载自动生效；
 	// 未命中重写策略的域名保持丢弃回退 TCP 的旧行为。
-	r.nativeTUN.SetQUICRewrite(r.ruleManager.MatchQUICStrategies)
+	tunMgr.SetQUICRewrite(r.ruleManager.MatchQUICStrategies)
+	r.tun = tunMgr
 
 	if err := r.start(); err != nil {
 		return nil, err
@@ -201,10 +306,10 @@ func (r *coreRuntime) shutdown() {
 			r.rulesWatchStop()
 			r.rulesWatchStop = nil
 		}
-		if r.nativeTUN != nil {
+		if r.tun != nil {
 			// 进程退出路径用 Shutdown：这是唯一允许终态关闭 Handler 的地方，
 			// 可确保 TUN 停止后残留派发的连接也无法再生效。
-			_ = r.nativeTUN.Shutdown()
+			_ = r.tun.Shutdown()
 		}
 		if r.proxyServer != nil {
 			_ = r.proxyServer.Stop()
@@ -416,53 +521,60 @@ func (r *coreRuntime) startTUN() (err error) {
 	r.tunOpMu.Lock()
 	defer r.tunOpMu.Unlock()
 
-	r.setTUNStartState(true, nil)
+	proceed, err := r.beginStart()
+	if err != nil || !proceed {
+		return err
+	}
 	defer func() {
-		r.setTUNStartState(false, err)
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("TUN start panic: %v", rec)
+			r.appendLog("[core] TUN start panic: " + fmt.Sprint(rec))
+			r.appendLog(string(debug.Stack()))
+		}
+		if err != nil {
+			// Start may have allocated the device before failing, so always
+			// attempt release. A second panic here must not mask the first.
+			func() {
+				defer func() {
+					if rec := recover(); rec != nil {
+						r.appendLog("[core] TUN start rollback panic: " + fmt.Sprint(rec))
+					}
+				}()
+				if stopErr := r.tun.Stop(); stopErr != nil {
+					r.appendLog("[core] TUN start rollback Stop failed: " + stopErr.Error())
+				}
+			}()
+			r.proxyServer.SetTUNMode(false)
+			r.ifaces.Invalidate()
+			r.setPhase(tunFailed, err)
+			return
+		}
+		r.setPhase(tunRunning, nil)
 	}()
 
-	if !isProcessElevated() {
-		err = fmt.Errorf("TUN requires administrator privileges on Windows; please restart SniShaper as administrator")
-		return err
+	if !isProcessElevatedFn() {
+		return fmt.Errorf("TUN requires administrator privileges on Windows; please restart SniShaper as administrator")
 	}
-	if !r.proxyServer.IsRunning() {
-		r.appendLog("[core] proxy not running, starting proxy before TUN")
-		if err = r.startProxy(); err != nil {
-			return fmt.Errorf("start proxy before TUN: %w", err)
-		}
+	if r.tun == nil {
+		return fmt.Errorf("native TUN manager is not initialized")
 	}
-	if r.nativeTUN == nil {
-		err = fmt.Errorf("native TUN manager is not initialized")
-		return err
-	}
-	listenPort := r.currentListenPort()
-	if listenPort == "" {
-		err = fmt.Errorf("proxy listen port is empty")
+	proxyAddr, err := tunProxyAddrFn(r)
+	if err != nil {
 		return err
 	}
 	tunCfg := r.ruleManager.GetTUNConfig()
-	// TUN 内部回环指向本机可达地址：通配监听（0.0.0.0/::）不是可拨目标，
-	// 统一经 LocalProxyHost 归一到 127.0.0.1。
-	proxyAddr := net.JoinHostPort(common.LocalProxyHost(r.ruleManager.GetListenAddress()), listenPort)
 	r.appendLog("[core] startTUN: calling nativeTUN.Start with proxy=" + proxyAddr)
-	if err = r.nativeTUN.Start(tunCfg, proxyAddr); err != nil {
+	if err = r.tun.Start(tunCfg, proxyAddr); err != nil {
 		r.appendLog("[core] startTUN: nativeTUN.Start failed: " + err.Error())
 		return err
 	}
-	r.appendLog("[core] native sing-tun started, status=" + fmt.Sprintf("%v", r.nativeTUN.Status().Running))
-	// 通知 ProxyServer 启用 TUN 模式，出站连接绑物理网卡。
-	// 出站网卡在 TUN 启动之后才配置：此时网卡列表已包含 SniShaper 自己的虚拟
-	// 网卡，必须让 netiface 重新扫描，否则可能把 TUN 自己选成出站网卡。
-	// 注意 SetTUNMode 必须在 Start 成功之后：Start 失败时 TUN 并不存在，
+	r.appendLog("[core] native sing-tun started, status=" + fmt.Sprintf("%v", r.tun.Status().Running))
+	// SetTUNMode 必须在 Start 成功之后：Start 失败时 TUN 并不存在，
 	// 此时打开 TUN 模式会让所有出站连接去找一张并不存在的网卡。
-	r.proxyServer.SetTUNMode(true)
-	r.ifaces.Invalidate()
-	if binding, selErr := r.ifaces.Select(netiface.FamilyIPv4, tunCfg.InterfaceConfig(), r.appendLog); selErr == nil {
-		r.appendLog("[core] TUN outbound interface: " + binding.Describe())
-	}
+	tunConfigureFn(r, tunCfg)
 	// TUN 数据面自检：通过 TUN 发送 DNS 查询，验证 gvisor 栈正常工作。
 	// 解决 gvisor 数据面静默失效时（网卡存在但流量不通）无任何错误日志的问题。
-	if err := verifyTUNDataPlane(singtun.TUNGateway4(), 2*time.Second); err != nil {
+	if err := verifyDataPlaneFn(singtun.TUNGateway4(), 2*time.Second); err != nil {
 		r.appendLog("[error] TUN data plane check failed: " + err.Error())
 	} else {
 		r.appendLog("[core] TUN data plane check passed")
@@ -517,33 +629,46 @@ func verifyTUNDataPlane(tunIP string, timeout time.Duration) error {
 	return fmt.Errorf("no DNS response through TUN within %v (data plane may be down)", timeout)
 }
 
-func (r *coreRuntime) stopTUN() error {
+func (r *coreRuntime) stopTUN() (err error) {
 	// 与 startTUN 共用一把锁，保证同一时刻只有一个 TUN 生命周期操作在跑。
 	r.tunOpMu.Lock()
 	defer r.tunOpMu.Unlock()
 
-	r.setTUNStartState(false, nil)
-	if r.nativeTUN == nil {
+	if !r.beginStop() {
+		return nil
+	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			err = fmt.Errorf("TUN stop panic: %v", rec)
+			r.appendLog("[core] TUN stop panic: " + fmt.Sprint(rec))
+			r.appendLog(string(debug.Stack()))
+		}
+		// 无论 Stop 成功、失败还是 panic，都必须退出 TUN 模式并作废旧网卡索引：
+		// 否则出站 socket 不再绑物理网卡，而设备/默认路由仍在，形成自激回环。
+		r.proxyServer.SetTUNMode(false)
+		r.ifaces.Invalidate()
+		if err != nil {
+			r.setPhase(tunFailed, err)
+			return
+		}
+		r.setPhase(tunStopped, nil)
+	}()
+
+	if r.tun == nil {
 		return fmt.Errorf("native TUN manager is not initialized")
 	}
 	// 顺序要求：必须先停 TUN 再退出 TUN 模式。
-	// 反过来的话，设备还在、默认路由还指向隧道，但出站 socket 已经不再绑物理网卡，
-	// 这段时间内所有出站流量都会被 TUN 重新捕获，形成自激回环。
-	if err := r.nativeTUN.Stop(); err != nil {
+	if err = r.tun.Stop(); err != nil {
 		return err
 	}
-	// 通知 ProxyServer 退出 TUN 模式
-	r.proxyServer.SetTUNMode(false)
-	// TUN 网卡已消失，重新扫描网卡列表，避免下次出站仍引用已释放的接口索引。
-	r.ifaces.Invalidate()
 	r.appendLog("[core] native sing-tun stopped")
 	return nil
 }
 
 func (r *coreRuntime) getTUNStatus() proxy.TUNStatus {
 	var status proxy.TUNStatus
-	if r.nativeTUN != nil {
-		status = r.nativeTUN.Status()
+	if r.tun != nil {
+		status = r.tun.Status()
 	} else {
 		status = proxy.TUNStatus{
 			Supported: false,
@@ -554,7 +679,7 @@ func (r *coreRuntime) getTUNStatus() proxy.TUNStatus {
 	}
 
 	r.tunStateMu.RLock()
-	starting := r.tunStarting
+	phase := r.tunState
 	startErr := strings.TrimSpace(r.tunStartErr)
 	r.tunStateMu.RUnlock()
 
@@ -563,36 +688,13 @@ func (r *coreRuntime) getTUNStatus() proxy.TUNStatus {
 		return status
 	}
 	status.Enabled = false
-	if starting {
+	if phase == tunStarting {
 		return status
 	}
 	if startErr != "" {
 		status.Message = startErr
 	}
 	return status
-}
-
-func (r *coreRuntime) setTUNStartState(starting bool, err error) {
-	r.tunStateMu.Lock()
-	defer r.tunStateMu.Unlock()
-	r.tunStarting = starting
-	if starting {
-		r.tunStartErr = ""
-		return
-	}
-	if err != nil {
-		r.tunStartErr = strings.TrimSpace(err.Error())
-		return
-	}
-	r.tunStartErr = ""
-}
-
-func (r *coreRuntime) failTUNStart(err error) {
-	r.setTUNStartState(false, err)
-	if err != nil {
-		r.appendLog("[core] TUN panic: " + err.Error())
-		r.appendLog(string(debug.Stack()))
-	}
 }
 
 func (r *coreRuntime) getListenPort() int {
