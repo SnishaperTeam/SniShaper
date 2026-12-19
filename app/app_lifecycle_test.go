@@ -40,9 +40,12 @@ func TestStartupAutoEnableCancellation(t *testing.T) {
 		close(done)
 	}()
 
+	// The ceiling must outlast one StartProxy attempt: it probes the port
+	// and runs its own bounded 2s listen self-check before returning. The
+	// assertions below still require cancellation to prevent any attempt 2.
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(8 * time.Second):
 		t.Fatal("autostart retry loop kept running after context cancellation")
 	}
 
