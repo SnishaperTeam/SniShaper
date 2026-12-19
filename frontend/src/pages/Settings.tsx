@@ -36,7 +36,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { toast } from '../lib/toast';
-import { parseLatencyMs, safePromise } from '../lib/utils';
+import { ipEntryAddress, parseLatencyMs, safePromise, uniqueIPEntries } from '../lib/utils';
 import { clearViewState } from '../lib/pageViewState';
 import {
   DEFAULT_PAGE_OPTIONS, RULES_DEFAULT_GROUP_OPTIONS,
@@ -308,7 +308,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
 
   const handleAddPool = async () => {
     const name = newPoolName.trim().toLowerCase();
-    const ips = newPoolIPs.split(/\r?\n/).map((s: string) => s.trim()).filter(Boolean);
+    const ips = uniqueIPEntries(newPoolIPs.split(/\r?\n/));
     const url = newPoolURL.trim();
     if (!name || name === 'cloudflare') {
       toast.error(t('common.failed'), t('settings.ip_pools.invalid_name'));
@@ -372,13 +372,16 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const handleDeleteSelectedIPs = async (pool: any) => {
     const selected = selectedIPs[pool.name] || [];
     if (selected.length === 0) return;
-    const remaining = (pool.preferred_ips || []).filter((entry: any) => !selected.includes(String(entry)));
+    const selectedAddresses = new Set(selected.map((entry: any) => ipEntryAddress(entry)));
+    const all = pool.preferred_ips || [];
+    const remaining = all.filter((entry: any) => !selectedAddresses.has(ipEntryAddress(entry)));
+    const removedCount = all.length - remaining.length;
     const updated = remaining.length === 0
       ? ipPools.filter((p: any) => p.name !== pool.name)
       : ipPools.map((p: any) => (p.name === pool.name ? { ...p, preferred_ips: remaining } : p));
     try {
       await UpdateIPPools(updated);
-      toast.success(t('settings.ip_pools.delete_selected_done', { name: pool.name, count: selected.length }));
+      toast.success(t('settings.ip_pools.delete_selected_done', { name: pool.name, count: removedCount }));
       setSelectedIPs((prev) => ({ ...prev, [pool.name]: [] }));
       await reloadIPPools();
     } catch (err: any) {
@@ -1601,7 +1604,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
                         {pool.name}
                       </Typography>
                       <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
-                        {t('settings.ip_pools.ip_count', { count: (pool.preferred_ips || []).length })}
+                        {t('settings.ip_pools.ip_count', { count: uniqueIPEntries(pool.preferred_ips).length })}
                       </Typography>
                     </Box>
                     {pool.url && (

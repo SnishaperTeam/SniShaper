@@ -91,3 +91,19 @@ export function splitListInput(value: string) {
 export function joinListInput(items: string[] | undefined) {
   return (items || []).join('\n');
 }
+
+export function ipEntryAddress(entry: unknown): string {
+  return String(entry ?? '').split('#')[0].trim();
+}
+
+export function uniqueIPEntries(entries: unknown[] | undefined): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of entries || []) {
+    const address = ipEntryAddress(entry);
+    if (!address || seen.has(address)) continue;
+    seen.add(address);
+    result.push(String(entry).trim());
+  }
+  return result;
+}

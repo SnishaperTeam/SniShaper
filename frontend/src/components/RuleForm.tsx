@@ -18,6 +18,7 @@ import { AddSiteGroup, UpdateSiteGroup, GetECHProfiles, GetNAT64Profiles, GetIPP
 import { useTranslation } from '../i18n/I18nContext';
 import { SettingsCtx } from '../App';
 import { toast } from '../lib/toast';
+import { uniqueIPEntries } from '../lib/utils';
 import { splitListInput, joinListInput } from '../lib/utils';
 
 interface RuleFormProps {
@@ -694,7 +695,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                           {pool.name}
                         </Typography>
                         <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
-                          {t('rules.form.ip_pool_count', { count: (pool.preferred_ips || []).length })}
+                          {t('rules.form.ip_pool_count', { count: uniqueIPEntries(pool.preferred_ips).length })}
                         </Typography>
                       </Box>
                       <Switch size="small" checked={active} />

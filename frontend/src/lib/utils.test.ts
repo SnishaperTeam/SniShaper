@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractErrorMessage, isTimeoutError, runWithConcurrency, safePromise } from './utils'
+import { extractErrorMessage, ipEntryAddress, isTimeoutError, runWithConcurrency, safePromise, uniqueIPEntries } from './utils'
 
 describe('extractErrorMessage', () => {
   it('keeps the message a caller can act on', () => {
@@ -23,6 +23,38 @@ describe('safePromise', () => {
     await expect(safePromise(Promise.reject(new Error('stub')), { Enabled: false }))
       .resolves.toEqual({ Enabled: false })
     await expect(safePromise(Promise.resolve(7), 0)).resolves.toBe(7)
+  })
+})
+
+describe('ipEntryAddress', () => {
+  it('strips the remark and trims', () => {
+    expect(ipEntryAddress('103.49.60.202:443#MiaM | 美国')).toBe('103.49.60.202:443')
+    expect(ipEntryAddress('  199.180.118.170:443  ')).toBe('199.180.118.170:443')
+    expect(ipEntryAddress('1.2.3.4')).toBe('1.2.3.4')
+    expect(ipEntryAddress(null)).toBe('')
+  })
+})
+
+describe('uniqueIPEntries', () => {
+  it('dedups by address while keeping the first full remark and dropping blanks', () => {
+    const entries = [
+      '103.49.60.202:443#MiaM | 美国 #1',
+      '198.44.180.238:10443#MiaM | 美国',
+      '103.49.60.202:443#MiaM | 美国 #2',
+      '',
+      '   ',
+      '129.225.168.98:443',
+    ]
+    expect(uniqueIPEntries(entries)).toEqual([
+      '103.49.60.202:443#MiaM | 美国 #1',
+      '198.44.180.238:10443#MiaM | 美国',
+      '129.225.168.98:443',
+    ])
+  })
+
+  it('handles undefined and empty input', () => {
+    expect(uniqueIPEntries(undefined)).toEqual([])
+    expect(uniqueIPEntries([])).toEqual([])
   })
 })
 
