@@ -1,0 +1,139 @@
+name: update-coverage-badges
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'common/**'
+      - 'core/**'
+      - 'internal/**'
+      - 'pkg/**'
+      - 'updater/**'
+      - 'frontend/src/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'frontend/package-lock.json'
+      - '.github/workflows/update-coverage-badges.yml'
+  schedule:
+    - cron: "42 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-coverage-badges
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_BOT_NAME: SnishaperTeam-ReleaseBot
+      RELEASE_BOT_EMAIL: dongle2823@163.com
+      SIGNING_READY: ${{ secrets.GPG_PRIVATE_KEY != '' && secrets.GPG_PASSPHRASE != '' }}
+      RELEASE_BOT_READY: ${{ secrets.RELEASE_BOT_APP_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != '' }}
+    steps:
+      - name: Generate release bot token
+        id: bot
+        if: env.RELEASE_BOT_READY == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.bot.outputs.token || github.token }}
+
+      - name: Import release bot signing key
+        if: env.SIGNING_READY == 'true'
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          git_user_signingkey: true
+          git_commit_gpgsign: true
+          git_committer_name: ${{ env.RELEASE_BOT_NAME }}
+          git_committer_email: ${{ env.RELEASE_BOT_EMAIL }}
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Create frontend/dist placeholder for embed
+        shell: bash
+        run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install coverage provider
+        working-directory: frontend
+        shell: bash
+        run: |
+          version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --no-package-lock "@vitest/coverage-v8@$version"
+
+      - name: Measure and update coverage badges
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -tags with_gvisor -coverprofile=/tmp/snishaper-cover.out ./...
+          go tool cover -func=/tmp/snishaper-cover.out | tail -n 1 > /tmp/go-coverage.txt
+          cd frontend
+          npx vitest run --coverage --coverage.all --coverage.include='src/**/*.{ts,tsx}' --coverage.reporter=json-summary
+          cd ..
+          export GO_COVERAGE="$(sed -nE 's/^total:.*[[:space:]]([0-9]+(\.[0-9]+)?)%$/\1/p' /tmp/go-coverage.txt)"
+          export TS_COVERAGE="$(node -p "require('./frontend/coverage/coverage-summary.json').total.statements.pct")"
+          echo "Go coverage: $GO_COVERAGE%"
+          echo "TypeScript coverage: $TS_COVERAGE%"
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          values = {
+              "go": os.environ["GO_COVERAGE"],
+              "ts": os.environ["TS_COVERAGE"],
+          }
+          patterns = {
+              "go": r"(Go%20coverage-)[0-9]+(?:\.[0-9]+)?(%25-orange)",
+              "ts": r"(TS%20coverage-)[0-9]+(?:\.[0-9]+)?(%25-blue)",
+          }
+          for filename in ("README.md", "README_EN.md", "README_RU.md"):
+              path = Path(filename)
+              text = path.read_text(encoding="utf-8")
+              for key, pattern in patterns.items():
+                  text, count = re.subn(pattern, lambda m: m.group(1) + values[key] + m.group(2), text, count=1)
+                  if count != 1:
+                      raise SystemExit(f"{key} coverage badge not found in {filename}")
+              path.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Commit README badge changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "$RELEASE_BOT_NAME"
+          git config user.email "$RELEASE_BOT_EMAIL"
+          git add README.md README_EN.md README_RU.md
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "docs: sync test coverage badges [skip ci]"
+          git push
