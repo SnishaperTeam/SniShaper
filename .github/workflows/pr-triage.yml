@@ -1,0 +1,162 @@
+name: Triage and review pull requests
+
+# pull_request_target is required here: fork PRs cannot read repository secrets
+# under pull_request, and the classifier needs the triage LLM key.
+# The only checkout is the base branch at depth 1. PR code is never checked out,
+# built, sourced or executed; title, body, file list and diff are read strictly
+# as untrusted data through the GitHub API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    name: Classify and review pull request
+    runs-on: ubuntu-latest
+    env:
+      TRIAGE_LLM_KEY: ${{ secrets.TRIAGE_LLM_API_KEY || secrets.LLM_API_KEY }}
+      TRIAGE_BASE_URL: ${{ vars.TRIAGE_LLM_BASE_URL || secrets.TRIAGE_LLM_BASE_URL || secrets.LLM_BASE_URL }}
+      TRIAGE_MODEL: ${{ secrets.TRIAGE_LLM_MODEL || secrets.LLM_MODEL }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+
+      - name: Check LLM configuration
+        id: llm_config
+        run: |
+          set -euo pipefail
+          if [ -z "$TRIAGE_LLM_KEY" ]; then
+            echo "::warning::TRIAGE_LLM_API_KEY is empty; skipping pull request triage"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect pull request data
+        id: pr_data
+        if: steps.llm_config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          set +o pipefail
+          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename' | head -n 100 > pr_files.txt
+          set -o pipefail
+          gh pr diff "$PR_NUMBER" --repo "$GH_REPO" > pr.diff
+          python - <<'PY'
+          with open("pr.diff", encoding="utf-8", errors="replace") as handle:
+              text = handle.read()
+          with open("pr.diff.truncated", "w", encoding="utf-8") as handle:
+              handle.write(text[:24000])
+          PY
+
+      - name: Classify pull request
+        id: classify
+        if: steps.llm_config.outputs.enabled == 'true'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          LLM_API_KEY: ${{ env.TRIAGE_LLM_KEY }}
+          LLM_BASE_URL: ${{ env.TRIAGE_BASE_URL }}
+          LLM_MODEL: ${{ env.TRIAGE_MODEL }}
+        run: |
+          set -euo pipefail
+          PR_DIFF_TEXT="$(cat pr.diff.truncated)"
+          PR_FILES="$(cat pr_files.txt)"
+          export PR_DIFF_TEXT PR_FILES
+          python .github/scripts/bots/pr_review.py > review.json || {
+            echo "::error::pull request classification failed"
+            exit 1
+          }
+          python -c '
+          import json
+          allowed = {"go", "javascript", "documentation", "github_actions", "dependencies", "area:android"}
+          with open("review.json", encoding="utf-8") as f:
+              d = json.load(f)
+          assert set(d) == {"labels", "risk", "size", "summary"}
+          assert isinstance(d["labels"], list) and all(isinstance(x, str) for x in d["labels"])
+          assert all(x in allowed for x in d["labels"])
+          assert d["risk"] in ("low", "medium", "high")
+          assert d["size"] in ("xs", "s", "m", "l", "xl")
+          assert isinstance(d["summary"], str) and len(d["summary"]) <= 600
+          '
+          python - <<'PY'
+          import json
+          import os
+
+          with open("review.json", encoding="utf-8") as handle:
+              data = json.load(handle)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("labels=" + ",".join(data["labels"]) + "\n")
+              out.write("risk=" + data["risk"] + "\n")
+              out.write("size=" + data["size"] + "\n")
+              out.write("summary=" + json.dumps(data["summary"], ensure_ascii=False) + "\n")
+          PY
+
+      - name: Ensure triage labels
+        if: steps.llm_config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/bots/issue-triage-labels.sh
+          .github/scripts/bots/issue-triage-labels.sh
+
+      - name: Apply review labels
+        id: labels
+        if: steps.llm_config.outputs.enabled == 'true'
+        env:
+          LABELS: ${{ steps.classify.outputs.labels }}
+          RISK: ${{ steps.classify.outputs.risk }}
+          SIZE: ${{ steps.classify.outputs.size }}
+        run: |
+          set -euo pipefail
+          stale="$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json labels --jq '.labels[].name' | grep -E '^(size:|risk:)' | paste -sd, - || true)"
+          if [ -n "$stale" ]; then
+            gh pr edit "$PR_NUMBER" --repo "$GH_REPO" --remove-label "$stale"
+          fi
+          labels=()
+          IFS=',' read -r -a chosen <<< "$LABELS"
+          for label in "${chosen[@]}"; do
+            if [ -n "$label" ]; then
+              labels+=("$label")
+            fi
+          done
+          labels+=("size:${SIZE}" "risk:${RISK}")
+          if [ "$RISK" = "high" ]; then
+            labels+=("needs-review")
+          fi
+          gh pr edit "$PR_NUMBER" --repo "$GH_REPO" --add-label "$(IFS=,; echo "${labels[*]}")"
+
+      - name: Post review summary
+        if: steps.llm_config.outputs.enabled == 'true'
+        env:
+          SUMMARY: ${{ steps.classify.outputs.summary }}
+          LABELS: ${{ steps.classify.outputs.labels }}
+          RISK: ${{ steps.classify.outputs.risk }}
+          SIZE: ${{ steps.classify.outputs.size }}
+        run: |
+          set -euo pipefail
+          python - <<'PY' > comment_body.txt
+          import json
+          import os
+
+          summary = json.loads(os.environ["SUMMARY"])
+          print("<!-- snishaper-triage-pr-review -->")
+          print("## Triage review")
+          print("")
+          print(summary)
+          print("")
+          print("Labels: " + (", ".join(os.environ["LABELS"].split(",")) or "none"))
+          print("Risk: " + os.environ["RISK"])
+          print("Size: " + os.environ["SIZE"])
+          PY
+          source .github/scripts/bots/common.sh
+          body="$(cat comment_body.txt)"
+          bot_comment "$PR_NUMBER" "<!-- snishaper-triage-pr-review -->" "$body"

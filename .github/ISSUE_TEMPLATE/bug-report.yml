@@ -1,0 +1,142 @@
+name: Bug 报告
+description: 报告 SniShaper 中可复现的异常行为
+title: "[Bug] "
+labels: ["bug"]
+assignees: ["dongle-china", "SniShaper"]
+type: bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请描述可复现的问题。分类、影响和优先级由自动分诊复核，可在提交时给出初判。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现象
+      description: 一句话描述问题。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: 运行形态
+      options:
+        - Windows GUI
+        - Linux GUI
+        - macOS GUI
+        - CLI
+        - Android
+      multiple: true
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: 版本与来源
+      description: 例如 GUI 1.29.0-beta.1（MSIX）或 CLI 提交号（源码构建）。
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统与架构
+      description: 例如 Windows 11 24H2 x86-64、Ubuntu 24.04 ARM64。
+    validations:
+      required: true
+  - type: dropdown
+    id: proxy_mode
+    attributes:
+      label: 代理模式
+      options:
+        - 系统代理
+        - TUN
+        - 仅本地 SOCKS5
+    validations:
+      required: true
+  - type: dropdown
+    id: feature
+    attributes:
+      label: 相关功能
+      options:
+        - ECH
+        - TLS-RF
+        - QUIC
+        - DNS
+        - 规则
+        - 订阅
+        - 配置切换
+      multiple: true
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 复现频率
+      options:
+        - 每次
+        - 偶尔
+        - 仅一次
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息
+      description: |
+        上传日志页「诊断包」导出的 snishaper-diagnostics-<时间戳>.zip。无法导出时粘贴相关日志并说明原因。
+        诊断包会脱敏常见凭据，但保留域名、规则与 IP 列表。分享前遮挡订阅链接、API Key、令牌、密码和私钥。
+    validations:
+      required: false
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影响程度（初判）
+      description: 自动分诊会复核并覆盖此值。
+      options:
+        - 低
+        - 中
+        - 高
+        - 严重
+    validations:
+      required: false
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 优先级（初判）
+      description: 自动分诊会复核并覆盖此值。
+      options:
+        - 低
+        - 中
+        - 高
+        - 紧急
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 相关 issue、首次出现的版本、已尝试的排查步骤。
+    validations:
+      required: false

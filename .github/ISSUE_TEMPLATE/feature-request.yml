@@ -1,0 +1,81 @@
+name: 功能建议
+description: 提出 SniShaper 需要的能力或改进
+title: "[Feature] "
+labels: ["enhancement"]
+assignees: ["dongle-china", "SniShaper"]
+type: feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请描述要解决的问题。分类、影响和优先级由自动分诊复核，可在提交时给出初判。
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 一句话说明希望增加或改进的能力。
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 描述具体场景、当前做法，以及做不到的部分。
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 期望行为
+      description: 描述操作与结果。涉及界面时写明入口和反馈。
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - label: Windows / Linux / macOS GUI
+        - label: CLI
+        - label: Android
+        - label: 核心或规则引擎
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案
+      description: 已考虑的其他做法，以及它们为什么不够。
+    validations:
+      required: false
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影响程度（初判）
+      description: 自动分诊会复核并覆盖此值。
+      options:
+        - 低
+        - 中
+        - 高
+        - 严重
+    validations:
+      required: false
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 优先级（初判）
+      description: 自动分诊会复核并覆盖此值。
+      options:
+        - 低
+        - 中
+        - 高
+        - 紧急
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 相关 issue、参考实现、截图或示例配置。移除其中的凭据。
+    validations:
+      required: false
