@@ -8,12 +8,14 @@ dmitri.shuralyov.com/service/change v0.0.0-20181023043359-a85b471d5412/go.mod h1
 dmitri.shuralyov.com/state v0.0.0-20180228185332-28bcc343414c/go.mod h1:0PRwlb0D6DFvNNtx+9ybjezNCa8XF0xaYcETyp6rHWU=
 git.apache.org/thrift.git v0.0.0-20180902110319-2566ecd5d999/go.mod h1:fPE2ZNJGynbRyZ4dJvy6G277gSllfV2HJqblrnkyeyg=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
+github.com/Nemu-x/desync v0.2.1 h1:qPBTgtL7NowYzBSANlG7Q0027ZVUKUkbLZliUL1cV3M=
+github.com/Nemu-x/desync v0.2.1/go.mod h1:U964vP0G6tv4W1e39flzZVldIZjWDgzFy5HQAZJuSag=
 github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp2/Pg=
 github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
 github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
 github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
-github.com/SnishaperTeam/snishaper-core v0.9.16 h1:Oh2SxAR5NjLvsS8Tu9xJeoAMTX5v+mz4WyH5hT3u3ls=
-github.com/SnishaperTeam/snishaper-core v0.9.16/go.mod h1:WrCCefeAeGmDe4GmLU+LSnJujXkvL4rkWL8GhoZtOmA=
+github.com/SnishaperTeam/snishaper-core v0.9.17 h1:RhAvWoBA6OWiWEseCKyDAqlquQMeVdKvwTjNsmBRX9g=
+github.com/SnishaperTeam/snishaper-core v0.9.17/go.mod h1:jsxiJmJj4556FjSkCnwVctncQhc4a4usaq/Ztd267Uo=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 h1:cDVUiFo+npB0ZASqnw4q90ylaVAbnYyx0JYqK4YcGok=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344/go.mod h1:9pIqrY6SXNL8vjRQE5Hd/OL5GyK/9MrGUWs87z/eFfk=
 github.com/admpub/fsnotify v1.7.1 h1:U99cg3Ii3jN2ah/OwlfzD7JF1St6selQzPlGtJXtLDw=

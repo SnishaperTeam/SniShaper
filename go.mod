@@ -3,7 +3,7 @@ module snishaper
 go 1.27.4
 
 require (
-	github.com/SnishaperTeam/snishaper-core v0.9.16
+	github.com/SnishaperTeam/snishaper-core v0.9.17
 	github.com/admpub/go-download/v2 v2.2.0
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/miekg/dns v1.1.74
@@ -13,6 +13,7 @@ require (
 )
 
 require (
+	github.com/Nemu-x/desync v0.2.1 // indirect
 	github.com/RyuaNerin/go-krypto v1.3.0 // indirect
 	github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 // indirect
 	github.com/admpub/fsnotify v1.7.1 // indirect
