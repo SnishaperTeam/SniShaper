@@ -1,0 +1,23 @@
+version: "2"
+
+run:
+  timeout: 10m
+  build-tags:
+    - with_gvisor
+  tests: true
+  modules-download-mode: readonly
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - copyloopvar
+    - durationcheck
+    - errorlint
+    - misspell
+    - unconvert
+    - usestdlibvars
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

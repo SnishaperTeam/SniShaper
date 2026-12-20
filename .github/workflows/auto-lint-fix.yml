@@ -1,0 +1,188 @@
+name: auto-lint-fix
+
+# Weekly lint sweep. Findings are repaired by the LLM and accumulated into a
+# single long-lived PR (one fixed branch, force-updated each run) so repeated
+# runs never create a pile of overlapping PRs.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-lint-fix
+  cancel-in-progress: false
+
+env:
+  FIX_BRANCH: auto-fix/golangci-lint
+
+jobs:
+  fix:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_BOT_NAME: SnishaperTeam-ReleaseBot
+      RELEASE_BOT_EMAIL: dongle2823@163.com
+      SIGNING_READY: ${{ secrets.GPG_PRIVATE_KEY != '' && secrets.GPG_PASSPHRASE != '' }}
+      RELEASE_BOT_READY: ${{ secrets.RELEASE_BOT_APP_ID != '' && secrets.RELEASE_BOT_PRIVATE_KEY != '' }}
+      LLM_CONFIGURED: ${{ secrets.TRIAGE_LLM_API_KEY != '' || secrets.LLM_API_KEY != '' }}
+    steps:
+      - name: Generate release bot token
+        id: bot
+        if: env.RELEASE_BOT_READY == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.bot.outputs.token || github.token }}
+
+      - name: Import release bot signing key
+        if: env.SIGNING_READY == 'true'
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          git_user_signingkey: true
+          git_commit_gpgsign: true
+          git_committer_name: ${{ env.RELEASE_BOT_NAME }}
+          git_committer_email: ${{ env.RELEASE_BOT_EMAIL }}
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Create frontend/dist placeholder for embed
+        shell: bash
+        run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html
+
+      - name: Install golangci-lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Run golangci-lint
+        id: lint
+        shell: bash
+        run: |
+          set -uo pipefail
+          golangci-lint run --timeout 10m --output.json.path=/tmp/golangci-lint.json || true
+          issues="$(python3 -c '
+          import json
+          try:
+              with open("/tmp/golangci-lint.json", encoding="utf-8") as f:
+                  print(len(json.load(f).get("Issues") or []))
+          except (OSError, ValueError):
+              print(0)
+          ')"
+          echo "issues=$issues" >> "$GITHUB_OUTPUT"
+
+      - name: Repair findings with LLM
+        id: repair
+        if: steps.lint.outputs.issues != '0' && env.LLM_CONFIGURED == 'true'
+        env:
+          LLM_API_KEY: ${{ secrets.TRIAGE_LLM_API_KEY || secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.TRIAGE_LLM_BASE_URL || secrets.TRIAGE_LLM_BASE_URL || secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.TRIAGE_LLM_MODEL || secrets.LLM_MODEL }}
+          LINT_REPORT: /tmp/golangci-lint.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/bots/lint_fix.py > /tmp/lint-fix.json
+          cat /tmp/lint-fix.json
+          changed="$(python3 -c 'import json; print(len(json.load(open("/tmp/lint-fix.json")).get("fixed") or []))')"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          if [ "$changed" -eq 0 ]; then
+            exit 0
+          fi
+          files="$(python3 -c 'import json; print(" ".join(json.load(open("/tmp/lint-fix.json")).get("fixed") or []))')"
+          if ! gofmt -w $files || ! go build -tags with_gvisor ./... || ! go vet -tags with_gvisor ./...; then
+            git checkout -- .
+            echo "::error::LLM fixes failed build/vet validation; rolled back"
+            exit 1
+          fi
+
+      - name: Verify fixes reduce findings
+        id: verify
+        if: steps.repair.outputs.changed != '0' && steps.repair.outputs.changed != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          before="${{ steps.lint.outputs.issues }}"
+          golangci-lint run --timeout 10m --output.json.path=/tmp/golangci-lint-after.json || true
+          after="$(python3 -c '
+          import json
+          try:
+              with open("/tmp/golangci-lint-after.json", encoding="utf-8") as f:
+                  print(len(json.load(f).get("Issues") or []))
+          except (OSError, ValueError):
+              print(0)
+          ')"
+          echo "before=$before after=$after"
+          echo "after=$after" >> "$GITHUB_OUTPUT"
+          if [ "$after" -ge "$before" ]; then
+            echo "keep=false" >> "$GITHUB_OUTPUT"
+            git checkout -- .
+          else
+            echo "keep=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push accumulated fix
+        id: push
+        if: steps.verify.outputs.keep == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          before="${{ steps.lint.outputs.issues }}"
+          after="${{ steps.verify.outputs.after }}"
+          git config user.name "$RELEASE_BOT_NAME"
+          git config user.email "$RELEASE_BOT_EMAIL"
+          git add -u
+          git commit -m "fix(lint): auto-repair golangci-lint findings ($before -> $after)"
+          git push --force origin "HEAD:refs/heads/$FIX_BRANCH"
+
+      - name: Create or update the single PR
+        if: steps.push.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          pr="$(gh pr list --repo "$repo" --state open --head "$FIX_BRANCH" --json number --jq '.[0].number // empty')"
+          body="$(cat <<EOF
+          Auto-generated by \`auto-lint-fix\` on a weekly schedule.
+
+          Each run force-updates this single branch with the complete set of LLM
+          repairs for the current \`main\`, so successive runs accumulate into this
+          one PR instead of opening overlapping PRs.
+
+          Findings: ${{ steps.lint.outputs.issues }} -> ${{ steps.verify.outputs.after }}
+          Files changed: ${{ steps.repair.outputs.changed }}
+
+          Review every hunk before merging; the bot validates with \`gofmt\`,
+          \`go build -tags with_gvisor ./...\`, \`go vet\`, and a lint re-run.
+          EOF
+          )"
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --repo "$repo" --body "$body" >/dev/null
+            echo "Updated PR #$pr"
+          else
+            gh pr create --repo "$repo" --base "${{ github.event.repository.default_branch }}" \
+              --head "$FIX_BRANCH" --title "chore(lint): auto-repair golangci-lint findings" \
+              --body "$body" >/dev/null
+          fi

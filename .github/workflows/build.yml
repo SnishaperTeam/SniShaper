@@ -608,6 +608,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # golangci-lint --new-from-rev=HEAD~ needs the parent commit.
+          fetch-depth: 2
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -633,6 +636,19 @@ jobs:
       - name: Create frontend/dist placeholder for embed
         shell: bash
         run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html
+
+      - name: Install golangci-lint
+        shell: bash
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # Incremental gate: only issues introduced by the current patch fail CI.
+      # The full backlog is handled by the auto-lint-fix bot so this check stays
+      # green on existing code.
+      - name: golangci-lint (new issues)
+        shell: bash
+        run: golangci-lint run --timeout 10m --new-from-rev=HEAD~
 
       - name: go vet
         run: go vet -tags with_gvisor ./...
