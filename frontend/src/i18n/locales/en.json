@@ -262,6 +262,11 @@
       "system_desc": "Resolve with the OS default DNS. Best compatibility, but may be hijacked or poisoned.",
       "saved": "Default resolution mode updated"
     },
+    "respect_hosts": {
+      "title": "Respect System Hosts",
+      "hint": "Check the OS hosts file before resolving a domain: mapped names return the hosts address directly without DoH, blocked names are never resolved, and mapped names bypass proxy rules.",
+      "saved": "System hosts setting updated"
+    },
     "no_nodes": "No DNS Nodes",
     "test": "Test",
     "edit_node": "Edit DNS Node",

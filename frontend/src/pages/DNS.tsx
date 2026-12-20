@@ -5,7 +5,8 @@ import {
 } from '../lib/icons';
 import {
   GetDNSNodes, AddDNSNode, UpdateDNSNode, DeleteDNSNode,
-  SetDNSNodePriority, TestDNSNode, GetDefaultDNSMode, SetDefaultDNSMode
+  SetDNSNodePriority, TestDNSNode, GetDefaultDNSMode, SetDefaultDNSMode,
+  GetRespectSystemHosts, SetRespectSystemHosts
 } from '../api/bindings';
 import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
@@ -275,6 +276,7 @@ const DNS: React.FC = () => {
   const [testResults, setTestResults] = useState<Record<string, any>>({});
   const [testingIds, setTestingIds] = useState<Set<string>>(new Set());
   const [defaultDNSMode, setDefaultDNSMode] = useState('');
+  const [respectHosts, setRespectHosts] = useState(false);
 
   const loadData = async () => {
     try {
@@ -284,6 +286,7 @@ const DNS: React.FC = () => {
   useEffect(() => {
     void loadData();
     GetDefaultDNSMode().then((mode: string) => setDefaultDNSMode(String(mode || ''))).catch(() => { /* backend busy */ });
+    GetRespectSystemHosts().then((enabled: boolean) => setRespectHosts(Boolean(enabled))).catch(() => { /* backend busy */ });
   }, []);
 
   const handleAdd = () => { setEditingNode(null); setIsModalOpen(true); };
@@ -334,6 +337,14 @@ const DNS: React.FC = () => {
       toast.success(t('dns.default_resolve.saved'));
     } catch (err: any) { toast.error(t('common.failed'), String(err)); }
   };
+  const handleRespectHosts = async (enabled: boolean) => {
+    if (enabled === respectHosts) return;
+    try {
+      await SetRespectSystemHosts(enabled);
+      setRespectHosts(enabled);
+      toast.success(t('dns.respect_hosts.saved'));
+    } catch (err: any) { toast.error(t('common.failed'), String(err)); }
+  };
 
   return (
     <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -375,6 +386,18 @@ const DNS: React.FC = () => {
             );
           })}
         </Box>
+      </Box>
+      <Box sx={{ mb: 3, border: 1, borderColor: 'divider', borderRadius: 2, p: 2.5, bgcolor: 'background.paper', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, minWidth: 0 }}>
+          <Box sx={{ color: 'primary.main', display: 'flex', mt: 0.25, flexShrink: 0 }}>
+            <Shield size={18} />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>{t('dns.respect_hosts.title')}</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.25, lineHeight: 1.6 }}>{t('dns.respect_hosts.hint')}</Typography>
+          </Box>
+        </Box>
+        <Switch checked={respectHosts} onChange={(e) => void handleRespectHosts(e.target.checked)} aria-label={t('dns.respect_hosts.title')} sx={{ flexShrink: 0 }} />
       </Box>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' }}>
         {nodes.length === 0 ? (

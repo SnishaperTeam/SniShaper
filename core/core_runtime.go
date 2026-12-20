@@ -237,6 +237,8 @@ func newCoreRuntime() (*coreRuntime, error) {
 	// Initialize native TUN with DoH resolver
 	// 日志经 appendTunLog 过滤：core 不过滤级别，每连接 debug 日志默认在这里丢弃。
 	tunMgr := singtun.NewManager(r.proxyServer.GetDoHResolver(), r.appendTunLog)
+	// TUN DNS honours OS hosts-file mappings when respect_system_hosts is on.
+	tunMgr.SetHostsLookup(r.proxyServer.LookupSystemHosts)
 	// TUN UDP traffic must be able to use the bound subscription node.
 	tunMgr.SetUDPRelay(r.proxyServer)
 	// TUN fake-ip UDP：按站点规则重写 QUIC Initial（CircumVolve QUIC rewrite）。

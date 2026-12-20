@@ -266,6 +266,8 @@ export const SetDNSNodePriority = (id: string, targetIndex: number) => appCall('
 export const TestDNSNode = (nodeID: string) => appCall('TestDNSNode', nodeID);
 export const GetDefaultDNSMode = () => appCall('GetDefaultDNSMode');
 export const SetDefaultDNSMode = (mode: string) => appCall('SetDefaultDNSMode', mode);
+export const GetRespectSystemHosts = () => appCall('GetRespectSystemHosts');
+export const SetRespectSystemHosts = (enabled: boolean) => appCall('SetRespectSystemHosts', enabled);
 
 // NAT64 Profile API
 export const GetNAT64Profiles = () => appCall('GetNAT64Profiles');

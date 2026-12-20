@@ -1543,6 +1543,21 @@ func (a *App) SetDefaultDNSMode(mode string) error {
 	return a.ruleManager.SetDefaultDNSMode(mode)
 }
 
+// GetRespectSystemHosts reports whether domain resolution honours the OS hosts file.
+func (a *App) GetRespectSystemHosts() bool {
+	return a.ruleManager.GetRespectSystemHosts()
+}
+
+// SetRespectSystemHosts enables or disables honouring the OS hosts file.
+func (a *App) SetRespectSystemHosts(enabled bool) error {
+	a.appendLog(fmt.Sprintf("[action] SetRespectSystemHosts: %v", enabled))
+	err := a.ruleManager.SetRespectSystemHosts(enabled)
+	if err == nil && a.core != nil {
+		a.core.ReloadIfRunning()
+	}
+	return err
+}
+
 func (a *App) GetAutoRoutingConfig() proxy.AutoRoutingConfig {
 	return a.ruleManager.GetAutoRoutingConfig()
 }
