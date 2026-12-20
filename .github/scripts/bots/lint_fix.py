@@ -76,6 +76,10 @@ def extract(text):
     return body + "\n"
 
 
+def preserves_defers(source, candidate):
+    return candidate.count("defer ") >= source.count("defer ")
+
+
 def parses(content):
     try:
         result = subprocess.run(
@@ -105,6 +109,27 @@ def compiles(filename):
         fail("go build unavailable: " + str(exc))
 
 
+def new_issues(filename, report):
+    command = [
+        "golangci-lint", "run", "--new-from-rev=HEAD", "--timeout", "10m",
+        "--output.json.path=" + report,
+    ]
+    try:
+        subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(report, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        fail("golangci-lint recheck failed: " + str(exc))
+    target = filename.replace("/", os.sep)
+    found = []
+    for issue in data.get("Issues") or []:
+        pos = issue.get("Pos") or {}
+        path = pos.get("Filename") or ""
+        if path == filename or path == target or path.endswith(os.sep + os.path.basename(filename)) and path.endswith(target):
+            found.append("%s: %s" % (issue.get("FromLinter", ""), issue.get("Text", "")))
+    return found
+
+
 def load_issues(path):
     try:
         with open(path, encoding="utf-8") as handle:
@@ -117,6 +142,11 @@ def load_issues(path):
         pos = issue.get("Pos") or {}
         filename = pos.get("Filename") or ""
         if not filename.endswith(".go"):
+            continue
+        # errcheck fixes routinely turn `defer x.Close()` into immediate
+        # `_ = x.Close()`, changing resource lifetimes and breaking runtime
+        # behaviour. Too unsafe for unattended LLM repair; leave these to humans.
+        if issue.get("FromLinter") == "errcheck":
             continue
         grouped.setdefault(filename, []).append({
             "line": pos.get("Line", 0),
@@ -190,6 +220,10 @@ def main():
             notify("invalid Go output for %s; discarded" % filename)
             failed.append(filename)
             continue
+        if not preserves_defers(source, candidate):
+            notify("defer statements removed in %s; discarded" % filename)
+            failed.append(filename)
+            continue
         with open(filename, "w", encoding="utf-8", newline="") as handle:
             handle.write(candidate)
         ok, err = compiles(filename)
@@ -197,6 +231,13 @@ def main():
             with open(filename, "w", encoding="utf-8", newline="") as handle:
                 handle.write(source)
             notify("build failed for %s; reverted: %s" % (filename, err))
+            failed.append(filename)
+            continue
+        introduced = new_issues(filename, "/tmp/lint-fix-recheck.json")
+        if introduced:
+            with open(filename, "w", encoding="utf-8", newline="") as handle:
+                handle.write(source)
+            notify("new lint issues for %s; reverted: %s" % (filename, "; ".join(introduced)))
             failed.append(filename)
             continue
         notify("fixed %s" % filename)
