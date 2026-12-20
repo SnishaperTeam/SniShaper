@@ -35,19 +35,28 @@ runner_re='has exceeded the maximum execution time|The runner has been lost|runn
 
 resource_re='out of memory|OOM|Killed|signal: killed|exit code 137|no space left on device|Disk full|fork/exec .* resource temporarily unavailable|text file busy|device or resource busy'
 
-network_re='connection reset by peer|Connection timed out|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ENOTFOUND|EHOSTUNREACH|ECONNREFUSED|TLS handshake timeout|i/o timeout|network is unreachable|Could not resolve host|Temporary failure resolving|fatal: unable to access|error: RPC failed|the remote end hung up unexpectedly|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|429 Too Many Requests|npm ERR! network|npm error network|error fetching|Failed to download|Unable to fetch|Could not fetch|error downloading|request failed with status|upstream connect error|Bad Gateway'
+network_re='connection reset by peer|Connection timed out|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ENOTFOUND|EHOSTUNREACH|ECONNREFUSED|TLS handshake timeout|i/o timeout|network is unreachable|Could not resolve host|Temporary failure resolving|fatal: unable to access|error: RPC failed|the remote end hung up unexpectedly|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|429 Too Many Requests|npm ERR! network|npm error network|error fetching|Failed to download|Unable to fetch|Could not fetch|error downloading|request failed with status|upstream connect error|Bad Gateway|Premature EOF|unexpected EOF|stream error:|incomplete download|download failed|Failed to fetch distribution'
 
 transient_re="${runner_re}|${resource_re}|${network_re}"
 
+# GitHub Actions echoes each shell command with an ANSI cyan prefix
+# (ESC[36;1m ... ESC[0m). Those lines contain the literal script text,
+# including `echo "::error::..."` arguments, so matching against them makes a
+# successful step look like a permanent failure. Strip command echoes before
+# classifying; the real diagnostic from the same echo still appears uncolored.
+filtered_log="$(mktemp)"
+trap 'rm -f "$filtered_log"' EXIT
+grep -av $'\x1b\[36;1m' "$log" > "$filtered_log" || true
+
 # Permanent wins: a log can contain both a compile error and a trailing network
 # warning from a cleanup step, and compile errors must never be retried.
-match="$(grep -Eim1 "${permanent_re}" "$log" || true)"
+match="$(grep -Eim1 "${permanent_re}" "$filtered_log" || true)"
 if [ -n "$match" ]; then
   printf 'permanent %s\n' "$match"
   exit 0
 fi
 
-match="$(grep -Eim1 "${transient_re}" "$log" || true)"
+match="$(grep -Eim1 "${transient_re}" "$filtered_log" || true)"
 if [ -n "$match" ]; then
   printf 'transient %s\n' "$match"
   exit 0

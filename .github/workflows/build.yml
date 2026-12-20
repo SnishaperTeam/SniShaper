@@ -658,6 +658,10 @@ jobs:
         working-directory: frontend
         run: npm test
 
+      - name: CI retry classifier tests
+        shell: bash
+        run: bash .github/scripts/ci/test-classify-ci-failure.sh
+
   # ------------------------------------------------------------------
   # Race detector on a Linux runner. The lifecycle tests use fake TUN and
   # system-proxy seams, so they exercise Start/Stop concurrency without a
