@@ -1,9 +1,6 @@
 name: Triage new issues
 
-# Prerequisites: POLICY_BOT_APP_ID / POLICY_BOT_PRIVATE_KEY belong to an App
-# with Issues:write and Projects:write; TRIAGE_LLM_API_KEY is the
-# OpenAI-compatible key. Without the App secrets the workflow still labels, types and sets
-# Priority with github.token, but skips the Projects v2 board.
+# The classifier needs TRIAGE_LLM_API_KEY; all writes use github.token.
 on:
   issues:
     types: [opened]
@@ -16,18 +13,8 @@ jobs:
   triage:
     name: Classify and triage new issue
     runs-on: ubuntu-latest
-    env:
-      APP_ID: ${{ secrets.POLICY_BOT_APP_ID }}
-      APP_KEY: ${{ secrets.POLICY_BOT_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app_token
-        if: env.APP_ID != '' && env.APP_KEY != ''
-        with:
-          app-id: ${{ env.APP_ID }}
-          private-key: ${{ env.APP_KEY }}
 
       - name: Check LLM configuration
         id: llm_config
@@ -80,6 +67,7 @@ jobs:
           python .github/scripts/bots/issue_triage.py > triage.json
           python -c '
           import json
+          platforms = ("platform:windows", "platform:linux", "platform:macos", "platform:android", "platform:cli")
           with open("triage.json", encoding="utf-8") as f:
               d = json.load(f)
           assert type(d.get("approved")) is bool
@@ -87,7 +75,10 @@ jobs:
           assert d.get("type") in ("bug", "feature", "task")
           assert d.get("impact") in ("low", "medium", "high", "critical")
           assert d.get("priority") in ("low", "medium", "high", "urgent")
-          assert len(d) == 5
+          assert d.get("effort") in ("low", "medium", "high")
+          assert isinstance(d["platforms"], list)
+          assert all(x in platforms for x in d["platforms"])
+          assert len(d) == 7
           '
           python -c '
           import json
@@ -98,12 +89,14 @@ jobs:
           print("type=" + d["type"])
           print("impact=" + d["impact"])
           print("priority=" + d["priority"])
+          print("effort=" + d["effort"])
+          print("platforms=" + ",".join(d["platforms"]))
           ' >> "$GITHUB_OUTPUT"
 
       - name: Ensure triage labels
         if: steps.classify.outputs.type != ''
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -113,25 +106,32 @@ jobs:
       - name: Apply triage labels
         if: steps.classify.outputs.type != ''
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           APPROVED: ${{ steps.classify.outputs.approved }}
           PLANTED: ${{ steps.classify.outputs.planted }}
           IMPACT: ${{ steps.classify.outputs.impact }}
+          PLATFORMS: ${{ steps.classify.outputs.platforms }}
         run: |
           set -euo pipefail
           labels=()
           if [ "$APPROVED" = "true" ]; then labels+=("已批准"); fi
           if [ "$PLANTED" = "true" ]; then labels+=("Planted"); fi
           labels+=("impact:${IMPACT}")
+          IFS=',' read -r -a platform_labels <<< "$PLATFORMS"
+          for platform in "${platform_labels[@]}"; do
+            if [ -n "$platform" ]; then
+              labels+=("$platform")
+            fi
+          done
           gh issue edit "$ISSUE_NUMBER" --repo "$GH_REPO" \
             --add-label "$(IFS=,; echo "${labels[*]}")"
 
       - name: Set issue type
         if: steps.classify.outputs.type != ''
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
+          GH_TOKEN: ${{ github.token }}
           ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
           ISSUE_TYPE: ${{ steps.classify.outputs.type }}
         run: |
@@ -149,67 +149,47 @@ jobs:
             }
           ' -f issue="$ISSUE_NODE_ID" -f type="$type_id" >/dev/null
 
-      - name: Set Priority field
+      - name: Set issue fields
         if: steps.classify.outputs.type != ''
         env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           PRIORITY: ${{ steps.classify.outputs.priority }}
+          EFFORT: ${{ steps.classify.outputs.effort }}
           FIELD_ID: ${{ vars.TRIAGE_PRIORITY_FIELD_ID }}
+          EFFORT_FIELD_ID: ${{ vars.TRIAGE_EFFORT_FIELD_ID }}
         run: |
           set -euo pipefail
-          field_id="${FIELD_ID:-46064777}"
-          case "$PRIORITY" in
-            low) value="Low" ;;
-            medium) value="Medium" ;;
-            high) value="High" ;;
-            urgent) value="Urgent" ;;
-          esac
-          body="$(printf '{"issue_field_values":[{"field_id":%s,"value":"%s"}]}' "$field_id" "$value")"
+          body="$(python - <<'PY'
+          import json
+          import os
+
+          priority_values = {
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High",
+              "urgent": "Urgent",
+          }
+          effort_values = {
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High",
+          }
+          fields = [
+              {
+                  "field_id": int(os.environ.get("FIELD_ID") or "46064777"),
+                  "value": priority_values[os.environ["PRIORITY"]],
+              },
+              {
+                  "field_id": int(os.environ.get("EFFORT_FIELD_ID") or "46064778"),
+                  "value": effort_values[os.environ["EFFORT"]],
+              },
+          ]
+          print(json.dumps({"issue_field_values": fields}, separators=(",", ":")))
+          PY
+          )"
           gh api -X POST "repos/${GH_REPO}/issues/${ISSUE_NUMBER}/issue-field-values" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
             --input - <<<"$body" >/dev/null
-
-      - name: Add issue to Projects v2 board
-        if: steps.classify.outputs.planted == 'true' && steps.app_token.outputs.token != ''
-        env:
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
-          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
-        run: |
-          set -euo pipefail
-          find_project() {
-            gh api graphql \
-              -f query='query($q: String!) { organization(login: "SnishaperTeam") { projectsV2(first: 50, query: $q) { nodes { id title } } } }' \
-              -f q="SniShaper Issue Triage" \
-              --jq '.data.organization.projectsV2.nodes[] | select(.title == "SniShaper Issue Triage") | .id' \
-              2>/dev/null | head -n 1 || true
-          }
-          project_id="$(find_project)"
-          if [ -z "$project_id" ]; then
-            echo "::notice::Projects v2 board not found; creating it"
-            gh api graphql -f query='
-              mutation($owner: ID!, $repo: ID!) {
-                createProjectV2(input: {ownerId: $owner, title: "SniShaper Issue Triage", repositoryId: $repo}) {
-                  projectV2 { id }
-                }
-              }
-            ' -f owner="O_kgDOEyCY_Q" -f repo="R_kgDORSCrXw" >/dev/null
-            project_id="$(find_project)"
-          fi
-          if [ -z "$project_id" ]; then
-            echo "::warning::could not resolve Projects v2 board; skipping board add"
-            exit 0
-          fi
-          gh api graphql -f query='
-            mutation($project: ID!, $content: ID!) {
-              addProjectV2ItemById(input: {projectId: $project, contentId: $content}) {
-                item { id }
-              }
-            }
-          ' -f project="$project_id" -f content="$ISSUE_NODE_ID" >/dev/null
-
-      - name: Projects v2 skip notice
-        if: steps.classify.outputs.planted == 'true' && steps.app_token.outputs.token == ''
-        run: echo "::warning::no App token; GITHUB_TOKEN cannot access Projects v2, so the board add was skipped"

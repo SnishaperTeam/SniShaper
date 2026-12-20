@@ -78,15 +78,18 @@ jobs:
           }
           python -c '
           import json
-          allowed = {"go", "javascript", "documentation", "github_actions", "dependencies", "area:android"}
+          allowed = {"go", "javascript", "documentation", "github_actions", "dependencies"}
+          platforms = ("platform:windows", "platform:linux", "platform:macos", "platform:android", "platform:cli")
           with open("review.json", encoding="utf-8") as f:
               d = json.load(f)
-          assert set(d) == {"labels", "risk", "size", "summary"}
+          assert set(d) == {"labels", "risk", "size", "summary", "platforms"}
           assert isinstance(d["labels"], list) and all(isinstance(x, str) for x in d["labels"])
           assert all(x in allowed for x in d["labels"])
           assert d["risk"] in ("low", "medium", "high")
           assert d["size"] in ("xs", "s", "m", "l", "xl")
           assert isinstance(d["summary"], str) and len(d["summary"]) <= 600
+          assert isinstance(d["platforms"], list) and all(isinstance(x, str) for x in d["platforms"])
+          assert all(x in platforms for x in d["platforms"])
           '
           python - <<'PY'
           import json
@@ -99,6 +102,7 @@ jobs:
               out.write("risk=" + data["risk"] + "\n")
               out.write("size=" + data["size"] + "\n")
               out.write("summary=" + json.dumps(data["summary"], ensure_ascii=False) + "\n")
+              out.write("platforms=" + ",".join(data["platforms"]) + "\n")
           PY
 
       - name: Ensure triage labels
@@ -115,6 +119,7 @@ jobs:
           LABELS: ${{ steps.classify.outputs.labels }}
           RISK: ${{ steps.classify.outputs.risk }}
           SIZE: ${{ steps.classify.outputs.size }}
+          PLATFORMS: ${{ steps.classify.outputs.platforms }}
         run: |
           set -euo pipefail
           stale="$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json labels --jq '.labels[].name' | grep -E '^(size:|risk:)' | paste -sd, - || true)"
@@ -126,6 +131,12 @@ jobs:
           for label in "${chosen[@]}"; do
             if [ -n "$label" ]; then
               labels+=("$label")
+            fi
+          done
+          IFS=',' read -r -a platform_labels <<< "$PLATFORMS"
+          for platform in "${platform_labels[@]}"; do
+            if [ -n "$platform" ]; then
+              labels+=("$platform")
             fi
           done
           labels+=("size:${SIZE}" "risk:${RISK}")
@@ -141,6 +152,7 @@ jobs:
           LABELS: ${{ steps.classify.outputs.labels }}
           RISK: ${{ steps.classify.outputs.risk }}
           SIZE: ${{ steps.classify.outputs.size }}
+          PLATFORMS: ${{ steps.classify.outputs.platforms }}
         run: |
           set -euo pipefail
           python - <<'PY' > comment_body.txt
@@ -154,6 +166,7 @@ jobs:
           print(summary)
           print("")
           print("Labels: " + (", ".join(os.environ["LABELS"].split(",")) or "none"))
+          print("Platforms: " + (", ".join(os.environ["PLATFORMS"].split(",")) or "none"))
           print("Risk: " + os.environ["RISK"])
           print("Size: " + os.environ["SIZE"])
           PY
