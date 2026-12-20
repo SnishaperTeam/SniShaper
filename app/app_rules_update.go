@@ -368,7 +368,7 @@ func fetchRulesFile(ctx context.Context, client *http.Client, target string) ([]
 		SiteGroups []json.RawMessage `json:"site_groups"`
 	}
 	if err := json.Unmarshal(body, &probe); err != nil {
-		return nil, fmt.Errorf("not a rules file: %v", err)
+		return nil, fmt.Errorf("not a rules file: %w", err)
 	}
 	if len(probe.SiteGroups) == 0 {
 		return nil, fmt.Errorf("rules file carries no site groups")

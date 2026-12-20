@@ -534,15 +534,6 @@ func (a *App) runSafeAsync(taskName string, fn func()) {
 	}()
 }
 
-func (a *App) refreshTrayMenuLater(delays ...time.Duration) {
-	go func() {
-		for _, d := range delays {
-			time.Sleep(d)
-			a.UpdateTrayMenu()
-		}
-	}()
-}
-
 func (a *App) UpdateTrayMenu() {
 	if a.systemTray == nil || a.trayMenuV3 == nil {
 		return
