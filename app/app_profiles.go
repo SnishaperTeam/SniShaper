@@ -29,9 +29,9 @@ import (
 	"strings"
 	"time"
 
-	"snishaper/common"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"snishaper/common"
 )
 
 // ProfileInfo describes one stored profile.
@@ -205,22 +205,25 @@ func (a *App) ImportRulesAsProfile(name string, content string) (ProfileInfo, er
 	if err != nil {
 		return result, err
 	}
-	defer os.RemoveAll(tmp)
 	if err := a.snapshotLiveInto(tmp); err != nil {
 		return result, fmt.Errorf("snapshot live config: %w", err)
 	}
 
 	rm := proxy.NewRuleManager(filepath.Join(tmp, "settings.json"), filepath.Join(tmp, "rules.json"), proxy.WithLogger(corelog.Std))
 	if _, err := rm.LoadConfigWithMigration(); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, fmt.Errorf("load config: %w", err)
 	}
 	if _, err := rm.ImportConfigWithSummary(content); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, fmt.Errorf("import rules: %w", err)
 	}
 
 	if err := snapshotDirInto(tmp, profileDir(name)); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, err
 	}
+	_ = os.RemoveAll(tmp)
 	a.appendLog(fmt.Sprintf("[profiles] imported rules into new profile %q", name))
 	return ProfileInfo{Name: name, Active: false}, nil
 }
@@ -447,30 +450,35 @@ func (a *App) ImportProfile(bundleJSON string) (ProfileImportResult, error) {
 	if err != nil {
 		return result, err
 	}
-	defer os.RemoveAll(tmp)
 	tmpSettings := filepath.Join(tmp, "settings.json")
 	tmpRules := filepath.Join(tmp, "rules.json")
 	if err := os.WriteFile(tmpSettings, bundle.Settings, 0644); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, err
 	}
 	if err := os.WriteFile(tmpRules, bundle.Rules, 0644); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, err
 	}
 	rm := proxy.NewRuleManager(tmpSettings, tmpRules, proxy.WithLogger(corelog.Std))
 	report, err := rm.LoadConfigWithMigration()
 	if err != nil {
+		_ = os.RemoveAll(tmp)
 		result.Errors = append(result.Errors, err.Error())
 		return result, fmt.Errorf("invalid profile: %s", strings.Join(result.Errors, "; "))
 	}
 	result.Warnings = report.Warnings
 	result.Errors = report.Errors
 	if len(report.Errors) > 0 {
+		_ = os.RemoveAll(tmp)
 		return result, fmt.Errorf("invalid profile: %s", strings.Join(report.Errors, "; "))
 	}
 
 	if err := snapshotDirInto(tmp, profileDir(bundle.Name)); err != nil {
+		_ = os.RemoveAll(tmp)
 		return result, err
 	}
+	_ = os.RemoveAll(tmp)
 	result.Valid = true
 	a.appendLog(fmt.Sprintf("[profiles] imported profile %q (%d warning(s))", bundle.Name, len(report.Warnings)))
 	return result, nil

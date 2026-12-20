@@ -9,7 +9,6 @@ import (
 
 	"github.com/SnishaperTeam/snishaper-core/evolution"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
-
 )
 
 // ensureEvolutionTester lazily creates the evolution tester on first use.
@@ -208,21 +207,21 @@ func (a *App) ApplyEvolutionRule(ruleID string) error {
 	siteGroupMap := tempRule.ToSiteGroup()
 	siteGroupJSON, err := json.Marshal(siteGroupMap)
 	if err != nil {
-		return fmt.Errorf("failed to marshal site group: %v", err)
+		return fmt.Errorf("failed to marshal site group: %w", err)
 	}
 
 	var siteGroup proxy.SiteGroup
 	if err := json.Unmarshal(siteGroupJSON, &siteGroup); err != nil {
-		return fmt.Errorf("failed to unmarshal site group: %v", err)
+		return fmt.Errorf("failed to unmarshal site group: %w", err)
 	}
 
 	if existing, found := a.findSiteGroupByKey(siteGroup.Mode, siteGroup.Domains); found {
 		siteGroup.ID = existing.ID
 		if err := a.ruleManager.UpdateSiteGroup(siteGroup); err != nil {
-			return fmt.Errorf("failed to update site group: %v", err)
+			return fmt.Errorf("failed to update site group: %w", err)
 		}
 	} else if err := a.ruleManager.AddSiteGroup(siteGroup); err != nil {
-		return fmt.Errorf("failed to add site group: %v", err)
+		return fmt.Errorf("failed to add site group: %w", err)
 	}
 
 	a.appendLog("[Evolution] 规则已成功应用: " + ruleID)

@@ -24,7 +24,9 @@ func IsSingleInstanceRunning(uniqueID string) bool {
 	if err != nil {
 		return false
 	}
-	_ = conn.Close()
+	if err := conn.Close(); err != nil {
+		_ = err
+	}
 	return true
 }
 

@@ -63,18 +63,20 @@ func (a *App) serveInstanceWake(listener net.Listener) {
 			return
 		}
 		go func() {
-			defer conn.Close()
 			_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 			buf := make([]byte, 64)
 			n, err := conn.Read(buf)
 			if err != nil {
+				_ = conn.Close()
 				return
 			}
 			if !strings.HasPrefix(strings.TrimSpace(string(buf[:n])), instanceWakePayload) {
+				_ = conn.Close()
 				return
 			}
 			log.Printf("[single-instance] wake requested by a second launch")
 			a.RevealMainWindow()
+			_ = conn.Close()
 		}()
 	}
 }

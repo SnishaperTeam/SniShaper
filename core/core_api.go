@@ -328,7 +328,9 @@ func RunCoreMain() error {
 	stopFn := func() {
 		stopOnce.Do(func() {
 			if listener != nil {
-				_ = listener.Close()
+				if err := listener.Close(); err != nil {
+					_ = err
+				}
 			}
 		})
 	}
@@ -349,7 +351,8 @@ func RunCoreMain() error {
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}
-			if ne, ok := err.(net.Error); ok && (ne.Timeout() || ne.Temporary()) {
+			var ne net.Error
+			if errors.As(err, &ne) && (ne.Timeout() || ne.Temporary()) {
 				runtime.appendLog(fmt.Sprintf("[core] rpc accept temporary error: %v", err))
 				continue
 			}

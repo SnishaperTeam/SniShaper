@@ -163,11 +163,11 @@ func (a *App) ExportDiagnostics() (string, error) {
 	settingsPath, rulesPath := a.diagnosticConfigPaths()
 
 	type diagPackage struct {
-		GeneratedAt  string             `json:"generated_at"`
-		Version      string             `json:"version"`
-		Diagnostics  ProxyDiagnostics   `json:"diagnostics"`
-		SelfCheck    ProxySelfCheckResult `json:"self_check"`
-		Files        []DiagnosticExportFile `json:"files"`
+		GeneratedAt string                 `json:"generated_at"`
+		Version     string                 `json:"version"`
+		Diagnostics ProxyDiagnostics       `json:"diagnostics"`
+		SelfCheck   ProxySelfCheckResult   `json:"self_check"`
+		Files       []DiagnosticExportFile `json:"files"`
 	}
 
 	files := a.PreviewDiagnosticsExport().Files
@@ -203,7 +203,7 @@ func (a *App) ExportDiagnostics() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("create diagnostics zip: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	zw := zip.NewWriter(f)
 	entries := []struct {

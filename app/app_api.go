@@ -5,7 +5,6 @@ import (
 
 	"encoding/base64"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
 	"io"
 	"log"
@@ -1586,41 +1585,6 @@ func (a *App) GetAppVersion() string {
 	return "1.29"
 }
 
-// manifestVersion reads the version from Package.appxmanifest (dev) or
-// AppxManifest.xml (installed MSIX), searching up from the exe directory.
-func manifestVersion() (string, error) {
-	dir := filepath.Dir(os.Args[0])
-	for {
-		for _, name := range []string{"Package.appxmanifest", "AppxManifest.xml"} {
-			data, err := os.ReadFile(filepath.Join(dir, name))
-			if err == nil {
-				return parseManifestVersion(data)
-			}
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", fmt.Errorf("manifest not found")
-		}
-		dir = parent
-	}
-}
-
-func parseManifestVersion(data []byte) (string, error) {
-	var pkg struct {
-		Identity struct {
-			Version string `xml:"Version,attr"`
-		} `xml:"Identity"`
-	}
-	if err := xml.Unmarshal(data, &pkg); err != nil {
-		return "", err
-	}
-	parts := strings.Split(pkg.Identity.Version, ".")
-	for len(parts) > 1 && parts[len(parts)-1] == "0" {
-		parts = parts[:len(parts)-1]
-	}
-	return strings.Join(parts, "."), nil
-}
-
 func (a *App) OpenURL(rawURL string) {
 	if rawURL == "" {
 		return
@@ -1744,7 +1708,9 @@ func (a *App) TestNAT64Profile(prefix string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer conn.Close()
+	defer func() {
+		_ = conn.Close()
+	}()
 
 	return time.Since(start).Milliseconds(), nil
 }
@@ -1800,7 +1766,9 @@ func (a *App) TestMigration(server string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 
@@ -1816,7 +1784,7 @@ func (a *App) TestMigration(server string) (string, error) {
 		TargetIP    string `json:"target_ip"`
 	}
 	if err := json.Unmarshal(body, &result); err != nil {
-		return "", fmt.Errorf("invalid response: %v", err)
+		return "", fmt.Errorf("invalid response: %w", err)
 	}
 
 	if result.Ticket == "" {

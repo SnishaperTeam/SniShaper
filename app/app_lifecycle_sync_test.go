@@ -117,7 +117,9 @@ func TestApplySystemProxyGuardRunsUnderLock(t *testing.T) {
 	a.systemProxyOpMu.Lock()
 	done := make(chan struct{})
 	go func() {
-		_ = a.applySystemProxySync(false, 0, true)
+		if err := a.applySystemProxySync(false, 0, true); err != nil {
+			t.Errorf("applySystemProxySync: %v", err)
+		}
 		close(done)
 	}()
 	select {

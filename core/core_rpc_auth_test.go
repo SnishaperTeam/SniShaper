@@ -52,8 +52,8 @@ func TestCoreRPCRequiresToken(t *testing.T) {
 func runHandshake(t *testing.T, clientWrite func(net.Conn) error) bool {
 	t.Helper()
 	client, server := net.Pipe()
-	defer client.Close()
-	defer server.Close()
+	defer func() { _ = client.Close() }()
+	defer func() { _ = server.Close() }()
 	errCh := make(chan error, 1)
 	go func() { errCh <- clientWrite(client) }()
 	ok := verifyHandshake(server)
@@ -76,7 +76,7 @@ func TestCoreRPCHandshake(t *testing.T) {
 
 	// 空/超长 token：announceToken 在写连接之前就拒绝
 	client, _ := net.Pipe()
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	if err := announceToken(client, ""); err == nil {
 		t.Fatal("announceToken must reject an empty token")
 	}

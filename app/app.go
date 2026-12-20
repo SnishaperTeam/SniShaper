@@ -208,7 +208,7 @@ func (a *App) appendLog(message string) {
 		formatted = time.Now().Format("2006/01/02 15:04:05.000000") + " " + trimmed
 	}
 
-	a.logWriter().Write([]byte(formatted + "\n"))
+	_, _ = a.logWriter().Write([]byte(formatted + "\n"))
 	a.writeLogFile(formatted + "\n")
 }
 
@@ -531,15 +531,6 @@ func (a *App) runSafeAsync(taskName string, fn func()) {
 			}
 		}()
 		fn()
-	}()
-}
-
-func (a *App) refreshTrayMenuLater(delays ...time.Duration) {
-	go func() {
-		for _, d := range delays {
-			time.Sleep(d)
-			a.UpdateTrayMenu()
-		}
 	}()
 }
 

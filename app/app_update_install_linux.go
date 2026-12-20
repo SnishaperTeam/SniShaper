@@ -62,7 +62,7 @@ func (a *App) installTarGz(localPath string) error {
 	}
 	execDir := filepath.Dir(execPath)
 	if !isDirWritable(execDir) {
-		return fmt.Errorf("dir_not_writable")
+		return fmt.Errorf("dir_not_writable: %v", execDir)
 	}
 
 	base, stage, err := prepareLinuxUpdateStage()
@@ -74,19 +74,19 @@ func (a *App) installTarGz(localPath string) error {
 	// download directory, which must not be removed here.
 	a.appendLog("[update] Extracting update bundle...")
 	if err := extractTarGz(localPath, stage); err != nil {
-		os.RemoveAll(base)
+		_ = os.RemoveAll(base)
 		return fmt.Errorf("extract update bundle: %w", err)
 	}
 	stageRoot := findStageRoot(stage)
 	if stageRoot == "" {
-		os.RemoveAll(base)
+		_ = os.RemoveAll(base)
 		return fmt.Errorf("update bundle is empty or malformed")
 	}
 
 	// 2. Schedule the apply + relaunch in a detached applier.
 	a.appendLog("[update] Scheduling detached update applier...")
 	if err := spawnUpdateApplier(execPath, base, stageRoot, execDir, os.Getpid()); err != nil {
-		os.RemoveAll(base)
+		_ = os.RemoveAll(base)
 		return fmt.Errorf("schedule update applier: %w", err)
 	}
 
@@ -162,12 +162,13 @@ func extractTarGz(src, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	_ = f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
+		_ = gz.Close()
 		return err
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
@@ -195,10 +196,10 @@ func extractTarGz(src, dest string) error {
 				return err
 			}
 			if _, err := io.Copy(out, tr); err != nil {
-				out.Close()
+				_ = out.Close()
 				return err
 			}
-			out.Close()
+			_ = out.Close()
 		}
 	}
 }

@@ -224,7 +224,11 @@ func httpThroughProxy(proxyAddr string) (bool, string, int64) {
 	if err != nil {
 		return false, fmt.Sprintf("经代理访问 %s 失败: %v", target, err), elapsed
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			_ = closeErr
+		}
+	}()
 	if resp.StatusCode >= 200 && resp.StatusCode < 400 {
 		return true, fmt.Sprintf("经代理访问 %s 成功（HTTP %d）", target, resp.StatusCode), elapsed
 	}

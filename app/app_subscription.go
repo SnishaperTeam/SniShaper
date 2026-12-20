@@ -19,33 +19,33 @@ const serviceTestTimeout = 5 * time.Second
 
 // SubscriptionInfo is the frontend-facing shape of a subscription.
 type SubscriptionInfo struct {
-	ID         string                        `json:"id"`
-	Name       string                        `json:"name"`
-	URL        string                        `json:"url"`
-	Builtin    bool                          `json:"builtin"`
-	Active     bool                          `json:"active"`
-	UpdatedAt  int64                         `json:"updated_at"`
-	Upload     int64                         `json:"upload"`
-	Download   int64                         `json:"download"`
-	Total      int64                         `json:"total"`
-	Left       int64                         `json:"left"`
-	ExpireTime int64                         `json:"expire_time"`
-	NodeCount  int                           `json:"node_count"`
-	RuleCount  int                           `json:"rule_count"`
-	Groups     []subscription.Group          `json:"groups"`
-	Nodes      []SubscriptionNodeInfo        `json:"nodes"`
-	Selection  map[string]string             `json:"selection"`
-	Error      string                        `json:"error"`
+	ID         string                 `json:"id"`
+	Name       string                 `json:"name"`
+	URL        string                 `json:"url"`
+	Builtin    bool                   `json:"builtin"`
+	Active     bool                   `json:"active"`
+	UpdatedAt  int64                  `json:"updated_at"`
+	Upload     int64                  `json:"upload"`
+	Download   int64                  `json:"download"`
+	Total      int64                  `json:"total"`
+	Left       int64                  `json:"left"`
+	ExpireTime int64                  `json:"expire_time"`
+	NodeCount  int                    `json:"node_count"`
+	RuleCount  int                    `json:"rule_count"`
+	Groups     []subscription.Group   `json:"groups"`
+	Nodes      []SubscriptionNodeInfo `json:"nodes"`
+	Selection  map[string]string      `json:"selection"`
+	Error      string                 `json:"error"`
 }
 
 type SubscriptionNodeInfo struct {
-	Name     string            `json:"name"`
-	Type     string            `json:"type"`
-	Server   string            `json:"server"`
-	Port     int               `json:"port"`
-	ServerName string          `json:"server_name,omitempty"`
-	UDP      bool              `json:"udp"`
-	Options  map[string]string `json:"options,omitempty"`
+	Name       string            `json:"name"`
+	Type       string            `json:"type"`
+	Server     string            `json:"server"`
+	Port       int               `json:"port"`
+	ServerName string            `json:"server_name,omitempty"`
+	UDP        bool              `json:"udp"`
+	Options    map[string]string `json:"options,omitempty"`
 	// Supported reports whether the node's protocol can actually be dialled.
 	// Unsupported protocols still show in the list but cannot carry traffic.
 	Supported bool `json:"supported"`
@@ -89,12 +89,12 @@ func toNodeInfos(nodes []subscription.Node) []SubscriptionNodeInfo {
 	out := make([]SubscriptionNodeInfo, 0, len(nodes))
 	for _, n := range nodes {
 		out = append(out, SubscriptionNodeInfo{
-			Name:       n.Name,
-			Type:       n.Type,
-			Server:     n.Server,
-			Port:       n.Port,
-			ServerName: n.ServerName,
-			UDP:        n.UDP,
+			Name:         n.Name,
+			Type:         n.Type,
+			Server:       n.Server,
+			Port:         n.Port,
+			ServerName:   n.ServerName,
+			UDP:          n.UDP,
 			Options:      n.Options,
 			Supported:    n.Supported(),
 			UDPSupported: n.UDPSupported(),
@@ -268,7 +268,7 @@ func (a *App) TestSubscriptionNodeByID(subscriptionID, nodeName string) (int, er
 		}
 		return 0, err
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		return 0, fmt.Errorf("http status %d", resp.StatusCode)
 	}
@@ -346,6 +346,6 @@ func probeService(client *http.Client, u *url.URL) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return elapsed, nil
 }

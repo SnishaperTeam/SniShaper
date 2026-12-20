@@ -604,7 +604,7 @@ func verifyTUNDataPlane(tunIP string, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	if _, err := conn.Write(query); err != nil {
 		return err
@@ -613,7 +613,9 @@ func verifyTUNDataPlane(tunIP string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	buf := make([]byte, 512)
 	for time.Now().Before(deadline) {
-		conn.SetReadDeadline(deadline)
+		if err := conn.SetReadDeadline(deadline); err != nil {
+			return err
+		}
 		n, err := conn.Read(buf)
 		if err != nil {
 			var netErr net.Error

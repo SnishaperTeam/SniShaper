@@ -96,7 +96,7 @@ func (c *CoreClient) Call(method string, args any, reply any) error {
 	if err != nil {
 		return err
 	}
-	defer client.Close()
+	_ = client.Close()
 	return client.Call(method, args, reply)
 }
 
