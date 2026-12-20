@@ -102,7 +102,7 @@ const About: React.FC = () => {
   };
   const channelConf = channelMap[releaseChannel] || channelMap.stable;
 
-  const handleOpenWebsite = () => OpenURL('https://jetcpp.ccwu.cc');
+  const handleOpenWebsite = () => OpenURL('https://snishaperteam.dpdns.org');
   const handleOpenGitHub = () => OpenURL('https://github.com/SnishaperTeam/SniShaper');
   const handleOpenAdaptation = () => OpenURL('https://github.com/SnishaperTeam/SniShaper/issues/195');
   const handleOpenDevPlan = () => OpenURL('https://github.com/SnishaperTeam/SniShaper/blob/main/todo.md');
@@ -218,7 +218,7 @@ const About: React.FC = () => {
   const infoCards = [
     { icon: <Heart size={22} />, title: t('about.contributors'), value: contributors, color: 'success.main', valueColor: 'text.primary' },
     { icon: <Users size={22} />, title: t('about.maintainers'), value: 'JetCPP Team, SniShaper Team', color: 'warning.main', valueColor: 'text.primary' },
-    { icon: <Globe size={22} />, title: t('about.website'), value: 'jetcpp.ccwu.cc', color: 'primary.main', valueColor: 'primary.main', onClick: handleOpenWebsite },
+    { icon: <Globe size={22} />, title: t('about.website'), value: 'snishaperteam.dpdns.org', color: 'primary.main', valueColor: 'primary.main', onClick: handleOpenWebsite },
     { icon: <RefreshCcw size={22} />, title: 'GitHub', value: 'SnishaperTeam/SniShaper', color: 'text.primary', valueColor: 'text.primary', onClick: handleOpenGitHub }
   ];
 

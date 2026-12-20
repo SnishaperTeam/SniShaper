@@ -19,7 +19,7 @@ import (
 // and the result crosses the gomobile bridge as a JSON string.
 
 const (
-	noticesEndpoint       = "https://jetcpp.ccwu.cc/api/notices?all=1&product=SnishaperDroid"
+	noticesEndpoint       = "https://snishaperteam.dpdns.org/api/notices?all=1&product=SnishaperDroid"
 	noticesMirrorEndpoint = "https://cdn.jsdelivr.net/gh/SnishaperTeam/Website@main/build/vue-app/notices/SnishaperDroid.json"
 	noticesCacheTTL       = 10 * time.Minute
 	noticesTimeout        = 8 * time.Second

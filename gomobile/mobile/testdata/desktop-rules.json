@@ -3890,7 +3890,7 @@
       "name": "jetcpp",
       "mode": "mitm",
       "domains": [
-        "jetcpp.ccwu.cc"
+        "snishaperteam.dpdns.org"
       ],
       "ech_enabled": true,
       "ech_profile_id": "legacy-cloudflare",
