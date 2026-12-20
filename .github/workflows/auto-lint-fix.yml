@@ -62,6 +62,26 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
+      # go build/vet link the Wails GUI packages, which need GTK/WebKit on Linux.
+      - name: Install GUI link dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo tee /etc/apt/apt.conf.d/99-ci-timeout <<'EOF'
+          Acquire::Retries "0";
+          Acquire::http::Timeout "20";
+          Acquire::https::Timeout "20";
+          DPkg::Lock::Timeout "120";
+          EOF
+          for f in /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources; do
+            if [ -f "$f" ]; then
+              sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' "$f"
+            fi
+          done
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgtk-4-dev libwebkitgtk-6.0-dev
+
       - name: Create frontend/dist placeholder for embed
         shell: bash
         run: mkdir -p frontend/dist && echo placeholder > frontend/dist/index.html

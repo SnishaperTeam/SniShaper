@@ -19,6 +19,9 @@ SYSTEM = (
     "the line " + BEGIN + " and the line " + END + ". "
     "Keep the fix minimal and change only what is needed to resolve the listed "
     "findings. Preserve all other logic, identifiers, imports and formatting. "
+    "If your change removes the last use of an imported package, you MUST also "
+    "remove that import; every remaining import must be used, and every import "
+    "you still need must remain present. "
     "Do not add comments. Do not use markdown fences. Do not write any text "
     "outside the two markers."
 )
@@ -84,6 +87,22 @@ def parses(content):
         return result.returncode == 0
     except OSError as exc:
         fail("gofmt unavailable: " + str(exc))
+
+
+def compiles(filename):
+    directory = os.path.dirname(filename) or "."
+    try:
+        result = subprocess.run(
+            ["go", "build", "-tags", "with_gvisor", "./..."],
+            cwd=directory,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        if result.returncode == 0:
+            return True, ""
+        return False, result.stderr.decode("utf-8", "replace").strip()[:400]
+    except OSError as exc:
+        fail("go build unavailable: " + str(exc))
 
 
 def load_issues(path):
@@ -173,6 +192,13 @@ def main():
             continue
         with open(filename, "w", encoding="utf-8", newline="") as handle:
             handle.write(candidate)
+        ok, err = compiles(filename)
+        if not ok:
+            with open(filename, "w", encoding="utf-8", newline="") as handle:
+                handle.write(source)
+            notify("build failed for %s; reverted: %s" % (filename, err))
+            failed.append(filename)
+            continue
         notify("fixed %s" % filename)
         fixed.append(filename)
 
