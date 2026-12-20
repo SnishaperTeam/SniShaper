@@ -123,14 +123,6 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     { id: 'ipv6_only', label: t('rules.dns_options.ipv6_only'), desc: t('rules.dns_options.ipv6_only') }
   ];
 
-  const SNI_POLICY_OPTIONS = [
-    { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
-    { id: 'none', labelKey: 'rules.form.sni_policy_none', descKey: 'rules.form.sni_policy_none_desc' },
-    { id: 'original', labelKey: 'rules.form.sni_policy_original', descKey: 'rules.form.sni_policy_original_desc' },
-    { id: 'fake', labelKey: 'rules.form.sni_policy_fake', descKey: 'rules.form.sni_policy_fake_desc' },
-    { id: 'upstream', labelKey: 'rules.form.sni_policy_upstream', descKey: 'rules.form.sni_policy_upstream_desc' }
-  ];
-
   const CERT_VERIFY_MODES = [
     { id: 'strict_real', label: t('dns.modes.strict'), desc: t('dns.mode_descs.strict') },
     { id: 'allow_names', label: t('dns.modes.names'), desc: t('dns.mode_descs.names') },
@@ -263,6 +255,14 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     setFormData({ ...formData, [field]: !formData[field] });
 
   const currentMode = String(formData.mode || '').trim().toLowerCase();
+  const SNI_POLICY_OPTIONS = [
+    { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
+    { id: 'none', labelKey: 'rules.form.sni_policy_none', descKey: 'rules.form.sni_policy_none_desc' },
+    { id: 'original', labelKey: 'rules.form.sni_policy_original', descKey: 'rules.form.sni_policy_original_desc' },
+    { id: 'fake', labelKey: 'rules.form.sni_policy_fake', descKey: 'rules.form.sni_policy_fake_desc' },
+    { id: 'upstream', labelKey: 'rules.form.sni_policy_upstream', descKey: 'rules.form.sni_policy_upstream_desc' },
+    ...(currentMode === 'mitm' ? [{ id: 'spoof', labelKey: 'rules.form.sni_policy_spoof', descKey: 'rules.form.sni_policy_spoof_desc' }] : [])
+  ];
   // 域名过滤：条目保留原始索引，删除操作不受过滤影响。
   const domainEntries: { d: string; i: number }[] = (Array.isArray(formData.domains) ? formData.domains : [])
     .map((d: any, i: number) => ({ d: String(d ?? ''), i }));

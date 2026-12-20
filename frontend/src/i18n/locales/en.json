@@ -389,6 +389,8 @@
       "sni_policy_fake_desc": "Use the fake SNI entered below",
       "sni_policy_upstream": "Upstream SNI",
       "sni_policy_upstream_desc": "Reuse the SNI from the upstream connection",
+      "sni_policy_spoof": "SNI spoofing",
+      "sni_policy_spoof_desc": "A middlebox sees the fake SNI in the first transmission, while the real server receives the original SNI on retransmission; requires a non-empty fake SNI; Windows and Linux only; MITM only.",
       "manual_ech": "Manually configured ECH",
       "domain_filter": "Search domains / IPs…",
       "domain_filter_empty": "No matches",

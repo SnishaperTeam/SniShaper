@@ -389,6 +389,8 @@
       "sni_policy_fake_desc": "Использовать поддельный SNI, указанный ниже",
       "sni_policy_upstream": "SNI вышестоящего соединения",
       "sni_policy_upstream_desc": "Использовать SNI из вышестоящего соединения",
+      "sni_policy_spoof": "Подмена SNI",
+      "sni_policy_spoof_desc": "Промежуточное устройство видит поддельный SNI при первой передаче, а реальный сервер получает исходный SNI при повторной передаче; требуется непустой поддельный SNI; только Windows и Linux; только MITM.",
       "manual_ech": "ECH вручную",
       "domain_filter": "Поиск доменов / IP…",
       "domain_filter_empty": "Нет совпадений",

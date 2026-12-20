@@ -389,6 +389,8 @@
       "sni_policy_fake_desc": "使用下方填写的伪装 SNI",
       "sni_policy_upstream": "上游 SNI",
       "sni_policy_upstream_desc": "沿用上游连接中的 SNI",
+      "sni_policy_spoof": "SNI 欺骗",
+      "sni_policy_spoof_desc": "中间盒在首次传输看到伪装 SNI，真实服务器在重传时收到原始 SNI；伪装 SNI 不能为空；仅支持 Windows 和 Linux；仅适用于 MITM。",
       "manual_ech": "手动配置 ECH",
       "domain_filter": "搜索域名 / IP…",
       "domain_filter_empty": "无匹配项",
