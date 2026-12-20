@@ -58,7 +58,7 @@ func prepareLinuxUpdateStage() (string, string, error) {
 func (a *App) installTarGz(localPath string) error {
 	execPath, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("cannot locate application directory: %v", err)
+		return fmt.Errorf("cannot locate application directory: %w", err)
 	}
 	execDir := filepath.Dir(execPath)
 	if !isDirWritable(execDir) {

@@ -2,7 +2,6 @@ package cliapp
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/SnishaperTeam/snishaper-core/subscription"
@@ -444,9 +443,4 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return string(runes[:n]) + "..."
-}
-
-// subscriptionStorePath exposes the resolved file for diagnostics.
-func subscriptionStorePath() string {
-	return filepath.Clean(common.ConfigSubscriptionPath(execDir()))
 }

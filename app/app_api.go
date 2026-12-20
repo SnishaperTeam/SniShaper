@@ -5,7 +5,6 @@ import (
 
 	"encoding/base64"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
 	"io"
 	"log"
@@ -1584,41 +1583,6 @@ func (a *App) GetAppVersion() string {
 		return v
 	}
 	return "1.29"
-}
-
-// manifestVersion reads the version from Package.appxmanifest (dev) or
-// AppxManifest.xml (installed MSIX), searching up from the exe directory.
-func manifestVersion() (string, error) {
-	dir := filepath.Dir(os.Args[0])
-	for {
-		for _, name := range []string{"Package.appxmanifest", "AppxManifest.xml"} {
-			data, err := os.ReadFile(filepath.Join(dir, name))
-			if err == nil {
-				return parseManifestVersion(data)
-			}
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", fmt.Errorf("manifest not found")
-		}
-		dir = parent
-	}
-}
-
-func parseManifestVersion(data []byte) (string, error) {
-	var pkg struct {
-		Identity struct {
-			Version string `xml:"Version,attr"`
-		} `xml:"Identity"`
-	}
-	if err := xml.Unmarshal(data, &pkg); err != nil {
-		return "", err
-	}
-	parts := strings.Split(pkg.Identity.Version, ".")
-	for len(parts) > 1 && parts[len(parts)-1] == "0" {
-		parts = parts[:len(parts)-1]
-	}
-	return strings.Join(parts, "."), nil
 }
 
 func (a *App) OpenURL(rawURL string) {
