@@ -2416,11 +2416,12 @@ jobs:
 
   # ------------------------------------------------------------------
   # Winget-pkgs submission for stable releases: after the release is
-  # published, run the SpecterShell/Dumplings task for SniShaper, which
-  # discovers the release installers and submits the winget-pkgs PR.
-  # The task lives in the Dumplings repository (Tasks/SnishaperTeam.SniShaper);
-  # the legacy in-repo script is kept at reference/scripts/submit-winget.ps1
-  # for rollback. GH_DUMPLINGS_TOKEN reuses the existing FORK_SYNC_TOKEN.
+  # published, run the Dumplings Core with our own task from this repository
+  # (.github/dumplings-tasks/SnishaperTeam.SniShaper). The task discovers the
+  # release installers and submits the winget-pkgs PR. Dumplings supplies the
+  # Core runner and preset/plugins; only the task is ours. The legacy in-repo
+  # script is kept at reference/scripts/submit-winget.ps1 for rollback.
+  # GH_DUMPLINGS_TOKEN reuses the existing FORK_SYNC_TOKEN.
   # ------------------------------------------------------------------
   winget:
     name: Winget submission
@@ -2438,6 +2439,11 @@ jobs:
         with:
           version: '7.6'
 
+      - name: Checkout SniShaper (task source)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: snishaper
+
       - name: Checkout Dumplings (with submodules)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -2446,17 +2452,23 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Verify Dumplings task exists
+      - name: Install our task into Dumplings workspace
         shell: pwsh
         run: |
-          $task = Join-Path $env:GITHUB_WORKSPACE "dumplings/Tasks/$env:DUMPLINGS_TASK"
-          if (-not (Test-Path $task)) {
-            Write-Host "::error::Dumplings task '$env:DUMPLINGS_TASK' not found in $env:DUMPLINGS_REPO. Add Tasks/$env:DUMPLINGS_TASK to the Dumplings repository before running this job."
+          $ErrorActionPreference = 'Stop'
+          $src = Join-Path $env:GITHUB_WORKSPACE "snishaper/.github/dumplings-tasks/$env:DUMPLINGS_TASK"
+          $dst = Join-Path $env:GITHUB_WORKSPACE "dumplings/Tasks/$env:DUMPLINGS_TASK"
+          if (-not (Test-Path (Join-Path $src 'Config.yaml'))) {
+            Write-Host "::error::task Config.yaml not found at $src"
             exit 1
           }
-          Write-Host "::notice::Using Dumplings task at $task"
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          foreach ($file in @('Config.yaml', 'Script.ps1')) {
+            Copy-Item -Force (Join-Path $src $file) (Join-Path $dst $file)
+          }
+          Write-Host "::notice::installed task from $src to $dst"
 
-      - name: Submit winget manifests via Dumplings
+      - name: Submit winget manifests via Dumplings Core
         shell: pwsh
         env:
           GH_DUMPLINGS_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}

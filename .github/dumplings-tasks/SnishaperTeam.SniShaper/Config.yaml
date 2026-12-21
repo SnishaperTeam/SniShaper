@@ -1,0 +1,14 @@
+Type: PackageTask
+WinGetIdentifier: SnishaperTeam.SniShaper
+Source:
+  Provider: github-release
+  Options:
+    Repository: SnishaperTeam/SniShaper
+Skip: false
+Ice:
+  Handler: GitHubReleaseBody
+  Repository: SnishaperTeam/SniShaper
+  Fields:
+  - ReleaseNotes
+  RetryRuns: 3
+  Locale: en-US
