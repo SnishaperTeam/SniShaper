@@ -5,10 +5,3 @@ Source:
   Options:
     Repository: SnishaperTeam/SniShaper
 Skip: false
-Ice:
-  Handler: GitHubReleaseBody
-  Repository: SnishaperTeam/SniShaper
-  Fields:
-  - ReleaseNotes
-  RetryRuns: 3
-  Locale: en-US

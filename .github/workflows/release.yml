@@ -2434,14 +2434,28 @@ jobs:
       DUMPLINGS_REPO: SpecterShell/Dumplings
       DUMPLINGS_TASK: SnishaperTeam.SniShaper
     steps:
-      - name: Install PowerShell 7.6
+      - name: Install PowerShell
         uses: cakhanif/action-install-powershell@9287716f19f5547fb975cd59dc23b286fabffdf8 # v1
-        with:
-          version: '7.6'
+        # Note: this action installs the apt-repo latest and ignores a version
+        # input. Dumplings requires >= 7.6; the next step verifies the version.
+
+      - name: Verify PowerShell version >= 7.6
+        shell: pwsh
+        run: |
+          $min = [version]'7.6'
+          $actual = [version]$PSVersionTable.PSVersion.ToString()
+          if ($actual -lt $min) {
+            Write-Host "::error::PowerShell $actual is too old for Dumplings (need >= $min)"
+            exit 1
+          }
+          Write-Host "::notice::PowerShell $actual OK"
 
       - name: Checkout SniShaper (task source)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The task lives only on the default branch, not in release tags;
+          # always read it from there even when this run was triggered by a tag.
+          ref: ${{ github.event.repository.default_branch }}
           path: snishaper
 
       - name: Checkout Dumplings (with submodules)

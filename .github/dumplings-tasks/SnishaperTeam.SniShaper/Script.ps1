@@ -14,15 +14,13 @@ foreach ($Arch in $Archs) {
   if ($Asset.Count -ne 1) {
     throw "Expected exactly one installer asset named '$Pattern', found $($Asset.Count)."
   }
+  # Only the URL changes between releases. ProductCode, publisher and ARP
+  # entries are parser-owned (static analysis of the installer) or inherited
+  # from the published manifest; do not override them here.
   $Context.CurrentState.Installer += [ordered]@{
-    Architecture           = $Arch
-    InstallerType          = 'inno'
-    InstallerUrl           = $Asset[0].browser_download_url | ConvertTo-UnescapedUri
-    AppsAndFeaturesEntries = @(
-      [ordered]@{
-        DisplayVersion = $Context.CurrentState.Version
-      }
-    )
+    Architecture  = $Arch
+    InstallerType = 'inno'
+    InstallerUrl  = $Asset[0].browser_download_url | ConvertTo-UnescapedUri
   }
 }
 
@@ -32,10 +30,9 @@ if ($Update.NeedsMetadata) {
     # ReleaseTime
     $Update.CandidateState.ReleaseTime = $Release.published_at.ToUniversalTime()
 
-    # Release notes from the GitHub release body via Ice.
-    $null = Register-DumplingsTaskIce -Context $Context -GitHubRelease $Release -CurrentState $Update.CandidateState
-
-    # ReleaseNotesUrl
+    # Link to the GitHub release for change details. ReleaseNotes is omitted
+    # on purpose: the release body is mostly generated asset/checksum tables,
+    # which winget policy rejects as release notes. ReleaseNotesUrl is valid.
     $Update.CandidateState.Locale += [ordered]@{
       Locale = 'en-US'
       Key    = 'ReleaseNotesUrl'
