@@ -946,7 +946,7 @@ func (a *App) DownloadUpdateAsset(assetURL string) (DownloadResult, error) {
 	expectedSHA, err := a.fetchOfficialAssetDigest(assetURL)
 	if err != nil {
 		a.appendLog("[update] Integrity check unavailable (official GitHub API): " + err.Error())
-		return DownloadResult{}, fmt.Errorf("update integrity check unavailable: %v", err)
+		return DownloadResult{}, fmt.Errorf("update integrity check unavailable: %w", err)
 	}
 
 	fileName := filepath.Base(strings.SplitN(assetURL, "?", 2)[0])
@@ -1269,7 +1269,7 @@ func (a *App) InstallUpdateAsset(localPath string) error {
 	}
 	sum, err := fileSHA256Hex(localPath)
 	if err != nil {
-		return fmt.Errorf("update integrity re-check failed: %v", err)
+		return fmt.Errorf("update integrity re-check failed: %w", err)
 	}
 	if !strings.EqualFold(sum, expectedSHA) {
 		return fmt.Errorf("update file changed after download (sha256 mismatch), refusing to install")

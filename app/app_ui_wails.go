@@ -44,13 +44,6 @@ func (a *App) systemTrayInstance() *application.SystemTray {
 	return a.systemTray.(*application.SystemTray)
 }
 
-func (a *App) trayMenuV3Instance() *application.Menu {
-	if a.trayMenuV3 == nil {
-		return nil
-	}
-	return a.trayMenuV3.(*application.Menu)
-}
-
 func (a *App) proxyItemV3Instance() *application.MenuItem {
 	if a.proxyItemV3 == nil {
 		return nil

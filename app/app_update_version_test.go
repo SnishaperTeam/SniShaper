@@ -40,9 +40,9 @@ func TestCompareReleaseVersions(t *testing.T) {
 
 // TestChannelRankOrdering pins the channel ordering the comparison relies on.
 func TestChannelRankOrdering(t *testing.T) {
-	if !(channelRank("alpha") < channelRank("beta") &&
-		channelRank("beta") < channelRank("rc") &&
-		channelRank("rc") < channelRank("stable")) {
+	if channelRank("alpha") >= channelRank("beta") ||
+		channelRank("beta") >= channelRank("rc") ||
+		channelRank("rc") >= channelRank("stable") {
 		t.Fatal("channel rank must order alpha < beta < rc < stable")
 	}
 }
