@@ -2415,13 +2415,13 @@ jobs:
           .github/scripts/ci/cleanup-prereleases.sh 2
 
   # ------------------------------------------------------------------
-  # Winget-pkgs submission for stable releases: after the release is
-  # published, run the Dumplings Core with our own task from this repository
-  # (.github/dumplings-tasks/SnishaperTeam.SniShaper). The task discovers the
-  # release installers and submits the winget-pkgs PR. Dumplings supplies the
-  # Core runner and preset/plugins; only the task is ours. The legacy in-repo
-  # script is kept at reference/scripts/submit-winget.ps1 for rollback.
-  # GH_DUMPLINGS_TOKEN reuses the existing FORK_SYNC_TOKEN.
+  # Winget-pkgs submission for stable releases. Route by repository state:
+  #   - package already in microsoft/winget-pkgs -> Dumplings Core with our
+  #     in-repo task (version-update path; task on default branch).
+  #   - package not yet there -> the legacy in-repo submit-winget.ps1, which
+  #     supports the pending new-package PR flow.
+  # The PR body follows the standard microsoft/winget-pkgs template in both
+  # scripts. Fork for both is dongle-china/winget-pkgs.
   # ------------------------------------------------------------------
   winget:
     name: Winget submission
@@ -2433,6 +2433,7 @@ jobs:
     env:
       DUMPLINGS_REPO: SpecterShell/Dumplings
       DUMPLINGS_TASK: SnishaperTeam.SniShaper
+      WINGET_PKG_ID: SnishaperTeam.SniShaper
     steps:
       - name: Install PowerShell
         uses: cakhanif/action-install-powershell@9287716f19f5547fb975cd59dc23b286fabffdf8 # v1
@@ -2450,7 +2451,28 @@ jobs:
           }
           Write-Host "::notice::PowerShell $actual OK"
 
+      - name: Detect package in microsoft/winget-pkgs
+        id: detect
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $id = $env:WINGET_PKG_ID.ToLowerInvariant()
+          $owner = $id.Split('.')[0]
+          $path = "manifests/$($owner[0])/$($id.Replace('.','/'))"
+          $code = gh api -o $null -w '%{http_code}' "repos/microsoft/winget-pkgs/contents/$path" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
+            Write-Host "::notice::$env:WINGET_PKG_ID exists in microsoft/winget-pkgs; using Dumplings"
+            "has_package=true" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "::notice::$env:WINGET_PKG_ID not in microsoft/winget-pkgs; using legacy submit-winget.ps1"
+            "has_package=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      # ---------- Path A: existing package -> Dumplings ----------
       - name: Checkout SniShaper (task source)
+        if: steps.detect.outputs.has_package == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The task lives only on the default branch, not in release tags;
@@ -2459,6 +2481,7 @@ jobs:
           path: snishaper
 
       - name: Checkout Dumplings (with submodules)
+        if: steps.detect.outputs.has_package == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.DUMPLINGS_REPO }}
@@ -2467,6 +2490,7 @@ jobs:
           fetch-depth: 1
 
       - name: Install our task into Dumplings workspace
+        if: steps.detect.outputs.has_package == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -2487,6 +2511,7 @@ jobs:
           Write-Host "::notice::installed task from $src to $dst"
 
       - name: VirusTotal preflight (hash-only)
+        if: steps.detect.outputs.has_package == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -2522,6 +2547,7 @@ jobs:
           }
 
       - name: Submit winget manifests via Dumplings Core
+        if: steps.detect.outputs.has_package == 'true'
         shell: pwsh
         env:
           GH_DUMPLINGS_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
@@ -2531,6 +2557,38 @@ jobs:
           .\Core\Index.ps1 -Name $env:DUMPLINGS_TASK -Force -ThrottleLimit 1 -PassThru `
             -PatchPath .\winget-fork.patch.yaml `
             -EnableWrite $true -EnableMessage $true -EnableSubmit $true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ---------- Path B: new/pending package -> legacy script ----------
+      - name: Generate policy bot token
+        id: bot
+        if: steps.detect.outputs.has_package != 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.POLICY_BOT_APP_ID }}
+          private-key: ${{ secrets.POLICY_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout SniShaper (legacy script)
+        if: steps.detect.outputs.has_package != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: snishaper
+
+      - name: Submit winget manifest via legacy script
+        if: steps.detect.outputs.has_package != 'true'
+        shell: pwsh
+        env:
+          WINGET_APP_TOKEN: ${{ steps.bot.outputs.token }}
+          WINGET_USER_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          WINGET_PRIVACY_URL: ${{ vars.WINGET_PRIVACY_URL }}
+          FORK_REPO: dongle-china/winget-pkgs
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location (Join-Path $env:GITHUB_WORKSPACE 'snishaper')
+          & .github/scripts/submit-winget.ps1 -Tag "${{ needs.check.outputs.tag }}" -ForkRepo $env:FORK_REPO
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # ------------------------------------------------------------------
