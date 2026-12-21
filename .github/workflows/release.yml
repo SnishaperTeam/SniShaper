@@ -2486,6 +2486,41 @@ jobs:
             (Join-Path $env:GITHUB_WORKSPACE 'dumplings/winget-fork.patch.yaml')
           Write-Host "::notice::installed task from $src to $dst"
 
+      - name: VirusTotal preflight (hash-only)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DSH_SECRET_VT_API_KEY: ${{ secrets.DSH_SECRET_VT_API_KEY }}
+          RELEASE_TAG: ${{ needs.check.outputs.tag }}
+          RELEASE_REPO: ${{ github.repository }}
+          VT_SCRIPT: ${{ github.workspace }}/dumplings/.agents/skills/author-winget-manifest/scripts/Test-VirusTotal.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:DSH_SECRET_VT_API_KEY) {
+            Write-Host "::warning::DSH_SECRET_VT_API_KEY not set; VirusTotal preflight skipped (winget validator still scans installers)"
+            exit 0
+          }
+          if (-not (Test-Path $env:VT_SCRIPT)) {
+            Write-Host "::warning::VirusTotal helper not found at $env:VT_SCRIPT; skipping preflight"
+            exit 0
+          }
+          $release = gh api "repos/$env:RELEASE_REPO/releases/tags/$env:RELEASE_TAG" --jq '.assets[] | select(.name | test("Setup\\.exe$")) | .digest'
+          if ($LASTEXITCODE -ne 0 -or -not $release) {
+            Write-Host "::warning::no installer digests found for $env:RELEASE_TAG; skipping VirusTotal preflight"
+            exit 0
+          }
+          foreach ($digest in @($release)) {
+            if ($digest -notlike 'sha256:*') { continue }
+            $sha = $digest.Substring(7)
+            Write-Host "::group::VirusTotal check $sha"
+            & $env:VT_SCRIPT -Sha256 $sha -NoUpload
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::VirusTotal flagged installer $sha; aborting winget submission"
+              exit 1
+            }
+            Write-Host "::endgroup::"
+          }
+
       - name: Submit winget manifests via Dumplings Core
         shell: pwsh
         env:

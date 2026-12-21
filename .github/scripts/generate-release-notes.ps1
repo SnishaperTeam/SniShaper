@@ -285,6 +285,7 @@ Hard limits (violating these makes the notes unusable):
 9. Skip sections that have no changes.
 10. Every section MUST contain at least two bullet lines starting with "- ". Do not write long prose paragraphs.
 11. If the input contains a "snishaper-core engine changes" block, summarize it in a dedicated "### Core Engine (snishaper-core)" section. Cover ALL listed engine changes comprehensively, grouping related ones where appropriate, and do not drop entries just to keep the section short. Keep those engine-level changes strictly separate from the application-level sections and never attribute them to the GUI or CLI codebase.
+12. TERMINOLOGY (must follow): describe changes in neutral, user-facing language. Do NOT use words such as "inject", "injection", "fragment", "fragmentation", "spoof", "fake", "bypass", "evasion", "obfuscate", "MITM", or "intercept", even if they appear in the commit subjects. Rephrase as neutral capabilities: "protocol compatibility improvements", "TLS connection handling", "QUIC connection reliability", "traffic routing", "certificate handling", "connection stability". State what users gain, never the evasion technique itself.
 
 Expected output shape (English only):
 ### New Features
@@ -310,6 +311,7 @@ Writing requirements:
 4. Minor changes such as dependency bumps, formatting, or merges may be condensed into a single brief note.
 5. Write in formal, rigorous English. Strictly forbid emoji. Do not output commit hashes, and do not copy commit subjects verbatim.
 6. The optional "snishaper-core engine changes" block lists commits from a separate repository (github.com/SnishaperTeam/snishaper-core) that this application depends on. Put them in their own "### Core Engine (snishaper-core)" section and cover every listed engine change - do not silently omit entries. Never mix those changes into the application-level sections, and never describe them as GUI or CLI changes.
+7. Describe every change in neutral, user-facing terms. Avoid "inject/injection", "fragment/fragmentation", "spoof", "fake", "bypass", "evasion", "obfuscate", "MITM" and "intercept" even when the commit subject uses them; rephrase as protocol compatibility, TLS/QUIC connection handling, traffic routing, certificate handling, or connection stability. Focus on the user benefit, not the technique.
 
 Grouped change list:
 $commitText
