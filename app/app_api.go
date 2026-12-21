@@ -1780,7 +1780,7 @@ func (a *App) TestMigration(server string) (string, error) {
 		TargetIP    string `json:"target_ip"`
 	}
 	if err := json.Unmarshal(body, &result); err != nil {
-		return "", fmt.Errorf("invalid response: %v", err)
+		return "", fmt.Errorf("invalid response: %w", err)
 	}
 
 	if result.Ticket == "" {
