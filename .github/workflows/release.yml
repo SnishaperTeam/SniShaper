@@ -2466,6 +2466,10 @@ jobs:
           foreach ($file in @('Config.yaml', 'Script.ps1')) {
             Copy-Item -Force (Join-Path $src $file) (Join-Path $dst $file)
           }
+          # Overlay to submit from our own winget-pkgs fork.
+          Copy-Item -Force `
+            (Join-Path $env:GITHUB_WORKSPACE 'snishaper/.github/dumplings-tasks/winget-fork.patch.yaml') `
+            (Join-Path $env:GITHUB_WORKSPACE 'dumplings/winget-fork.patch.yaml')
           Write-Host "::notice::installed task from $src to $dst"
 
       - name: Submit winget manifests via Dumplings Core
@@ -2476,6 +2480,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location (Join-Path $env:GITHUB_WORKSPACE 'dumplings')
           .\Core\Index.ps1 -Name $env:DUMPLINGS_TASK -Force -ThrottleLimit 1 -PassThru `
+            -PatchPath .\winget-fork.patch.yaml `
             -EnableWrite $true -EnableMessage $true -EnableSubmit $true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

@@ -1,0 +1,23 @@
+# Overlay for Dumplings preset: submit winget PRs from the maintainer's own
+# fork instead of the SpecterShell default. Applied via Core -PatchPath.
+- id: winget-origin-repo
+  config:
+    Owner: dongle-china
+
+- id: winget-publication
+  config:
+    PendingPackage:
+      Enabled: true
+      Action: UpdatePullRequest
+      TrustedAuthors:
+      - dongle-china
+      - SpecterShell
+      - spectopo
+      SearchLimit: 30
+    ExistingPackage:
+      Action: NewPullRequest
+      TrustedAuthors:
+      - dongle-china
+      - SpecterShell
+      - spectopo
+      SearchLimit: 30
