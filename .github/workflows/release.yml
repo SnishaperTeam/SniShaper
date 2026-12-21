@@ -2416,11 +2416,11 @@ jobs:
 
   # ------------------------------------------------------------------
   # Winget-pkgs submission for stable releases: after the release is
-  # published, submit (or refresh) the winget manifest PR. The script
-  # prefers the policy bot app token (org fork SnishaperTeam/winget-pkgs)
-  # and falls back to the FORK_SYNC_TOKEN PAT (dongle-china fork); see
-  # .github/scripts/submit-winget.ps1. The en-US default locale manifest
-  # carries PrivacyUrl (repository policy 1.5.1), validated before submit.
+  # published, run the SpecterShell/Dumplings task for SniShaper, which
+  # discovers the release installers and submits the winget-pkgs PR.
+  # The task lives in the Dumplings repository (Tasks/SnishaperTeam.SniShaper);
+  # the legacy in-repo script is kept at reference/scripts/submit-winget.ps1
+  # for rollback. GH_DUMPLINGS_TOKEN reuses the existing FORK_SYNC_TOKEN.
   # ------------------------------------------------------------------
   winget:
     name: Winget submission
@@ -2430,33 +2430,41 @@ jobs:
     permissions:
       contents: read
     env:
-      POLICY_BOT_READY: ${{ secrets.POLICY_BOT_APP_ID != '' && secrets.POLICY_BOT_PRIVATE_KEY != '' }}
+      DUMPLINGS_REPO: SpecterShell/Dumplings
+      DUMPLINGS_TASK: SnishaperTeam.SniShaper
     steps:
-      - name: Generate policy bot token
-        id: bot
-        if: env.POLICY_BOT_READY == 'true'
-        continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - name: Install PowerShell 7.6
+        uses: cakhanif/action-install-powershell@9287716f19f5547fb975cd59dc23b286fabffdf8 # v1
         with:
-          app-id: ${{ secrets.POLICY_BOT_APP_ID }}
-          private-key: ${{ secrets.POLICY_BOT_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+          version: '7.6'
 
-      - name: Checkout
+      - name: Checkout Dumplings (with submodules)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.DUMPLINGS_REPO }}
+          path: dumplings
+          submodules: recursive
+          fetch-depth: 1
 
-      - name: Submit winget manifests
+      - name: Verify Dumplings task exists
+        shell: pwsh
+        run: |
+          $task = Join-Path $env:GITHUB_WORKSPACE "dumplings/Tasks/$env:DUMPLINGS_TASK"
+          if (-not (Test-Path $task)) {
+            Write-Host "::error::Dumplings task '$env:DUMPLINGS_TASK' not found in $env:DUMPLINGS_REPO. Add Tasks/$env:DUMPLINGS_TASK to the Dumplings repository before running this job."
+            exit 1
+          }
+          Write-Host "::notice::Using Dumplings task at $task"
+
+      - name: Submit winget manifests via Dumplings
         shell: pwsh
         env:
-          WINGET_APP_TOKEN: ${{ steps.bot.outputs.token }}
-          WINGET_USER_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
-          # Override via repository variable when the policy URL moves; the
-          # script falls back to docs/PRIVACY.md on main when this is empty.
-          WINGET_PRIVACY_URL: ${{ vars.WINGET_PRIVACY_URL }}
+          GH_DUMPLINGS_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          & .github/scripts/submit-winget.ps1 -Tag "${{ needs.check.outputs.tag }}"
+          Set-Location (Join-Path $env:GITHUB_WORKSPACE 'dumplings')
+          .\Core\Index.ps1 -Name $env:DUMPLINGS_TASK -Force -ThrottleLimit 1 -PassThru `
+            -EnableWrite $true -EnableMessage $true -EnableSubmit $true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # ------------------------------------------------------------------
