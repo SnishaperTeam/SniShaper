@@ -35,7 +35,7 @@ SniShaper 是跨平台网络代理工具，提供 Windows / Linux GUI、macOS GU
 本仓库导入的包：`proxy`、`certmanager`、`cfpool`、`dohresolver`、`netiface`、`singtun`、`subscription`、`sysproxy`、`evolution`、`config`、`log`。
 
 - `pkg/sysproxy` 只是核心 `sysproxy.Manager` 的薄门面：一个进程级实例 + 原有包级辅助函数，保证调用点不变。核心 `Manager` 是每实例的（无进程级全局代理快照）；门面通过 `sysproxy.WithRunAsUser` 注入 `SUDO_USER`
-- 核心版本由 `go.mod` 固定（当前 `v0.9.19`）；`sysproxy` 与 `evolution` 已在库中，禁止在主仓库复制
+- 核心版本由 `go.mod` 固定（当前 `v0.9.20`）；`sysproxy` 与 `evolution` 已在库中，禁止在主仓库复制
 - 禁止在本地复制核心包内容；需要改动核心逻辑时，改 snishaper-core 并升级依赖版本
 
 ## 4. 构建与测试
