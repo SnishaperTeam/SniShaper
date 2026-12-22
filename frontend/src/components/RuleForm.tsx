@@ -193,6 +193,10 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       data.nat64_profile_id = String(data.nat64_profile_id || '');
       data.ip_pool = String(data.ip_pool || '');
       data.sni_policy = String(data.sni_policy || '');
+      const initialMode = String(data.mode || '').trim().toLowerCase();
+      if ((initialMode === 'direct' || initialMode === 'transparent') && data.sni_policy !== 'spoof') {
+        data.sni_policy = '';
+      }
       data.process = String(data.process || '');
       setFormData(data);
       setUpstreamsText(upstreams.join('\n'));
@@ -255,14 +259,27 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     setFormData({ ...formData, [field]: !formData[field] });
 
   const currentMode = String(formData.mode || '').trim().toLowerCase();
-  const SNI_POLICY_OPTIONS = [
-    { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
-    { id: 'none', labelKey: 'rules.form.sni_policy_none', descKey: 'rules.form.sni_policy_none_desc' },
-    { id: 'original', labelKey: 'rules.form.sni_policy_original', descKey: 'rules.form.sni_policy_original_desc' },
-    { id: 'fake', labelKey: 'rules.form.sni_policy_fake', descKey: 'rules.form.sni_policy_fake_desc' },
-    { id: 'upstream', labelKey: 'rules.form.sni_policy_upstream', descKey: 'rules.form.sni_policy_upstream_desc' },
-    ...(currentMode === 'mitm' ? [{ id: 'spoof', labelKey: 'rules.form.sni_policy_spoof', descKey: 'rules.form.sni_policy_spoof_desc' }] : [])
-  ];
+  const tunnelSpoofMode = currentMode === 'direct' || currentMode === 'transparent';
+  const SNI_POLICY_OPTIONS = tunnelSpoofMode
+    ? [
+        { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
+        { id: 'spoof', labelKey: 'rules.form.sni_policy_spoof', descKey: 'rules.form.sni_policy_spoof_desc' }
+      ]
+    : [
+        { id: '', labelKey: 'rules.form.sni_policy_default', descKey: 'rules.form.sni_policy_default_desc' },
+        { id: 'none', labelKey: 'rules.form.sni_policy_none', descKey: 'rules.form.sni_policy_none_desc' },
+        { id: 'original', labelKey: 'rules.form.sni_policy_original', descKey: 'rules.form.sni_policy_original_desc' },
+        { id: 'fake', labelKey: 'rules.form.sni_policy_fake', descKey: 'rules.form.sni_policy_fake_desc' },
+        { id: 'upstream', labelKey: 'rules.form.sni_policy_upstream', descKey: 'rules.form.sni_policy_upstream_desc' },
+        ...(currentMode === 'mitm' ? [{ id: 'spoof', labelKey: 'rules.form.sni_policy_spoof', descKey: 'rules.form.sni_policy_spoof_desc' }] : [])
+      ];
+  const handleModeChange = (modeId: string) => {
+    const next: any = { ...formData, mode: modeId };
+    if ((modeId === 'direct' || modeId === 'transparent') && formData.sni_policy && formData.sni_policy !== 'spoof') {
+      next.sni_policy = '';
+    }
+    setFormData(next);
+  };
   // 域名过滤：条目保留原始索引，删除操作不受过滤影响。
   const domainEntries: { d: string; i: number }[] = (Array.isArray(formData.domains) ? formData.domains : [])
     .map((d: any, i: number) => ({ d: String(d ?? ''), i }));
@@ -270,7 +287,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
   const visibleDomains = domainFilterText
     ? domainEntries.filter(({ d }) => d.toLowerCase().includes(domainFilterText))
     : domainEntries;
-  const showSniFake = ['mitm', 'quic', 'migration'].includes(currentMode);
+  const showSniFake = ['mitm', 'quic', 'migration', 'direct', 'transparent'].includes(currentMode);
   const showEchConfig = ['mitm', 'quic'].includes(currentMode);
   const showCertVerify = ['mitm', 'quic', 'migration'].includes(currentMode);
   const showNat64Config = ['mitm', 'quic', 'tls-rf', 'transparent', 'migration'].includes(currentMode);
@@ -411,7 +428,7 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
           {MODES.map((m) => {
             const active = formData.mode === m.id;
             return (
-              <Box key={m.id} onClick={() => setFormData({ ...formData, mode: m.id })} sx={{ position: 'relative', overflow: 'hidden', ...cardSx(active) }}>
+              <Box key={m.id} onClick={() => handleModeChange(m.id)} sx={{ position: 'relative', overflow: 'hidden', ...cardSx(active) }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Box component="span" sx={{ display: 'inline-flex', color: active ? 'primary.main' : 'text.secondary' }}>{m.icon}</Box>
                   <Typography variant="caption" sx={{ fontSize: 12, fontWeight: 900, color: active ? 'primary.main' : 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{m.label}</Typography>
