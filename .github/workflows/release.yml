@@ -98,6 +98,11 @@ jobs:
       - name: Resolve version from Package.appxmanifest
         id: resolve
         shell: pwsh
+        env:
+          RESOLVE_CHANNEL: ${{ env.REL_CHANNEL }}
+          RESOLVE_MSIX_VERSION: ${{ env.REL_MSIX_VERSION }}
+          RESOLVE_VERSION_SUFFIX: ${{ env.REL_VERSION_SUFFIX }}
+          RESOLVE_TAG_OVERRIDE: ${{ env.REL_TAG_OVERRIDE }}
         run: |
           # Package.appxmanifest is the single source of truth for the
           # release version and channel on every platform; the manifest is
@@ -117,7 +122,7 @@ jobs:
           # version only - the channel never moves it. When explicitly given
           # it also defines the base version, so a release can move the
           # package version without editing the manifest by hand.
-          $identityVersion = "${{ env.REL_MSIX_VERSION }}".Trim()
+          $identityVersion = $env:RESOLVE_MSIX_VERSION.Trim()
           if ($identityVersion) {
             if ($identityVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
               Write-Host "::error::msix_version '$identityVersion' is not a four part number (expected e.g. 1.29.0.0)"
@@ -151,9 +156,18 @@ jobs:
             }
           }
 
-          $channel = "${{ env.REL_CHANNEL }}"
-          $suffix = "${{ env.REL_VERSION_SUFFIX }}".Trim()
-          $tagOverride = "${{ env.REL_TAG_OVERRIDE }}".Trim()
+          $channel = $env:RESOLVE_CHANNEL
+          $suffix = $env:RESOLVE_VERSION_SUFFIX.Trim()
+          $tagOverride = $env:RESOLVE_TAG_OVERRIDE.Trim()
+
+          if ($suffix -and $suffix -notmatch '^[A-Za-z0-9._-]+$') {
+            Write-Host "::error::version_suffix '$suffix' contains invalid characters"
+            exit 1
+          }
+          if ($tagOverride -and $tagOverride -notmatch '^v?[A-Za-z0-9._-]+$') {
+            Write-Host "::error::tag '$tagOverride' contains invalid characters"
+            exit 1
+          }
 
           if ($tagOverride) {
             $tag = $tagOverride
@@ -1039,6 +1053,9 @@ jobs:
       # no cross toolchain involved. gVisor covers all three GOARCHes.
       - name: Build and package soft-router bundles (cross)
         if: matrix.arch == 'x64'
+        env:
+          SOFTROUTER_VERSION: ${{ needs.check.outputs.version }}
+          SOFTROUTER_CHANNEL: ${{ needs.check.outputs.rel_channel }}
         run: |
           set -euo pipefail
           for t in amd64 arm64 armv7; do
@@ -1050,7 +1067,9 @@ jobs:
             mkdir -p "$dir"
             echo "::group::softrouter $t (GOARCH=$goarch ${goarm:-})"
             env GOOS=linux GOARCH="$goarch" CGO_ENABLED=0 ${goarm:+$goarm} \
-              go build -tags "with_gvisor headless" -ldflags "-s -w" -o "$dir/snishaper" ./cli
+              go build -tags "with_gvisor headless" \
+                -ldflags "-s -w -X snishaper/app.buildVersion=$SOFTROUTER_VERSION -X snishaper/app.buildChannel=$SOFTROUTER_CHANNEL" \
+                -o "$dir/snishaper" ./cli
             echo "::endgroup::"
             # Same payload as the CLI archives plus router service scripts.
             cp packaging/softrouter/snishaper.init "$dir/"
@@ -1325,12 +1344,15 @@ jobs:
 
       - name: Inject release version into versionName
         shell: pwsh
+        env:
+          RELEASE_DISPLAY_VERSION: ${{ needs.check.outputs.display_version }}
+          RELEASE_CHANNEL_VALUE: ${{ needs.check.outputs.rel_channel }}
         run: |
           # versionName also drives versionCode and the output file name
           # (build/bin/android/apk/universal/release/Snishaper-Android-<versionName>.apk),
           # so it must be set before any Gradle invocation.
           $ErrorActionPreference = 'Stop'
-          $display = '${{ needs.check.outputs.display_version }}'
+          $display = $env:RELEASE_DISPLAY_VERSION
           if ([string]::IsNullOrWhiteSpace($display)) {
             Write-Host "::error::check.display_version is empty"
             exit 1
@@ -1343,6 +1365,8 @@ jobs:
           }
           $updated = $content -replace 'versionName\s*=\s*"[^"]*"', ('versionName = "{0}"' -f $display)
           [System.IO.File]::WriteAllText($gradle, $updated, (New-Object System.Text.UTF8Encoding $false))
+          Add-Content $env:GITHUB_ENV "SNISHAPER_ANDROID_VERSION=$display"
+          Add-Content $env:GITHUB_ENV "SNISHAPER_ANDROID_CHANNEL=$env:RELEASE_CHANNEL_VALUE"
           Write-Host "::notice::versionName -> $display"
 
       - name: Restore signing keystore
@@ -2332,11 +2356,13 @@ jobs:
         env:
           NOTICE_ADMIN_EMAIL: ${{ secrets.NOTICE_ADMIN_EMAIL }}
           NOTICE_ADMIN_PASSWORD: ${{ secrets.NOTICE_ADMIN_PASSWORD }}
+          RELEASE_TAG: ${{ needs.check.outputs.tag }}
+          RELEASE_DISPLAY_VERSION: ${{ needs.check.outputs.display_version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $base = 'https://jetcpp.ccwu.cc'
-          $tag = "${{ needs.check.outputs.tag }}"
-          $displayVersion = "${{ needs.check.outputs.display_version }}"
+          $tag = $env:RELEASE_TAG
+          $displayVersion = $env:RELEASE_DISPLAY_VERSION
           $repo = "${{ github.repository }}"
           $prerelease = "${{ env.REL_PRERELEASE }}".ToLowerInvariant()
           $link = "https://github.com/$repo/releases/tag/$tag"

@@ -134,9 +134,7 @@ func (a *App) PreviewDiagnosticsExport() DiagnosticExportPreview {
 				item.Size = info.Size()
 			}
 		case "logs.txt":
-			if a.logBuffer != nil {
-				item.Size = int64(len(strings.Join(a.logBuffer.Snapshot(500), "\n")))
-			}
+			item.Size = int64(len(strings.Join(a.logWriter().Snapshot(500), "\n")))
 		case "diagnostics.json":
 			item.Size = 2048 // snapshot marshals to roughly this size
 		}
@@ -183,10 +181,7 @@ func (a *App) ExportDiagnostics() (string, error) {
 		return "", fmt.Errorf("marshal diagnostics: %w", err)
 	}
 
-	logBytes := []byte("")
-	if a.logBuffer != nil {
-		logBytes = []byte(redactSensitiveText(strings.Join(a.logBuffer.Snapshot(500), "\n")))
-	}
+	logBytes := []byte(redactSensitiveText(strings.Join(a.logWriter().Snapshot(500), "\n")))
 
 	settingsBytes := []byte("(settings file not found)")
 	if raw, err := os.ReadFile(settingsPath); err == nil {

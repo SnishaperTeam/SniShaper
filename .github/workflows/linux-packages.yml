@@ -68,8 +68,10 @@ jobs:
 
       - name: Resolve package version
         id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          v="${{ github.event.inputs.version }}"
+          v="$INPUT_VERSION"
           if [ -z "$v" ]; then
             v="$(sed -n 's/.*<rel:Version>\([^<]*\)<\/rel:Version>.*/\1/p' Package.appxmanifest | head -1)"
           fi

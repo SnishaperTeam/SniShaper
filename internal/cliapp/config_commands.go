@@ -21,7 +21,7 @@ func configApp(out cmdOut) *app.App {
 	// command must not print that chatter, so the library logger stays muted
 	// until the app installs its own sink.
 	log.SetOutput(io.Discard)
-	a := app.NewApp()
+	a := app.NewAppConfigOnly()
 	if err := a.StartupConfigOnly(); err != nil {
 		out("加载配置失败: " + err.Error())
 		return nil

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestPortableUpdaterInDir(t *testing.T) {
@@ -36,14 +38,21 @@ func TestPortableUpdaterInDir(t *testing.T) {
 
 func TestUpdaterArgs(t *testing.T) {
 	got := updaterArgs(`C:\Program Files\Snishaper\updater.json`, `C:\Temp\Snishaper-Setup.exe`, "abc123")
-	want := `-config "C:\Program Files\Snishaper\updater.json" -package "C:\Temp\Snishaper-Setup.exe" -sha256 "abc123"`
+	want := `-config "C:\Program Files\Snishaper\updater.json" -package C:\Temp\Snishaper-Setup.exe -sha256 abc123`
 	if got != want {
 		t.Fatalf("updaterArgs = %s, want %s", got, want)
 	}
 	got = updaterArgs("", `C:\Temp\update.zip`, "abc123")
-	want = `-package "C:\Temp\update.zip" -sha256 "abc123"`
+	want = `-package C:\Temp\update.zip -sha256 abc123`
 	if got != want {
 		t.Fatalf("updaterArgs without config = %s, want %s", got, want)
+	}
+	// Quotes inside a path must be escaped rather than closing the argument.
+	evil := `C:\Temp\" & calc.exe & ".exe`
+	got = updaterArgs("", evil, "abc123")
+	want = `-package ` + windows.EscapeArg(evil) + ` -sha256 abc123`
+	if got != want {
+		t.Fatalf("updaterArgs with quote = %s, want %s", got, want)
 	}
 }
 

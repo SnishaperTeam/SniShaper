@@ -19,7 +19,7 @@ import { useTranslation } from '../i18n/I18nContext';
 import { SettingsCtx } from '../App';
 import { toast } from '../lib/toast';
 import { uniqueIPEntries } from '../lib/utils';
-import { splitListInput, joinListInput } from '../lib/utils';
+import { splitListInput } from '../lib/utils';
 
 interface RuleFormProps {
   initialData?: any;
@@ -163,6 +163,9 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
   const [domainInput, setDomainInput] = useState('');
   const [domainFilter, setDomainFilter] = useState('');
   const [upstreamsText, setUpstreamsText] = useState('');
+  const [certNamesText, setCertNamesText] = useState('');
+  const [certSuffixesText, setCertSuffixesText] = useState('');
+  const [certSpkiText, setCertSpkiText] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [echProfiles, setEchProfiles] = useState<any[]>([]);
   const [nat64Profiles, setNat64Profiles] = useState<any[]>([]);
@@ -200,6 +203,9 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
       data.process = String(data.process || '');
       setFormData(data);
       setUpstreamsText(upstreams.join('\n'));
+      setCertNamesText((data.cert_verify.names || []).join('\n'));
+      setCertSuffixesText((data.cert_verify.suffixes || []).join('\n'));
+      setCertSpkiText((data.cert_verify.spki_sha256 || []).join('\n'));
       setFrag(fragFromBackend(data.frag));
       setQuic(quicFromBackend(data.quic));
       setDomainFilter('');
@@ -227,7 +233,12 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
     e.preventDefault();
     const payload = {
       ...formData,
-      cert_verify: normalizeCertVerify(formData.cert_verify),
+      cert_verify: normalizeCertVerify({
+        ...formData.cert_verify,
+        names: splitListInput(certNamesText),
+        suffixes: splitListInput(certSuffixesText),
+        spki_sha256: splitListInput(certSpkiText)
+      }),
       upstream: '',
       upstreams: splitListInput(upstreamsText),
       frag: currentMode === 'tls-rf' ? buildFragPayload() : null,
@@ -890,8 +901,8 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                     multiline
                     rows={4}
                     size="small"
-                    value={joinListInput(formData.cert_verify.names)}
-                    onChange={(e) => setCertVerify({ names: splitListInput(e.target.value) })}
+                    value={certNamesText}
+                    onChange={(e) => setCertNamesText(e.target.value)}
                     placeholder={t('rules.form.placeholder_domains')}
                     sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none' } }}
                   />
@@ -905,8 +916,8 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                     multiline
                     rows={4}
                     size="small"
-                    value={joinListInput(formData.cert_verify.suffixes)}
-                    onChange={(e) => setCertVerify({ suffixes: splitListInput(e.target.value) })}
+                    value={certSuffixesText}
+                    onChange={(e) => setCertSuffixesText(e.target.value)}
                     placeholder={t('rules.form.placeholder_suffixes')}
                     sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none' } }}
                   />
@@ -920,8 +931,8 @@ const RuleForm: React.FC<RuleFormProps> = ({ initialData, onSuccess, onCancel })
                     multiline
                     rows={4}
                     size="small"
-                    value={joinListInput(formData.cert_verify.spki_sha256)}
-                    onChange={(e) => setCertVerify({ spki_sha256: splitListInput(e.target.value) })}
+                    value={certSpkiText}
+                    onChange={(e) => setCertSpkiText(e.target.value)}
                     placeholder={t('rules.form.placeholder_spki')}
                     sx={{ ...inputSx, '& textarea': { fontSize: '0.75rem', lineHeight: 1.6, resize: 'none', } }}
                   />

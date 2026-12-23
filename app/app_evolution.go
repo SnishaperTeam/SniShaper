@@ -158,6 +158,8 @@ func (a *App) StartEvolutionTest(domains []string, enableIPv6 bool, candidateIPs
 
 // GetEvolutionTestStatus 返回当前测试任务的状态、结果与待应用规则。
 func (a *App) GetEvolutionTestStatus() map[string]interface{} {
+	a.evolutionTesterMu.Lock()
+	defer a.evolutionTesterMu.Unlock()
 	if a.evolutionTester == nil {
 		return map[string]interface{}{
 			"status": "idle",
@@ -183,6 +185,8 @@ func (a *App) GetEvolutionTestStatus() map[string]interface{} {
 
 func (a *App) StopEvolutionTest() error {
 	a.appendLog("[Evolution] 停止测试")
+	a.evolutionTesterMu.Lock()
+	defer a.evolutionTesterMu.Unlock()
 	if a.evolutionTester != nil {
 		a.evolutionTester.StopTest()
 	}
@@ -195,6 +199,8 @@ func (a *App) StopEvolutionTest() error {
 func (a *App) ApplyEvolutionRule(ruleID string) error {
 	a.appendLog("[Evolution] 应用规则: " + ruleID)
 
+	a.evolutionTesterMu.Lock()
+	defer a.evolutionTesterMu.Unlock()
 	if a.evolutionTester == nil {
 		return fmt.Errorf("evolution tester not initialized")
 	}

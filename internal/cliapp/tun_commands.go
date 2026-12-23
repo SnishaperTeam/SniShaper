@@ -78,10 +78,21 @@ func opTunCommand(args []string, out cmdOut) int {
 		return tunStatus(out)
 	case "config":
 		return tunConfig(args[1:], out)
+	case "ifaces":
+		return tunIfaces(out)
 	default:
-		out("用法: tun on|off|status|config [json]")
+		out("用法: tun on|off|status|config [json]|ifaces")
 		return 2
 	}
+}
+
+func tunIfaces(out cmdOut) int {
+	a := configApp(out)
+	if a == nil {
+		return 1
+	}
+	printJSON(out, a.GetNetworkInterfaces())
+	return 0
 }
 
 func tunStart(out cmdOut) int {

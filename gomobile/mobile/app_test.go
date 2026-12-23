@@ -65,8 +65,8 @@ func TestAppLifecycleAndStatus(t *testing.T) {
 	if err := json.Unmarshal([]byte(app.GetBuildInfoJSON()), &buildInfo); err != nil {
 		t.Fatalf("parse build info: %v", err)
 	}
-	if buildInfo["coreVersion"] != "v0.8.14" {
-		t.Fatalf("coreVersion = %v", buildInfo["coreVersion"])
+	if got, ok := buildInfo["coreVersion"].(string); !ok || got == "" {
+		t.Fatalf("coreVersion = %v, want linked snishaper-core version", buildInfo["coreVersion"])
 	}
 	if groups := app.GetSiteGroupsJSON(); groups != "[]" {
 		t.Fatalf("fresh site groups = %s, want []", groups)

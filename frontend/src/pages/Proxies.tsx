@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import {
   Delete, Shield, Bolt, Lock, History, AddCircle, Globe, Activity, AlertCircle
 } from '../lib/icons';
@@ -36,15 +36,20 @@ const Proxies: React.FC = () => {
 
   const [migrationServer, setMigrationServerState] = useState('');
   const [migrationServerInput, setMigrationServerInput] = useState('');
+  const migrationInputDirtyRef = useRef(false);
   const [migrationSaving, setMigrationSaving] = useState(false);
   const [migrationTesting, setMigrationTesting] = useState(false);
 
   const loadData = async () => {
-    const [e, n, ms] = await Promise.all([GetECHProfiles(), GetNAT64Profiles(), GetMigrationServer()]);
-    setEchProfiles(e || []);
-    setNat64Profiles(n || []);
-    setMigrationServerState(String(ms || ''));
-    setMigrationServerInput(String(ms || ''));
+    try {
+      const [e, n, ms] = await Promise.all([GetECHProfiles(), GetNAT64Profiles(), GetMigrationServer()]);
+      setEchProfiles(e || []);
+      setNat64Profiles(n || []);
+      setMigrationServerState(String(ms || ''));
+      if (!migrationInputDirtyRef.current) {
+        setMigrationServerInput(String(ms || ''));
+      }
+    } catch { /* backend busy */ }
   };
 
   const handleTestNAT64 = async (profile: any, e: React.MouseEvent) => {
@@ -91,6 +96,7 @@ const Proxies: React.FC = () => {
     setMigrationSaving(true);
     try {
       await SetMigrationServer(migrationServerInput.trim());
+      migrationInputDirtyRef.current = false;
       setMigrationServerState(migrationServerInput.trim());
       toast.success(t('common.success'));
     } catch (err: any) {
@@ -148,7 +154,7 @@ const Proxies: React.FC = () => {
               type="text"
               size="small"
               value={migrationServerInput}
-              onChange={(e) => setMigrationServerInput(e.target.value)}
+              onChange={(e) => { migrationInputDirtyRef.current = true; setMigrationServerInput(e.target.value); }}
               placeholder={t('proxies.migration_service_hint')}
               sx={{ flex: 1, '& input': { fontSize: '0.75rem', fontWeight: 500 } }}
             />

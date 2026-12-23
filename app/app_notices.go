@@ -94,8 +94,11 @@ func (a *App) GetNotices(force bool) (*NoticesPayload, error) {
 }
 
 func (a *App) cachedNoticesSnapshot() *NoticesPayload {
-	if a.noticesPayload != nil {
-		return a.noticesPayload
+	a.noticesMu.Lock()
+	payload := a.noticesPayload
+	a.noticesMu.Unlock()
+	if payload != nil {
+		return payload
 	}
 	return a.loadNoticesCache()
 }

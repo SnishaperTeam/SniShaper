@@ -59,7 +59,7 @@ func (a *App) ExportDiagnosticsJSON() (out string, err error) {
 	status := map[string]any{
 		"exported_at":  time.Now().Format(time.RFC3339),
 		"app_version":  engineVersion,
-		"core_version": coreVersion,
+		"core_version": coreVersion(),
 		"channel":      releaseChannel,
 		"platform":     "android",
 		"proxy": map[string]any{

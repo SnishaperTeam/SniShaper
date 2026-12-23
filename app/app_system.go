@@ -191,23 +191,23 @@ func (a *App) EnableSystemProxy() error {
 	if err := a.waitForProxyListen(a.localProxyServer(port), 500*time.Millisecond); err != nil {
 		a.appendLog("[warn] EnableSystemProxy probe timeout (expected if already running): " + err.Error())
 	}
-	err := a.applySystemProxy(true, port)
+	err := a.applySystemProxySync(true, port, true)
 	if err != nil {
 		a.appendLog("[error] EnableSystemProxy failed: " + err.Error())
 		return err
 	}
-	a.appendLog(fmt.Sprintf("[action] EnableSystemProxy requested (async): %s", a.localProxyServer(port)))
+	a.appendLog(fmt.Sprintf("[action] EnableSystemProxy succeeded: %s", a.localProxyServer(port)))
 	return nil
 }
 
 func (a *App) DisableSystemProxy() error {
 	a.appendLog("[action] DisableSystemProxy called")
-	err := a.applySystemProxy(false, 0)
+	err := a.applySystemProxySync(false, 0, true)
 	if err != nil {
 		a.appendLog("[error] DisableSystemProxy failed: " + err.Error())
 		return err
 	}
-	a.appendLog("[action] DisableSystemProxy requested (async)")
+	a.appendLog("[action] DisableSystemProxy succeeded")
 	return nil
 }
 

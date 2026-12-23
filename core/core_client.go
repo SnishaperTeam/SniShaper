@@ -227,6 +227,12 @@ func (c *CoreClient) StartProxy() error {
 	return c.Call("Core.StartProxy", EmptyArgs{}, &empty)
 }
 
+func (c *CoreClient) GetListenAddr() (string, error) {
+	var reply StringReply
+	err := c.Call("Core.GetListenAddr", EmptyArgs{}, &reply)
+	return reply.Value, err
+}
+
 func (c *CoreClient) StopProxy() error {
 	var empty EmptyArgs
 	return c.Call("Core.StopProxy", EmptyArgs{}, &empty)

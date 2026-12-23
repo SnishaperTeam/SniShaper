@@ -10,7 +10,7 @@ import {
 } from '../api/bindings';
 import Modal from '../components/Modal';
 import { toast } from '../lib/toast';
-import { splitListInput, joinListInput } from '../lib/utils';
+import { splitListInput } from '../lib/utils';
 import { useTranslation } from '../i18n/I18nContext';
 
 import {
@@ -132,6 +132,8 @@ const DNSNodeForm: React.FC<{ initialData?: DNSNode | null; onSubmit: (data: any
   const { t } = useTranslation();
   const [form, setForm] = useState<any>({ ...defaultNode, ...initialData });
   const [ipInput, setIpInput] = useState((initialData?.ips || []).join('\n'));
+  const [certNamesInput, setCertNamesInput] = useState((initialData?.cert_verify?.names || []).join('\n'));
+  const [certSuffixesInput, setCertSuffixesInput] = useState((initialData?.cert_verify?.suffixes || []).join('\n'));
 
   const CERT_VERIFY_MODES = [
     { id: '', label: t('dns.modes.default'), desc: t('dns.mode_descs.default') },
@@ -145,7 +147,15 @@ const DNSNodeForm: React.FC<{ initialData?: DNSNode | null; onSubmit: (data: any
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const ips = splitListInput(ipInput);
-    onSubmit({ ...form, ips });
+    onSubmit({
+      ...form,
+      ips,
+      cert_verify: {
+        ...form.cert_verify,
+        names: splitListInput(certNamesInput),
+        suffixes: splitListInput(certSuffixesInput)
+      }
+    });
   };
 
   const inputSx = {
@@ -246,8 +256,8 @@ const DNSNodeForm: React.FC<{ initialData?: DNSNode | null; onSubmit: (data: any
             {(form.cert_verify?.mode === 'allow_names') && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_names')}</Typography>
-                <TextField multiline rows={3} size="small" value={joinListInput(form.cert_verify?.names)}
-                  onChange={(e) => setForm({ ...form, cert_verify: { ...form.cert_verify, names: splitListInput(e.target.value) } })}
+                <TextField multiline rows={3} size="small" value={certNamesInput}
+                  onChange={(e) => setCertNamesInput(e.target.value)}
                   sx={inputSx} />
               </Box>
             )}
@@ -255,8 +265,8 @@ const DNSNodeForm: React.FC<{ initialData?: DNSNode | null; onSubmit: (data: any
             {(form.cert_verify?.mode === 'allow_suffixes') && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Typography variant="caption" sx={{ fontWeight: 'bold', color: 'text.secondary' }}>{t('dns.allow_suffixes')}</Typography>
-                <TextField multiline rows={3} size="small" value={joinListInput(form.cert_verify?.suffixes)}
-                  onChange={(e) => setForm({ ...form, cert_verify: { ...form.cert_verify, suffixes: splitListInput(e.target.value) } })}
+                <TextField multiline rows={3} size="small" value={certSuffixesInput}
+                  onChange={(e) => setCertSuffixesInput(e.target.value)}
                   sx={inputSx} />
               </Box>
             )}

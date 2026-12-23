@@ -165,6 +165,11 @@ func (s *coreService) StartProxy(_ EmptyArgs, _ *EmptyArgs) error {
 	return s.runtime.startProxy()
 }
 
+func (s *coreService) GetListenAddr(_ EmptyArgs, reply *StringReply) error {
+	reply.Value = s.runtime.proxyServer.GetListenAddr()
+	return nil
+}
+
 func (s *coreService) StopProxy(_ EmptyArgs, _ *EmptyArgs) error {
 	return s.runtime.stopProxy()
 }

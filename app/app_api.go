@@ -32,6 +32,16 @@ import (
 )
 
 func NewApp() *App {
+	return newApp(true)
+}
+
+// NewAppConfigOnly builds an App for one-shot config commands without
+// starting background network refreshes that could rewrite settings.json.
+func NewAppConfigOnly() *App {
+	return newApp(false)
+}
+
+func newApp(refreshPools bool) *App {
 	execPath, _ := os.Executable()
 	execDir := filepath.Dir(execPath)
 	settingsPath := common.ConfigSettingsPath(execDir)
@@ -94,7 +104,7 @@ func NewApp() *App {
 	// Initialize named IP pools (cloudfront, user-defined CDNs).
 	for _, pc := range ruleManager.GetIPPoolsConfig() {
 		a.proxyServer.UpdateIPPool(pc.Name, pc.PreferredIPs)
-		if pc.AutoUpdate {
+		if pc.AutoUpdate && refreshPools {
 			go a.RefreshIPPool(pc.Name)
 		}
 	}
@@ -102,6 +112,29 @@ func NewApp() *App {
 	ruleManager.InitAutoRouter(a.proxyServer.GetDoHResolver())
 
 	return a
+}
+
+// syncCoreListenAddr copies the port chosen by the core process (which may
+// have moved it via EnsurePortAvailable) into the GUI's rule manager and
+// proxy server so system proxy, cfpool and subscription fetches use it.
+func (a *App) syncCoreListenAddr() {
+	if a.core == nil {
+		return
+	}
+	addr, err := a.core.GetListenAddr()
+	if err != nil {
+		return
+	}
+	_, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 1 || port > 65535 {
+		return
+	}
+	a.ruleManager.SetListenPort(strconv.Itoa(port))
+	_ = a.proxyServer.SetListenAddr(addr)
 }
 
 func (a *App) StartProxy() error {
@@ -117,6 +150,7 @@ func (a *App) StartProxy() error {
 	if a.core != nil {
 		err := a.core.StartProxy()
 		if err == nil && a.core.IsProxyRunning() {
+			a.syncCoreListenAddr()
 			port := a.GetListenPort()
 			if port == 0 {
 				port = 8080
@@ -281,6 +315,7 @@ func (a *App) restartProxy() error {
 		if err := a.core.StartProxy(); err != nil {
 			return err
 		}
+		a.syncCoreListenAddr()
 		if tunWasRunning {
 			a.appendLog("[action] restartProxy: restarting TUN after proxy restart")
 			if err := a.core.StartTUN(); err != nil {
@@ -820,11 +855,8 @@ func (a *App) GetAppRecentLogs(limit int) string {
 	if limit > 2000 {
 		limit = 2000
 	}
-	if a.logBuffer != nil {
-		lines := a.logBuffer.Snapshot(limit)
-		if len(lines) > 0 {
-			return strings.Join(lines, "\n")
-		}
+	if lines := a.logWriter().Snapshot(limit); len(lines) > 0 {
+		return strings.Join(lines, "\n")
 	}
 	return ""
 }
@@ -850,11 +882,8 @@ func (a *App) GetRecentLogs(limit int) string {
 		limit = 2000
 	}
 
-	if a.logBuffer != nil {
-		lines := a.logBuffer.Snapshot(limit)
-		if len(lines) > 0 {
-			return strings.Join(lines, "\n")
-		}
+	if lines := a.logWriter().Snapshot(limit); len(lines) > 0 {
+		return strings.Join(lines, "\n")
 	}
 
 	return ""
@@ -864,9 +893,7 @@ func (a *App) ClearLogs() error {
 	if a.core != nil {
 		_ = a.core.ClearLogs()
 	}
-	if a.logBuffer != nil {
-		a.logBuffer.Clear()
-	}
+	a.logWriter().Clear()
 	a.appendLog("[action] Logs cleared")
 	return nil
 }

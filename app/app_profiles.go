@@ -333,7 +333,7 @@ func (a *App) SwitchProfile(name string) error {
 	// Preserve edits made while the outgoing profile was active.
 	if active != "" {
 		if err := a.snapshotLiveInto(profileDir(active)); err != nil {
-			a.appendLog("[profiles] warning: failed to snapshot outgoing profile: " + err.Error())
+			return fmt.Errorf("snapshot outgoing profile: %w", err)
 		}
 	}
 

@@ -195,7 +195,7 @@ function Get-NormalizedType {
 $currentPrincipal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-if (-not $isAdmin) {
+if (-not $isAdmin -and -not $DryRun) {
     Write-Host "Requesting Administrator privileges..." -ForegroundColor Yellow
     $params = @()
     if ($Build)       { $params += "-Build";       $params += $Build }
@@ -217,7 +217,10 @@ if (-not $isAdmin) {
     if ($AndroidBuildType) { $params += "-AndroidBuildType"; $params += $AndroidBuildType }
     if ($AndroidDebugAbi)  { $params += "-AndroidDebugAbi";  $params += $AndroidDebugAbi }
     if ($AndroidBundle)    { $params += "-AndroidBundle" }
-    $paramStr = $params -join ' '
+    $quoted = foreach ($p in $params) {
+        if ($p -match '[\s"]') { '"' + ($p -replace '"', '\"') + '"' } else { $p }
+    }
+    $paramStr = $quoted -join ' '
     Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" $paramStr"
     exit
 } else {
@@ -255,13 +258,6 @@ if (-not $env:GOPROXY) {
     $env:GOPROXY = 'https://goproxy.cn,https://proxy.golang.org,direct'
 }
 Write-Host "[build] GOPROXY=$env:GOPROXY"
-
-# Kill any running snishaper instances before build
-Get-Process -Name "snishaper" -ErrorAction SilentlyContinue | ForEach-Object {
-    Write-Host "[build] Killing snishaper process (PID: $($_.Id))..." -ForegroundColor Yellow
-    $_ | Stop-Process -Force
-}
-Start-Sleep -Milliseconds 500
 
 # ---------------------------------------------------------------------------
 # i18n messages (EN / CN / RU)
@@ -862,6 +858,13 @@ if ($DryRun) {
     exit 0
 }
 
+# Kill any running snishaper instances before build
+Get-Process -Name "snishaper" -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "[build] Killing snishaper process (PID: $($_.Id))..." -ForegroundColor Yellow
+    $_ | Stop-Process -Force
+}
+Start-Sleep -Milliseconds 500
+
 # ---------------------------------------------------------------------------
 # Frontend build (shared by every GUI target)
 # ---------------------------------------------------------------------------
@@ -1018,7 +1021,7 @@ function Invoke-WslLinuxGui {
         return $false
     }
 
-    $shArgs = @("--ci", "--platform", "linux", "--arch", $Target.Arch, "--type", "gui")
+    $shArgs = @("--silent", "--cross", "--platform", "linux", "--arch", $Target.Arch, "--type", "gui")
     if ($Gtk3) { $shArgs += "--gtk3" }
     if ($InstallDeps) { $shArgs += "--install-deps" }
     if (-not $BuildFrontend) { $shArgs += @("--build", "linux,gui,backend") }
@@ -1102,13 +1105,18 @@ function Invoke-AndroidBuild {
             }
             $env:CGO_ENABLED = "1"
             $env:GOFLAGS = "-mod=mod"
+            $mobileVersion = if ($env:SNISHAPER_ANDROID_VERSION) { $env:SNISHAPER_ANDROID_VERSION } else { $buildVersion }
+            $mobileChannel = if ($env:SNISHAPER_ANDROID_CHANNEL) { $env:SNISHAPER_ANDROID_CHANNEL } else { $relChannel }
+            $mobileLdflags = "-s -w"
+            if ($mobileVersion) { $mobileLdflags += " -X snishaper/gomobile/mobile.engineVersion=$mobileVersion" }
+            if ($mobileChannel) { $mobileLdflags += " -X snishaper/gomobile/mobile.releaseChannel=$mobileChannel" }
             & gomobile bind `
                 "-target=android/arm64,android/arm,android/amd64" `
                 "-androidapi=24" `
                 "-tags=with_gvisor" `
                 "-javapkg=com.snishaper.core" `
                 "-trimpath" `
-                "-ldflags=-s -w" `
+                "-ldflags=$mobileLdflags" `
                 "-o=$aarPath" `
                 "./mobile"
             if ($LASTEXITCODE -ne 0) { throw "gomobile bind failed with exit code $LASTEXITCODE" }
@@ -1285,7 +1293,7 @@ function Invoke-BuildTarget {
                 $env:GOARCH = $Target.GoArch
                 $env:CGO_ENABLED = "0"
                 if ($Wails) {
-                    wails build -platform "$($Target.GoOs)/$($Target.GoArch)" -o $out
+                    wails build -platform "$($Target.GoOs)/$($Target.GoArch)" -ldflags "$ldflags" -o $out
                     $rc = $LASTEXITCODE
                 } else {
                     go build -tags "with_gvisor" -ldflags="$ldflags" -o $out .

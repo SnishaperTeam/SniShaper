@@ -6,7 +6,14 @@ import (
 
 	"github.com/SnishaperTeam/snishaper-core/subscription"
 	"snishaper/common"
+	"snishaper/core"
 )
+
+// reloadCoreSubscriptions pushes subscription state to the core process, whose
+// file watcher covers only the rules file (same as app.syncSubscriptionToCore).
+func reloadCoreSubscriptions() {
+	core.NewCoreClient().ReloadIfRunning()
+}
 
 // subscriptionStore opens the same store the app and core use, so CLI changes
 // take effect without a separate import step.
@@ -144,6 +151,7 @@ func subscriptionAdd(args []string, out cmdOut) int {
 		return 1
 	}
 
+	reloadCoreSubscriptions()
 	out("导入成功: " + entry.Name)
 	out("  节点数: " + fmt.Sprint(entry.NodeCount))
 	out("  代理组: " + fmt.Sprint(entry.RuleCount))
@@ -168,6 +176,7 @@ func subscriptionDelete(args []string, out cmdOut) int {
 		out("删除失败: " + err.Error())
 		return 1
 	}
+	reloadCoreSubscriptions()
 	out("已删除订阅，当前激活: " + store.ActiveID())
 	return 0
 }
@@ -204,6 +213,7 @@ func subscriptionUpdate(args []string, out cmdOut) int {
 		out("更新失败: " + err.Error())
 		return 1
 	}
+	reloadCoreSubscriptions()
 	out("更新成功: " + entry.Name + "  " + fmt.Sprint(entry.NodeCount) + " 节点")
 	out("  " + formatQuota(entry.UserInfo))
 	return 0
@@ -226,6 +236,7 @@ func subscriptionUse(args []string, out cmdOut) int {
 		return 1
 	}
 
+	reloadCoreSubscriptions()
 	entry := store.Get(id)
 	out("已启用: " + entry.Name)
 	if !entry.Builtin && len(entry.Groups) > 0 {
@@ -354,8 +365,9 @@ func subscriptionSelect(args []string, out cmdOut) int {
 		out("选择失败: " + err.Error())
 		return 1
 	}
+	reloadCoreSubscriptions()
 	out(fmt.Sprintf("组 %s 已切换到 %s", group, node))
-	out("提示: 重新启动服务后生效: snishaper stop && snishaper start")
+	out("已通知运行中的服务重载配置")
 	return 0
 }
 

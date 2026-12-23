@@ -902,13 +902,22 @@ build_android() {
                 exit 1
                 ;;
         esac
+        _mobile_ldflags='-s -w'
+        _mobile_version="${SNISHAPER_ANDROID_VERSION:-$MANIFEST_VERSION}"
+        _mobile_channel="${SNISHAPER_ANDROID_CHANNEL:-$MANIFEST_CHANNEL}"
+        if [ -n "$_mobile_version" ]; then
+            _mobile_ldflags="$_mobile_ldflags -X snishaper/gomobile/mobile.engineVersion=$_mobile_version"
+        fi
+        if [ -n "$_mobile_channel" ]; then
+            _mobile_ldflags="$_mobile_ldflags -X snishaper/gomobile/mobile.releaseChannel=$_mobile_channel"
+        fi
         gomobile bind \
             -target=android/arm64,android/arm,android/amd64 \
             -androidapi=24 \
             -tags=with_gvisor \
             -javapkg=com.snishaper.core \
             -trimpath \
-            -ldflags='-s -w' \
+            -ldflags="$_mobile_ldflags" \
             -o="../$_aar" \
             ./mobile
     ) || { warn "[BUILD] FAILED: android gomobile AAR"; return 1; }
@@ -1107,7 +1116,7 @@ build_target() {
     else
         if [ "$WAILS_MODE" = "1" ]; then
             GOOS="$_goos" GOARCH="$_goarch" CGO_ENABLED="$_cgo" \
-                wails build -platform "$_goos/$_goarch" -o "$_out"
+                wails build -platform "$_goos/$_goarch" -ldflags "$_ldflags" -o "$_out"
             _rc=$?
         else
             env GOOS="$_goos" GOARCH="$_goarch" CGO_ENABLED="$_cgo" $_cc_args \

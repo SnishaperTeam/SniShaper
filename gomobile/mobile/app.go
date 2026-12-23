@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,17 +20,30 @@ import (
 	"github.com/SnishaperTeam/snishaper-core/singtun"
 )
 
-const (
-	// engineVersion is shown on the About / Settings pages. The release
-	// workflow's bot commits bumps here (see .github/workflows/release.yml).
-	engineVersion = "1.31.0"
-	// releaseChannel is the distribution channel shown on the About page
-	// (stable | alpha | beta | rc). The release bot commits it together with
-	// the version bump; "release" dispatches are written as "stable".
+// Version and channel are injected by gomobile bind -ldflags at build time.
+var (
+	engineVersion  = "1.31.0"
 	releaseChannel = "alpha"
-	// coreVersion is the pinned snishaper-core release (see go.mod).
-	coreVersion = "v0.8.14"
+)
 
+// coreVersion returns the snishaper-core version actually linked into the AAR.
+func coreVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, dep := range info.Deps {
+			if dep.Path == "github.com/SnishaperTeam/snishaper-core" {
+				if dep.Replace != nil && dep.Replace.Version != "" {
+					return dep.Replace.Version
+				}
+				if dep.Version != "" {
+					return dep.Version
+				}
+			}
+		}
+	}
+	return "v0.9.18" // matches gomobile/go.mod
+}
+
+const (
 	proxyModeRule        = ""
 	proxyModeTransparent = "transparent"
 
@@ -179,7 +193,7 @@ func (a *App) Start() (err error) {
 	a.lastErr = ""
 	a.mu.Unlock()
 
-	a.dispatchLog(fmt.Sprintf("[engine] started (core %s, %d site groups, %d dns nodes)", coreVersion, len(rm.GetSiteGroups()), len(rm.GetDNSNodes())))
+	a.dispatchLog(fmt.Sprintf("[engine] started (core %s, %d site groups, %d dns nodes)", coreVersion(), len(rm.GetSiteGroups()), len(rm.GetDNSNodes())))
 	// Warm the IPv6 egress cache in the background so the first bridge
 	// GetIPv6Available does not block on the ~2s probe.
 	go a.refreshIPv6()
@@ -552,7 +566,7 @@ func (a *App) GetBuildInfoJSON() (out string) {
 	return marshalJSON(buildInfoPayload{
 		Version:     engineVersion,
 		Channel:     releaseChannel,
-		CoreVersion: coreVersion,
+		CoreVersion: coreVersion(),
 		GoVersion:   runtime.Version(),
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 	})

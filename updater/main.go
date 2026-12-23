@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 var (
@@ -171,14 +173,15 @@ func maybeRelocate(o options, cfg Config, cfgPath, baseDir string, l *Logger) (b
 	}
 	// 克隆进程必须带上 -package/-sha256：run() 在缺少二者时直接退出，
 	// 且状态文件里不保存它们。
-	params := `--resume "` + statePath + `"`
+	params := []string{"-resume", windows.EscapeArg(statePath)}
 	if o.packagePath != "" {
-		params += ` -package "` + o.packagePath + `"`
+		params = append(params, "-package", windows.EscapeArg(o.packagePath))
 	}
 	if o.sha256 != "" {
-		params += ` -sha256 "` + o.sha256 + `"`
+		params = append(params, "-sha256", windows.EscapeArg(o.sha256))
 	}
-	if _, err := shellExecute("open", clone, params, stage, false); err != nil {
+	paramStr := strings.Join(params, " ")
+	if _, err := shellExecute("open", clone, paramStr, stage, false); err != nil {
 		return false, err
 	}
 	l.Logf("relocated updater to %s to avoid locking the install directory", clone)

@@ -134,6 +134,12 @@ func (a *App) logWriter() *common.RingLogWriter {
 	return a.logBuffer
 }
 
+func (a *App) hasLogFile() bool {
+	a.logFileMu.Lock()
+	defer a.logFileMu.Unlock()
+	return a.logFile != nil
+}
+
 func (a *App) setupFileLogger() {
 	_ = a.logWriter()
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
@@ -227,7 +233,7 @@ func (a *App) startLogFileMirror() {
 				return
 			case <-ticker.C:
 			}
-			if a.core == nil || a.logFile == nil {
+			if a.core == nil || !a.hasLogFile() {
 				continue
 			}
 			logs := strings.TrimSpace(a.core.GetRecentLogs(200))

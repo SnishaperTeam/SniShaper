@@ -305,12 +305,12 @@ const Logs: React.FC = () => {
 		/>
       </Box>
 
-      <Box ref={scrollRef} onScroll={handleScroll} sx={{
+      <Box sx={{
         flex: 1, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: '16px 16px 0 0',
         borderBottom: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative',
         boxShadow: 'inset 0 2px 4px 0 rgba(0,0,0,0.05)',
       }}>
-        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+        <Box ref={scrollRef} onScroll={handleScroll} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
           {!captureEnabled ? (
             <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', opacity: 0.6, px: 4, textAlign: 'center' }}>
               <Antenna size={42} strokeWidth={1.5} aria-hidden />

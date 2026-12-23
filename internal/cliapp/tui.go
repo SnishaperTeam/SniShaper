@@ -320,8 +320,58 @@ func (t *tuiApp) catalogModal() tview.Primitive {
 		AddItem(nil, 0, 1, false)
 }
 
+// splitCommandArgs tokenizes a TUI command line the way a shell does, so
+// quoted JSON values with spaces reach decodeJSONArg intact.
+func splitCommandArgs(line string) []string {
+	var args []string
+	var cur strings.Builder
+	inToken := false
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if quote != 0 {
+			if quote == '"' && c == '\\' && i+1 < len(line) {
+				i++
+				cur.WriteByte(line[i])
+				continue
+			}
+			if c == quote {
+				quote = 0
+				continue
+			}
+			cur.WriteByte(c)
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			inToken = true
+			continue
+		}
+		if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+			if inToken {
+				args = append(args, cur.String())
+				cur.Reset()
+				inToken = false
+			}
+			continue
+		}
+		if c == '\\' && i+1 < len(line) {
+			i++
+			cur.WriteByte(line[i])
+			inToken = true
+			continue
+		}
+		cur.WriteByte(c)
+		inToken = true
+	}
+	if inToken {
+		args = append(args, cur.String())
+	}
+	return args
+}
+
 func (t *tuiApp) execCommand(cmdline string) {
-	fields := strings.Fields(cmdline)
+	fields := splitCommandArgs(cmdline)
 	if len(fields) == 0 {
 		return
 	}

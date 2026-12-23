@@ -273,7 +273,10 @@ const AppRoutes: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: a
 };
 
 const AppContent: React.FC<{ settingsCache: SettingsCache, updateSettingsCache: any, themeId: string, onThemeChange: (id: string) => void, showTutorial: boolean, onTutorialFinish: () => void }> = ({ settingsCache, updateSettingsCache, themeId, onThemeChange, showTutorial, onTutorialFinish }) => {
-  const { t } = useTranslation();
+  const { t, setLanguage } = useTranslation();
+  useEffect(() => {
+    if (settingsCache.language) setLanguage(settingsCache.language as any);
+  }, [settingsCache.language, setLanguage]);
   const [glowPos, setGlowPos] = useState({ x: 0.5, y: 0.3 });
   const glowRef = useRef<HTMLDivElement>(null);
 

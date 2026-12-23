@@ -216,6 +216,13 @@ func installAutoStartService(command string) error {
 	// autostart flags are plain unquoted tokens, so Fields is exact here.
 	hostArgs := append([]string{serviceHostLaunchFlag}, strings.Fields(args)...)
 
+	if err := isTrustedServicePath(exe); err != nil {
+		return err
+	}
+	if err := isTrustedServicePath(filepath.Dir(exe)); err != nil {
+		return err
+	}
+
 	m, err := mgr.Connect()
 	if err != nil {
 		return fmt.Errorf("connect service manager: %w", err)
@@ -250,6 +257,52 @@ func installAutoStartService(command string) error {
 }
 
 // removeAutoStartService unregisters the helper service; missing is success.
+// isTrustedServicePath rejects paths that a non-admin user can replace, so a
+// LocalSystem service host can never be pointed at attacker-controlled code.
+func isTrustedServicePath(path string) error {
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return fmt.Errorf("inspect service path ACL %s: %w", path, err)
+	}
+	if sd == nil {
+		return fmt.Errorf("refusing to register service: %s has no security descriptor", path)
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return fmt.Errorf("read owner of %s: %w", path, err)
+	}
+	if !owner.IsWellKnown(windows.WinBuiltinAdministratorsSid) && !owner.IsWellKnown(windows.WinLocalSystemSid) {
+		return fmt.Errorf("refusing to register service: %s is owned by %s, expected Administrators or SYSTEM", path, owner.String())
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return fmt.Errorf("read DACL of %s: %w", path, err)
+	}
+	if dacl == nil {
+		return fmt.Errorf("refusing to register service: %s has no DACL", path)
+	}
+	const fileDeleteChild = 0x00000040 // FILE_DELETE_CHILD is not exposed by x/sys/windows
+	const writeBits = windows.GENERIC_WRITE | windows.WRITE_DAC | windows.WRITE_OWNER |
+		windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | windows.FILE_WRITE_EA |
+		windows.FILE_WRITE_ATTRIBUTES | windows.DELETE | fileDeleteChild
+	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, i, &ace); err != nil {
+			return fmt.Errorf("read ACE %d of %s: %w", i, path, err)
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Mask&writeBits == 0 {
+			continue
+		}
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		if sid.IsWellKnown(windows.WinBuiltinAdministratorsSid) || sid.IsWellKnown(windows.WinLocalSystemSid) {
+			continue
+		}
+		return fmt.Errorf("refusing to register service: %s is writable by %s", path, sid.String())
+	}
+	return nil
+}
+
 func removeAutoStartService() error {
 	m, err := mgr.Connect()
 	if err != nil {

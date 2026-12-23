@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -64,11 +66,12 @@ func portableUpdaterInDir(dir string) string {
 }
 
 func updaterArgs(configPath, packagePath, sha256 string) string {
-	args := fmt.Sprintf(`-package "%s" -sha256 "%s"`, packagePath, sha256)
+	args := []string{}
 	if configPath != "" {
-		args = fmt.Sprintf(`-config "%s" %s`, configPath, args)
+		args = append(args, "-config", windows.EscapeArg(configPath))
 	}
-	return args
+	args = append(args, "-package", windows.EscapeArg(packagePath), "-sha256", windows.EscapeArg(sha256))
+	return strings.Join(args, " ")
 }
 
 func (a *App) launchPortableUpdater(exe, packagePath, sha256 string) error {
