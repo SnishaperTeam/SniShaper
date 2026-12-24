@@ -8,7 +8,7 @@ require (
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/miekg/dns v1.1.74
 	github.com/rivo/tview v0.42.0
-	github.com/wailsapp/wails/v3 v3.1.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/sys v0.51.0
 )
 
@@ -83,8 +83,8 @@ require (
 	github.com/metacubex/quic-go v0.61.1-0.20260727080200-2548683b76f4 // indirect
 	github.com/metacubex/randv2 v0.2.0 // indirect
 	github.com/metacubex/restls-client-go v0.1.9 // indirect
-	github.com/metacubex/sing v0.5.10 // indirect
-	github.com/metacubex/sing-mux v0.3.12 // indirect
+	github.com/metacubex/sing v0.5.11 // indirect
+	github.com/metacubex/sing-mux v0.3.14 // indirect
 	github.com/metacubex/sing-quic v0.0.0-20260904234848-1c242664697a // indirect
 	github.com/metacubex/sing-shadowsocks v0.2.14 // indirect
 	github.com/metacubex/sing-shadowsocks2 v0.2.8 // indirect
