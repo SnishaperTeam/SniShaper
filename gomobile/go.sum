@@ -4,8 +4,8 @@ github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp
 github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
 github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
 github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
-github.com/SnishaperTeam/snishaper-core v0.9.20 h1:97vatNVIjTBzO7xfbFkn30eZaMmIZJ+pG/26E+TU5jY=
-github.com/SnishaperTeam/snishaper-core v0.9.20/go.mod h1:pZRp/TAp63MU6G/91lhopQ5/CicHokOnaSeHV3NaASU=
+github.com/SnishaperTeam/snishaper-core v0.9.21 h1:IRrFoaZHvVayglYahcj6dnhRfc/+4YZ95J9ErkQlqhg=
+github.com/SnishaperTeam/snishaper-core v0.9.21/go.mod h1:pZRp/TAp63MU6G/91lhopQ5/CicHokOnaSeHV3NaASU=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 h1:cDVUiFo+npB0ZASqnw4q90ylaVAbnYyx0JYqK4YcGok=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344/go.mod h1:9pIqrY6SXNL8vjRQE5Hd/OL5GyK/9MrGUWs87z/eFfk=
 github.com/akutz/memconn v0.1.0 h1:NawI0TORU4hcOMsMr11g7vwlCdkYeLKXBcxWu2W/P8A=
@@ -145,10 +145,10 @@ github.com/metacubex/randv2 v0.2.0 h1:uP38uBvV2SxYfLj53kuvAjbND4RUDfFJjwr4UigMiL
 github.com/metacubex/randv2 v0.2.0/go.mod h1:kFi2SzrQ5WuneuoLLCMkABtiBu6VRrMrWFqSPyj2cxY=
 github.com/metacubex/restls-client-go v0.1.9 h1:QmLKwVFuAjB6rL9lQNKj8CuwHqGMJjV36oskeBPEtVs=
 github.com/metacubex/restls-client-go v0.1.9/go.mod h1:BN/U52vPw7j8VTSh2vleD/MnmVKCov84mS5VcjVHH4g=
-github.com/metacubex/sing v0.5.10 h1:HffmOUShYIeWA1eisjAjErUGJDJruz63ycjw0aqbfqk=
-github.com/metacubex/sing v0.5.10/go.mod h1:ynXUNwUt4dfOFO805EWzw3ORmNWXoexziwn5XYCfsq8=
-github.com/metacubex/sing-mux v0.3.12 h1:80jrJsGgRW7ZHpJCRpwJhG3yzT5muEHIWjaOsDJZ2wE=
-github.com/metacubex/sing-mux v0.3.12/go.mod h1:8bT7ZKT3clRrJjYc/x5CRYibC1TX/bK73a3r3+2E+Fc=
+github.com/metacubex/sing v0.5.11 h1:V+vCoZprTG1nUN++2g+ES2nJz3SjsQWmhiOkxkqwoik=
+github.com/metacubex/sing v0.5.11/go.mod h1:ynXUNwUt4dfOFO805EWzw3ORmNWXoexziwn5XYCfsq8=
+github.com/metacubex/sing-mux v0.3.14 h1:9zVoa7TtpwUwi5Jm5f4hYpXSWP2au+om/nb9Z047TJs=
+github.com/metacubex/sing-mux v0.3.14/go.mod h1:OYdsZbnQ/ctb7t1Q7+Cx40gZGZ8Ij2ZoHeQO6oJV7SA=
 github.com/metacubex/sing-quic v0.0.0-20260904234848-1c242664697a h1:qZzQwtWDrPU1LXoMow0/iLHY3mb7uauS/mho8hYcenE=
 github.com/metacubex/sing-quic v0.0.0-20260904234848-1c242664697a/go.mod h1:6ayFGfzzBE85csgQkM3gf4neFq6s0losHlPRSxY+nuk=
 github.com/metacubex/sing-shadowsocks v0.2.14 h1:P9HUtAPRVa24sB0dHwwTUkaEu5V0A8FGXJ35zdNAbN4=
