@@ -113,6 +113,14 @@ cd frontend && npm test          # Vitest：工具函数与 Dashboard 代理启�
 - 占位符：`t('k', {...})` 的参数名必须与三种语言中的 `{param}` 完全一致（`{ ms }` 这类简写也算参数）；zh / en / ru 的 key 树结构必须完全一致
 - 覆盖范围：aria-label / placeholder / title / toast / button 文案必须走 `t()`；新增 UI 文案必须在同一次提交中补齐 zh / en / ru 三份 JSON
 
+### WebView 与 headless TUI 同步（强制）
+
+- **更新前端必须同时更新 TUI 前端**：修改 `frontend/src/pages/*.tsx`、`frontend/src/components/Sidebar.tsx` 或 `frontend/src/i18n/locales/*.json` 时，必须在**同一次提交**中同步修改 `internal/cliapp/pages/*.go` 对应页面（一个 TSX 对应一个 Go 文件，页序与 `Sidebar.tsx` 一致，由 `pages.All()` 注册），并同步 `internal/cliapp/i18n/locales/*.json`（与前端三个文件逐字节一致）
+- 布局与交互按 TSX 对齐：新增/变更的控件、设置项、逐项操作、卡片分区在 TUI 中必须有等价可操作入口；逐项列表用可聚焦 `*tview.List` / `*tview.Table` 并放入 `Page.Focus`，上下键原生导航、Enter 直接编辑，动作栏按钮直接作用于高亮行；文本输入走 `h.ShowForm`，下拉/选项走 `h.ShowPicker`，外链走 `h.OpenURL`，禁止把逐项操作藏进多级隐藏 picker
+- 文案与配色约束：所有标签走 `h.T(key, params...)`，禁止硬编码 UI 文案；颜色只用当前主题调色板方法（`AccentBold()` / `AccentTag()` / `Bold()` / `MutedTag()` / `WarnTag()` / `OKTag()` / `BadTag()`）并闭合 `[-:-:-]`，禁止 `[white]` / `[aqua]` / `[gray]` / `[yellow]` / `[green]` / `[red]` 等写死颜色和 Emoji、`→ ↓ ↑ · • © …` 等装饰符号
+- `Refresh` 在后台 goroutine 只读数据并返回 `pages.State`，所有 tview 控件写入在 `State.Apply`（UI 线程）并去重防闪烁；共享状态加 mutex；`Host.Refresh()` 必须异步
+- 同步验证：`go build -tags with_gvisor ./...`、`go vet ./internal/cliapp/...`、`go test -count=1 ./internal/cliapp/...`、`go test -race ./internal/cliapp/...`；并用 `tcell.SimulationScreen` 渲染 11 页 × 3 语言 × 深浅主题检查浅色低对比文字。可用 `Ctrl+D` 调试面板或 `SNISHAPER_TUI_CONTROL` 回环控制通道（`POST /mcp`）实测可操控元素
+
 ## 6. 安全与环境
 
 - **MSIX 签名**：发布流水线从 `MSIX_PFX_BASE64` secret 恢复 pfx（密码 `MSIX_PFX_PASSWORD`）；缺失时每次构建生成临时证书。本地可能存在未跟踪的 `devcert.pfx` 用于开发签名。发布包**只**附带公开的 `devcert.cer`，绝不附带 pfx 或其密码
@@ -129,6 +137,7 @@ cd frontend && npm test          # Vitest：工具函数与 Dashboard 代理启�
 | `app_system.go`、`app_api.go` | 代理启动/停止 + 系统代理开关                                           |
 | `rules/config.json`           | 站点分组正确、MITM / ECH 模式正确                                      |
 | 前端事件处理                  | `app:state` / `app:state_changed` 事件                                 |
+| `frontend/src/pages/*.tsx`、`Sidebar.tsx`、`locales/*.json` | 同一次提交同步 `internal/cliapp/pages/*.go` 与 `internal/cliapp/i18n/locales/*.json`；TUI 构建/vet/test/race 与 11 页 × 3 语言 × 深浅主题渲染全通过 |
 | 核心客户端                    | TUN 就绪 + `wintun.dll` 存在                                           |
 | i18n key / 文案               | `tsc --noEmit` 通过；zh / en / ru key 树一致（无缺失、无占位符不匹配） |
 | 任意 Go 改动                  | `go build -tags with_gvisor ./...` 通过                                |

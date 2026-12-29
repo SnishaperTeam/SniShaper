@@ -922,6 +922,8 @@
     "contributors": "贡献者",
     "maintainers": "维护者",
     "website": "官方网站",
+    "github": "GitHub",
+    "copyleft": "Copyleft 2025-2026 SniShaper 团队与 JetCPP 团队。",
     "description": "SniShaper 是一款强大的网络工具，用于处理 SNI 和 ECH 配置，提供安全的网络连接。",
     "features": "核心特性",
     "feature_ech": "ECH 加密支持",

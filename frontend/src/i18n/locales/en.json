@@ -922,6 +922,8 @@
     "contributors": "Contributors",
     "maintainers": "Maintainers",
     "website": "Official Website",
+    "github": "GitHub",
+    "copyleft": "Copyleft 2025-2026 SniShaper Team and JetCPP Team.",
     "description": "SniShaper is a powerful networking tool for handling SNI and ECH configurations, providing secure network connections.",
     "features": "Core Features",
     "feature_ech": "ECH Encryption",

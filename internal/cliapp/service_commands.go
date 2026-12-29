@@ -241,7 +241,7 @@ func opEvolution(args []string, out cmdOut) int {
 			out("启动进化测试失败: " + err.Error())
 			return 1
 		}
-		out(fmt.Sprintf("进化测试已启动，共 %d 个域名；测试在本次进程内运行，等待结束…", len(domains)))
+		out(fmt.Sprintf("进化测试已启动，共 %d 个域名；测试在本次进程内运行，等待结束", len(domains)))
 		return waitEvolution(a, out)
 	case "stop":
 		if err := a.StopEvolutionTest(); err != nil {

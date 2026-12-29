@@ -56,12 +56,12 @@ func IsCLICommand(args []string) bool {
 }
 
 // Run executes the CLI dispatch. It backs both the standalone CLI build and
-// the desktop binary's bundled CLI mode. headless selects the no-console
-// defaults: without a terminal the interactive TUI cannot run, so the
-// command help is printed and the process exits 0 instead — this is what an
-// automated launcher (winget's post-install executable validation) sees when
-// it starts the desktop binary in a headless session.
+// the desktop binary's bundled CLI mode. Interactive TUI startup does not
+// check for a desktop session: it always runs when no command is given or
+// when the "tui" verb is requested. The headless parameter is kept for call
+// site compatibility and no longer gates the TUI.
 func Run(args []string, headless bool) int {
+	_ = headless
 	if app.HasLaunchArg("--core") {
 		if err := core.RunCoreMain(); err != nil {
 			log.Fatal(err)
@@ -83,11 +83,6 @@ func Run(args []string, headless bool) int {
 	args = filtered
 
 	if len(args) == 0 {
-		if headless {
-			out := func(s string) { fmt.Println(s) }
-			printHelpText(out)
-			return 0
-		}
 		runTUI()
 		return 0
 	}
@@ -103,10 +98,6 @@ func Run(args []string, headless bool) int {
 	// must not be able to reach them through the shared dispatcher.
 	switch args[0] {
 	case "tui":
-		if headless {
-			fmt.Fprintln(os.Stderr, "TUI 需要交互终端; 当前无桌面会话")
-			return 1
-		}
 		runTUI()
 		return 0
 	case "start":
@@ -237,6 +228,7 @@ func runTUI() {
 	t := newTUI(a)
 	if err := t.run(); err != nil {
 		fmt.Fprintln(os.Stderr, "TUI error:", err)
+		a.QuitApp()
 		os.Exit(1)
 	}
 	a.QuitApp()
