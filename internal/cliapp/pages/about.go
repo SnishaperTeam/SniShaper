@@ -111,12 +111,6 @@ func (m *aboutModel) isChecking() bool {
 	return m.checking
 }
 
-func (m *aboutModel) downloadingName() string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.downloading
-}
-
 // takeRestartPrompt consumes the automatic restart modal once so dismissing
 // it never makes it reappear.
 func (m *aboutModel) takeRestartPrompt() bool {
@@ -636,7 +630,7 @@ func About(host Host) *Page {
 				if err != nil {
 					return
 				}
-				defer resp.Body.Close()
+				defer func() { _ = resp.Body.Close() }()
 				if resp.StatusCode != http.StatusOK {
 					return
 				}
@@ -716,7 +710,6 @@ func About(host Host) *Page {
 		var assetRows []ListRow
 		if showAssets {
 			for _, asset := range v.result.Assets {
-				asset := asset
 				busy := v.downloading == asset.Name
 				stateText := h.T("about.download")
 				if busy {
@@ -735,7 +728,6 @@ func About(host Host) *Page {
 
 		communityRows := make([]ListRow, 0, len(community))
 		for _, c := range community {
-			c := c
 			communityRows = append(communityRows, ListRow{
 				Main:      Esc(h.T(c.titleKey)),
 				Secondary: Esc(h.T(c.descKey)) + " | " + Esc(h.T(c.actionKey)),

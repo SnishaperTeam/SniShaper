@@ -168,7 +168,6 @@ func (s *dnsState) runTests(h Host, ids []string) {
 	h.Refresh()
 	sem := make(chan struct{}, dnsMaxConcurrentTests)
 	for _, id := range pending {
-		id := id
 		go func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
@@ -778,7 +777,6 @@ func showDNSNodeSettingsPicker(h Host, st *dnsState, draft *dnsNodeDraft) {
 		{h.T("evolution.methods.quic"), &draft.node.QUIC},
 	}
 	for _, tg := range generalToggles {
-		tg := tg
 		hint := h.T("common.off")
 		if *tg.target {
 			hint = h.T("common.on")
@@ -794,7 +792,6 @@ func showDNSNodeSettingsPicker(h Host, st *dnsState, draft *dnsNodeDraft) {
 	}
 	verifyGroup := h.T("dns.verify_mode") + ": " + dnsCertModeLabel(h, draft.node.CertVerify.Mode)
 	for i, m := range dnsCertVerifyModes {
-		m := m
 		opt := Option{
 			Label: h.T(m.labelKey),
 			Hint:  h.T(m.descKey),

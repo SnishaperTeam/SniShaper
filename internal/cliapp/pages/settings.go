@@ -266,12 +266,6 @@ func (s *settingsPageState) setHighlightedLog(i int) {
 	s.mu.Unlock()
 }
 
-func (s *settingsPageState) currentPoolName() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.selectedPool
-}
-
 func (s *settingsPageState) listSyncing() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -654,7 +648,6 @@ func Settings(host Host) *Page {
 
 	tabActions := make([]Action, 0, len(settingsTabKeys))
 	for i, key := range settingsTabKeys {
-		i := i
 		tabActions = append(tabActions, Action{
 			Label: label(host, key),
 			Width: 16,
@@ -858,7 +851,6 @@ func Settings(host Host) *Page {
 		fieldRows := make([]ListRow, 0, len(fieldDefs))
 		fieldActions := make([]func(Host), 0, len(fieldDefs))
 		for _, def := range fieldDefs {
-			def := def
 			if def.visible != nil && !def.visible(a) {
 				continue
 			}
@@ -1725,7 +1717,6 @@ func openSettingsAppearancePicker(h Host, st *settingsPageState) {
 	cur := h.App().GetAppearanceMode()
 	options := make([]Option, 0, len(settingsAppearanceModes))
 	for _, m := range settingsAppearanceModes {
-		m := m
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, m),
 			Selected: cur == m.value,
@@ -1743,7 +1734,6 @@ func openSettingsThemePicker(h Host, st *settingsPageState) {
 	cur := h.App().GetTheme()
 	options := make([]Option, 0, len(settingsThemes))
 	for _, th := range settingsThemes {
-		th := th
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, th),
 			Selected: cur == th.value,
@@ -1761,7 +1751,6 @@ func openSettingsDefaultPagePicker(h Host, st *settingsPageState) {
 	cur, _ := st.prefs("", "")
 	options := make([]Option, 0, len(settingsDefaultPages))
 	for _, opt := range settingsDefaultPages {
-		opt := opt
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, opt),
 			Hint:     opt.value,
@@ -1779,7 +1768,6 @@ func openSettingsRulesGroupPicker(h Host, st *settingsPageState) {
 	_, cur := st.prefs("", "")
 	options := make([]Option, 0, len(settingsRulesGroups))
 	for _, opt := range settingsRulesGroups {
-		opt := opt
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, opt),
 			Selected: cur == opt.value,
@@ -1796,7 +1784,6 @@ func openSettingsChannelPicker(h Host, st *settingsPageState) {
 	cur := h.App().GetUpdateChannel()
 	options := make([]Option, 0, len(settingsChannels))
 	for _, ch := range settingsChannels {
-		ch := ch
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, ch),
 			Hint:     settingsOptionHint(h, ch),
@@ -1815,7 +1802,6 @@ func openSettingsDownloadSourcePicker(h Host, st *settingsPageState) {
 	cur := h.App().GetDownloadSource()
 	options := make([]Option, 0, len(settingsDownloadSources))
 	for _, src := range settingsDownloadSources {
-		src := src
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, src),
 			Selected: cur == src.value,
@@ -2272,7 +2258,6 @@ func openSettingsStackPicker(h Host, st *settingsPageState) {
 	cur := h.App().GetTUNConfig().Stack
 	options := make([]Option, 0, len(settingsTUNStacks))
 	for _, s := range settingsTUNStacks {
-		s := s
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, s),
 			Selected: cur == s.value,
@@ -2330,7 +2315,6 @@ func openSettingsAutoStartMethodPicker(h Host, st *settingsPageState) {
 	cur := h.App().GetAutoStartMethod()
 	options := make([]Option, 0, len(settingsAutoStartMethods))
 	for _, m := range settingsAutoStartMethods {
-		m := m
 		options = append(options, Option{
 			Label:    settingsOptionLabel(h, m),
 			Hint:     settingsOptionHint(h, m),
@@ -2372,10 +2356,6 @@ type settingsBodyWriter struct {
 
 func (w *settingsBodyWriter) section(key string) {
 	fmt.Fprintf(&w.b, "%s%s[-:-:-]\n", w.pal.AccentBold(), Esc(settingsCleanText(w.h.T(key))))
-}
-
-func (w *settingsBodyWriter) row(titleKey, value string) {
-	fmt.Fprintf(&w.b, "  %s%s[-:-:-]  %s\n", w.pal.Bold(), Esc(settingsCleanText(w.h.T(titleKey))), value)
 }
 
 func (w *settingsBodyWriter) kv(label, value string) {

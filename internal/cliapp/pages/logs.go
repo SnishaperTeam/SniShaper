@@ -38,11 +38,7 @@ func logFormatBytes(n int64) string {
 
 // Logs mirrors frontend/src/pages/Logs.tsx. Refresh reads the core log
 // snapshot and builds a State; all widget writes happen in State.Apply.
-func Logs(host Host, logView *tview.TextView) *Page {
-	if logView == nil {
-		logView = tview.NewTextView().SetDynamicColors(false).SetScrollable(true).SetWrap(true)
-	}
-
+func Logs(host Host, _ *tview.TextView) *Page {
 	var (
 		mu                  sync.Mutex
 		paused              bool

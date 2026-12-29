@@ -175,7 +175,6 @@ func NewActionBar(host Host, actions []Action) (*tview.Flex, []*tview.Button) {
 	bar.AddItem(nil, 1, 0, false)
 	buttons := make([]*tview.Button, 0, len(actions))
 	for _, act := range actions {
-		act := act
 		b := tview.NewButton(act.Label)
 		b.SetSelectedFunc(func() {
 			if act.Run != nil && host != nil {

@@ -203,7 +203,7 @@ func parseEvoSNIs(s string) []string {
 func evoCompletedKey(snap evoSnapshot) string {
 	var b strings.Builder
 	b.WriteString(snap.id)
-	b.WriteString(fmt.Sprintf("|%d|%d|%d", len(snap.results), snap.total, snap.progress))
+	fmt.Fprintf(&b, "|%d|%d|%d", len(snap.results), snap.total, snap.progress)
 	for _, r := range snap.results {
 		b.WriteString("|")
 		b.WriteString(r.Domain)

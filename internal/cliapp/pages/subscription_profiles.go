@@ -38,7 +38,6 @@ func SubscriptionProfiles(host Host) *Page {
 	bar := tview.NewFlex()
 	tabButtons := make([]*tview.Button, 0, len(tabActions))
 	for _, act := range tabActions {
-		act := act
 		b := tview.NewButton(act.Label)
 		b.SetSelectedFunc(func() {
 			if act.Run != nil && host != nil {

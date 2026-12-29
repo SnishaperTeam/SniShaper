@@ -78,10 +78,12 @@ func TestDebugBackdoorKeyboardAndActions(t *testing.T) {
 		}
 	})
 
+	beforeLang := tui.cat.Lang()
+	nextLang := map[string]string{"zh": "en", "en": "ru", "ru": "zh"}[beforeLang]
 	debugRunAction(t, tui, "language")
 	debugStep(t, tui, func() {
-		if tui.cat.Lang() != "en" {
-			t.Errorf("language cycle = %q, want en", tui.cat.Lang())
+		if tui.cat.Lang() != nextLang {
+			t.Errorf("language cycle = %q, want %q", tui.cat.Lang(), nextLang)
 		}
 	})
 	debugRunAction(t, tui, "theme")

@@ -94,6 +94,9 @@ func ruleT(h Host, key string) string {
 	if !ruleAllowedDynamicKeys[key] {
 		return ""
 	}
+	if h == nil {
+		return key
+	}
 	return h.T(key)
 }
 
@@ -279,75 +282,79 @@ func Rules(host Host) *Page {
 		}},
 	}
 
-	filterActions := []Action{
-		{Label: label(host, "rules.filter_mode_aria"), Run: func(h Host) {
-			st.mu.Lock()
-			cur := st.filterMode
-			st.mu.Unlock()
-			options := make([]Option, 0, len(ruleFilterModes))
-			for _, m := range ruleFilterModes {
-				m := m
-				options = append(options, Option{
-					Label:    ruleModeFilterLabel(h, m),
-					Selected: cur == m,
-					OnSelect: func() {
-						st.mu.Lock()
-						st.filterMode = m
-						st.selectedID = ""
-						st.mu.Unlock()
-						saveRuleViewState(m, st.sourceFilterSafe(), st.searchSafe())
-					},
-				})
+	modeBar := tview.NewFlex()
+	modeButtons := make([]*tview.Button, len(ruleFilterModes))
+	for i, m := range ruleFilterModes {
+		b := tview.NewButton(ruleModeFilterLabel(host, m))
+		b.SetSelectedFunc(func() {
+			if host == nil {
+				return
 			}
-			h.ShowPicker(h.T("rules.filter_mode_aria"), options)
-		}},
-		{Label: label(host, "rules.filter_source_aria"), Run: func(h Host) {
 			st.mu.Lock()
-			cur, fm, q := st.sourceFilter, st.filterMode, st.search
-			st.mu.Unlock()
-			options := make([]Option, 0, len(ruleSourceFilters))
-			for _, s := range ruleSourceFilters {
-				s := s
-				options = append(options, Option{
-					Label:    ruleT(h, "rules.source_"+s),
-					Selected: cur == s,
-					OnSelect: func() {
-						st.mu.Lock()
-						st.sourceFilter = s
-						st.selectedID = ""
-						st.mu.Unlock()
-						saveRuleViewState(fm, s, q)
-					},
-				})
-			}
-			h.ShowPicker(h.T("rules.filter_source_aria"), options)
-		}},
-		{Label: label(host, "rules.search_placeholder"), Run: func(h Host) {
-			_, _, cur, _, _, _, _ := st.snapshot()
-			h.ShowForm(h.T("rules.search_placeholder"), []Field{{
-				Key:         "query",
-				Label:       h.T("rules.search_placeholder"),
-				Initial:     cur,
-				Placeholder: h.T("rules.search_placeholder"),
-			}}, func(values map[string]string) {
-				st.mu.Lock()
-				st.search = values["query"]
-				st.selectedID = ""
-				fm, sf, q := st.filterMode, st.sourceFilter, st.search
-				st.mu.Unlock()
-				saveRuleViewState(fm, sf, q)
-			})
-		}},
-		{Label: label(host, "common.clear"), Run: func(h Host) {
-			st.mu.Lock()
-			st.search = ""
+			st.filterMode = m
 			st.selectedID = ""
-			fm, sf := st.filterMode, st.sourceFilter
+			fm, sf, q := st.filterMode, st.sourceFilter, st.search
 			st.mu.Unlock()
-			saveRuleViewState(fm, sf, "")
-			h.Refresh()
-		}},
+			saveRuleViewState(fm, sf, q)
+			host.Refresh()
+		})
+		modeButtons[i] = b
+		modeBar.AddItem(b, 0, 1, true)
 	}
+	sourceBar := tview.NewFlex()
+	sourceButtons := make([]*tview.Button, len(ruleSourceFilters))
+	for i, src := range ruleSourceFilters {
+		b := tview.NewButton(ruleT(host, "rules.source_"+src))
+		b.SetSelectedFunc(func() {
+			if host == nil {
+				return
+			}
+			st.mu.Lock()
+			st.sourceFilter = src
+			st.selectedID = ""
+			fm, sf, q := st.filterMode, st.sourceFilter, st.search
+			st.mu.Unlock()
+			saveRuleViewState(fm, sf, q)
+			host.Refresh()
+		})
+		sourceButtons[i] = b
+		sourceBar.AddItem(b, 0, 1, true)
+	}
+	searchField := tview.NewInputField().SetPlaceholder(label(host, "rules.search_placeholder"))
+	suppressSearch := false
+	searchField.SetChangedFunc(func(text string) {
+		if suppressSearch || host == nil {
+			return
+		}
+		st.mu.Lock()
+		if st.search == text {
+			st.mu.Unlock()
+			return
+		}
+		st.search = text
+		st.selectedID = ""
+		fm, sf := st.filterMode, st.sourceFilter
+		st.mu.Unlock()
+		saveRuleViewState(fm, sf, text)
+		host.Refresh()
+	})
+	clearBtn := tview.NewButton(label(host, "common.clear"))
+	clearBtn.SetSelectedFunc(func() {
+		if host == nil {
+			return
+		}
+		st.mu.Lock()
+		st.search = ""
+		st.selectedID = ""
+		fm, sf := st.filterMode, st.sourceFilter
+		st.mu.Unlock()
+		saveRuleViewState(fm, sf, "")
+		host.Refresh()
+	})
+	searchRow := tview.NewFlex().
+		AddItem(searchField, 0, 1, true).
+		AddItem(nil, 1, 0, false).
+		AddItem(clearBtn, ButtonWidth(label(host, "common.clear")), 0, true)
 
 	actionActions := []Action{
 		{Label: label(host, "rules.toggle_rule_aria"), Run: func(h Host) {
@@ -459,21 +466,26 @@ func Rules(host Host) *Page {
 	}
 
 	headerBar, headerButtons := NewActionBar(host, headerActions)
-	filterBar, filterButtons := NewActionBar(host, filterActions)
 	actionBar, ruleButtons := NewActionBar(host, actionActions)
-	allButtons := append(append(append([]*tview.Button{}, headerButtons...), filterButtons...), ruleButtons...)
+	allButtons := make([]*tview.Button, 0, len(headerButtons)+len(modeButtons)+len(sourceButtons)+1+len(ruleButtons))
+	allButtons = append(allButtons, headerButtons...)
+	allButtons = append(allButtons, modeButtons...)
+	allButtons = append(allButtons, sourceButtons...)
+	allButtons = append(allButtons, clearBtn)
+	allButtons = append(allButtons, ruleButtons...)
+	ruleButtonStart := len(headerButtons) + len(modeButtons) + len(sourceButtons) + 1
 
-	info := tview.NewTextView().SetDynamicColors(true).SetScrollable(true).SetWrap(true)
 	ruleList := tview.NewList().
-		ShowSecondaryText(true).
+		ShowSecondaryText(false).
 		SetHighlightFullLine(true).
 		SetWrapAround(false)
 	ruleList.SetBorder(true).SetTitle(" " + label(host, "rules.title") + " ").SetTitleAlign(tview.AlignLeft)
 
 	view := tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(headerBar, 1, 0, false).
-		AddItem(filterBar, 1, 0, false).
-		AddItem(info, 6, 0, false).
+		AddItem(modeBar, 1, 0, false).
+		AddItem(sourceBar, 1, 0, false).
+		AddItem(searchRow, 1, 0, false).
 		AddItem(actionBar, 1, 0, false).
 		AddItem(ruleList, 0, 1, true)
 
@@ -481,11 +493,13 @@ func Rules(host Host) *Page {
 	var pal Palette
 	var visible []ruleListEntry
 	var suppressChanged bool
-	var lastInfo, lastSig, lastListTitle string
-	var lastInfoHeight, lastIdx int
+	var lastSig, lastListTitle string
+	var lastIdx int
 	var lastEnabled [ruleActionCount]bool
 	var lastEnabledInit, lastUpdating bool
 	var lastBtnLabels []string
+	var lastTabMode, lastTabSource string
+	var lastTabStyled bool
 
 	ruleChanged := func(index int, _, _ string, _ rune) {
 		if suppressChanged || index < 0 || index >= len(visible) || !visible[index].isRule {
@@ -498,24 +512,6 @@ func Rules(host Host) *Page {
 		st.mu.Unlock()
 	}
 	ruleList.SetChangedFunc(ruleChanged)
-	ruleList.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		if event.Key() != tcell.KeyUp && event.Key() != tcell.KeyDown {
-			return event
-		}
-		dir := 1
-		if event.Key() == tcell.KeyUp {
-			dir = -1
-		}
-		cur := ruleList.GetCurrentItem()
-		for next := cur + dir; next >= 0 && next < len(visible); next += dir {
-			if visible[next].isRule {
-				ruleList.SetCurrentItem(next)
-				ruleChanged(next, "", "", 0)
-				return nil
-			}
-		}
-		return nil
-	})
 	ruleList.SetSelectedFunc(func(index int, _, _ string, _ rune) {
 		if index < 0 || index >= len(visible) || !visible[index].isRule {
 			return
@@ -529,7 +525,7 @@ func Rules(host Host) *Page {
 		Title:    label(host, "rules.title"),
 		TitleKey: "rules.title",
 		View:     view,
-		Focus:    append([]tview.Primitive{ruleList, info}, buttonsToPrimitives(allButtons)...),
+		Focus:    append([]tview.Primitive{ruleList, searchField}, buttonsToPrimitives(allButtons)...),
 	}
 	page.Refresh = func(h Host) State {
 		groups, layers := loadRuleGroups(h)
@@ -582,12 +578,6 @@ func Rules(host Host) *Page {
 		selGroup, hasSel := ruleByID(ordered, selID)
 		selLayer := layers[selID]
 
-		modeLabel := h.T("rules.filter_mode_aria") + ": " + ruleModeFilterLabel(h, fm)
-		sourceLabel := h.T("rules.filter_source_aria") + ": " + ruleT(h, "rules.source_"+sf)
-		searchLabel := h.T("rules.search_placeholder")
-		if q != "" {
-			searchLabel = q
-		}
 		updateLabel := h.T("rules.update_rules")
 		if upd {
 			updateLabel = h.T("rules.update_running")
@@ -600,17 +590,22 @@ func Rules(host Host) *Page {
 				toggleLabel = h.T("rules.rule_enable_aria")
 			}
 		}
-		labels := []string{
-			h.T("rules.explain_button"), updateLabel, h.T("rules.export_aria"), h.T("rules.add_rule"),
-			modeLabel, sourceLabel, searchLabel, h.T("common.clear"),
-			toggleLabel, h.T("common.edit"), h.T("common.delete"), h.T("rules.revert_rule"),
-			h.T("rules.domain_click_hint"), h.T("common.view"),
+		labels := make([]string, 0, len(allButtons))
+		labels = append(labels,
+			h.T("rules.explain_button"), updateLabel, h.T("rules.export_aria"), h.T("rules.add_rule"))
+		for _, m := range ruleFilterModes {
+			labels = append(labels, ruleModeFilterLabel(h, m))
 		}
+		for _, s := range ruleSourceFilters {
+			labels = append(labels, ruleT(h, "rules.source_"+s))
+		}
+		labels = append(labels, h.T("common.clear"))
+		labels = append(labels, toggleLabel, h.T("common.edit"), h.T("common.delete"), h.T("rules.revert_rule"),
+			h.T("rules.domain_click_hint"), h.T("common.view"))
 		enabled := [ruleActionCount]bool{
 			hasSel, hasSel, hasSel, hasSel && selLayer == "override",
 			hasSel && len(selGroup.Domains) > 0, hasSel && len(selGroup.Domains) > 0,
 		}
-		listTitle := " " + h.T("rules.title") + " "
 
 		subName := ""
 		for _, s := range h.App().GetSubscriptions() {
@@ -619,63 +614,41 @@ func Rules(host Host) *Page {
 				break
 			}
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "%s%s[-:-:-]\n\n", p.AccentBold(), Esc(h.T("rules.title")))
+		listTitle := fmt.Sprintf(" %s (%d) ", h.T("rules.title"), len(ordered))
 		if subName != "" {
-			fmt.Fprintf(&b, "  %s%s[-:-:-]\n", p.AccentTag(), Esc(h.T("rules.subscription_source", map[string]any{"name": subName})))
+			listTitle = fmt.Sprintf(" %s (%d) | %s ", h.T("rules.title"), len(ordered), Esc(subName))
 		}
-		fmt.Fprintf(&b, "  %s | %s", Esc(modeLabel), Esc(sourceLabel))
-		if q != "" {
-			fmt.Fprintf(&b, "  %s%s[-:-:-]", p.MutedTag(), Esc(q))
-		}
-		b.WriteString("\n")
-		infoText := b.String()
 
 		rows := make([]ruleRow, 0, len(ordered))
 		var sig strings.Builder
-		fmt.Fprintf(&sig, "%s%s%s%s%s%s", p.AccentTag(), p.MutedTag(), p.OKTag(), p.BadTag(), p.WarnTag(), p.AccentBold())
 		if len(ordered) == 0 {
 			fmt.Fprintf(&sig, "0:%s", Esc(h.T("rules.no_results")))
 		}
-		for i := 0; i < len(ordered); {
-			key := ordered[i].Website
-			j := i + 1
-			for j < len(ordered) && ordered[j].Website == key {
-				j++
-			}
-			title := strings.TrimSpace(key)
-			if title == "" {
-				title = h.T("rules.display.others")
-			}
-			header := p.AccentBold() + Esc(title) + "[-:-:-] " + p.MutedTag() + fmt.Sprintf("(%d)", j-i) + "[-:-:-]"
-			rows = append(rows, ruleRow{main: header})
-			fmt.Fprintf(&sig, "H:%d:%s|", len(header), header)
-			for _, g := range ordered[i:j] {
-				main := ruleName(h, p, g, layers[g.ID])
-				secondary := ruleListSecondary(h, p, g)
-				rows = append(rows, ruleRow{group: g, main: main, secondary: secondary, isRule: true})
-				fmt.Fprintf(&sig, "%d:%s|%d:%s|%d:%s|", len(g.ID), g.ID, len(main), main, len(secondary), secondary)
-			}
-			i = j
+		for _, g := range ordered {
+			main := ruleListLine(h, g, layers[g.ID])
+			rows = append(rows, ruleRow{group: g, main: main, isRule: true})
+			fmt.Fprintf(&sig, "%d:%s|%d:%s|", len(g.ID), g.ID, len(main), main)
 		}
 		listSig := sig.String()
-		infoHeight := 6
-		if subName != "" {
-			infoHeight = 7
-		}
 
 		return State{Labels: labels, Apply: func() {
 			if listTitle != lastListTitle {
 				lastListTitle = listTitle
 				ruleList.SetTitle(listTitle)
 			}
-			if infoText != lastInfo {
-				lastInfo = infoText
-				info.SetText(infoText)
+			if searchField.GetText() != q {
+				suppressSearch = true
+				searchField.SetText(q)
+				suppressSearch = false
 			}
-			if infoHeight != lastInfoHeight {
-				lastInfoHeight = infoHeight
-				view.ResizeItem(info, infoHeight, 0)
+			if fm != lastTabMode || sf != lastTabSource || !lastTabStyled {
+				lastTabMode, lastTabSource, lastTabStyled = fm, sf, true
+				for i, b := range modeButtons {
+					setRuleTabStyle(b, p, ruleFilterModes[i] == fm)
+				}
+				for i, b := range sourceButtons {
+					setRuleTabStyle(b, p, ruleSourceFilters[i] == sf)
+				}
 			}
 			if listSig != lastSig {
 				lastSig = listSig
@@ -684,13 +657,8 @@ func Rules(host Host) *Page {
 				ruleList.Clear()
 				visible = nil
 				for _, row := range rows {
-					isRule := row.isRule
-					var g proxy.SiteGroup
-					if isRule {
-						g = row.group
-					}
-					visible = append(visible, ruleListEntry{group: g, isRule: isRule})
-					ruleList.AddItem(row.main, row.secondary, 0, nil)
+					visible = append(visible, ruleListEntry{group: row.group, isRule: row.isRule})
+					ruleList.AddItem(row.main, "", 0, nil)
 				}
 				if len(rows) == 0 {
 					ruleList.AddItem(Esc(h.T("rules.no_results")), "", 0, nil)
@@ -725,11 +693,9 @@ func Rules(host Host) *Page {
 				for i, b := range headerButtons {
 					headerBar.ResizeItem(b, ButtonWidth(labels[i]), 0)
 				}
-				for i, b := range filterButtons {
-					filterBar.ResizeItem(b, ButtonWidth(labels[4+i]), 0)
-				}
+				searchRow.ResizeItem(clearBtn, ButtonWidth(labels[ruleButtonStart-1]), 0)
 				for i, b := range ruleButtons {
-					actionBar.ResizeItem(b, ButtonWidth(labels[8+i]), 0)
+					actionBar.ResizeItem(b, ButtonWidth(labels[ruleButtonStart+i]), 0)
 				}
 			}
 			if !lastEnabledInit || lastEnabled != enabled || lastUpdating != upd {
@@ -756,11 +722,17 @@ func Rules(host Host) *Page {
 		palMu.Lock()
 		pal = p
 		palMu.Unlock()
-		info.SetTextColor(p.Text).SetBackgroundColor(p.Panel)
 		view.SetBackgroundColor(p.Panel)
 		headerBar.SetBackgroundColor(p.Panel)
-		filterBar.SetBackgroundColor(p.Panel)
+		modeBar.SetBackgroundColor(p.Panel)
+		sourceBar.SetBackgroundColor(p.Panel)
+		searchRow.SetBackgroundColor(p.Panel)
 		actionBar.SetBackgroundColor(p.Panel)
+		searchField.SetLabelColor(p.Accent).
+			SetFieldBackgroundColor(p.Bar).
+			SetFieldTextColor(p.Text).
+			SetPlaceholderTextColor(p.Muted).
+			SetBackgroundColor(p.Panel)
 		ruleList.SetMainTextColor(p.Text).
 			SetSelectedTextColor(p.AccentText).
 			SetSelectedBackgroundColor(p.Accent).
@@ -769,25 +741,38 @@ func Rules(host Host) *Page {
 			SetTitleColor(p.Text).
 			SetBackgroundColor(p.Panel)
 		ThemeButtons(p, allButtons)
+		lastTabStyled = false
+		st.mu.Lock()
+		fm, sf := st.filterMode, st.sourceFilter
+		st.mu.Unlock()
+		lastTabMode, lastTabSource, lastTabStyled = fm, sf, true
+		for i, b := range modeButtons {
+			setRuleTabStyle(b, p, ruleFilterModes[i] == fm)
+		}
+		for i, b := range sourceButtons {
+			setRuleTabStyle(b, p, ruleSourceFilters[i] == sf)
+		}
 		if lastEnabledInit {
 			for i, ok := range lastEnabled {
 				SetButtonTheme(ruleButtons[i], p, ok)
 			}
+			SetButtonTheme(headerButtons[1], p, !lastUpdating)
 		}
 	}
 	return page
 }
 
-func (s *rulePageState) sourceFilterSafe() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sourceFilter
-}
-
-func (s *rulePageState) searchSafe() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.search
+func setRuleTabStyle(b *tview.Button, p Palette, selected bool) {
+	if b == nil {
+		return
+	}
+	normal, active := ButtonStyles(p)
+	if selected {
+		sel := tcell.StyleDefault.Background(p.Accent).Foreground(p.AccentText).Bold(true)
+		b.SetStyle(sel).SetActivatedStyle(sel)
+		return
+	}
+	b.SetStyle(normal).SetActivatedStyle(active)
 }
 
 func loadRuleGroups(h Host) ([]proxy.SiteGroup, map[string]string) {
@@ -844,37 +829,11 @@ type ruleListEntry struct {
 	isRule bool
 }
 
-// orderedRuleGroups mirrors the frontend website grouping: case-insensitive
-// website order with Others last while preserving source order inside a group.
+// orderedRuleGroups preserves the source order so the default ALL view shows
+// a mix of modes immediately instead of one alphabetical block of fragment
+// rules; website labels are still shown on every row.
 func orderedRuleGroups(filtered []proxy.SiteGroup) []proxy.SiteGroup {
-	const othersKey = "Others"
-	grouped := map[string][]proxy.SiteGroup{}
-	for _, g := range filtered {
-		key := g.Website
-		if key == "" {
-			key = othersKey
-		}
-		grouped[key] = append(grouped[key], g)
-	}
-	keys := make([]string, 0, len(grouped))
-	for k := range grouped {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i] == othersKey || keys[j] == othersKey {
-			return keys[j] == othersKey && keys[i] != othersKey
-		}
-		li, lj := strings.ToLower(keys[i]), strings.ToLower(keys[j])
-		if li == lj {
-			return keys[i] < keys[j]
-		}
-		return li < lj
-	})
-	out := make([]proxy.SiteGroup, 0, len(filtered))
-	for _, k := range keys {
-		out = append(out, grouped[k]...)
-	}
-	return out
+	return append([]proxy.SiteGroup(nil), filtered...)
 }
 
 func ruleEntryIndexByID(entries []ruleListEntry, id string) int {
@@ -889,61 +848,6 @@ func ruleEntryIndexByID(entries []ruleListEntry, id string) int {
 	return -1
 }
 
-func ruleName(h Host, pal Palette, g proxy.SiteGroup, layer string) string {
-	name := strings.TrimSpace(g.Name)
-	if name == "" {
-		name = h.T("common.unknown")
-	}
-	out := Esc(name)
-	switch layer {
-	case "override":
-		out += " " + pal.WarnTag() + Esc(h.T("rules.override_badge")) + "[-:-:-]"
-	case "user":
-		out += " " + pal.AccentTag() + Esc(h.T("rules.custom_badge")) + "[-:-:-]"
-	}
-	return out
-}
-
-func ruleModeTag(pal Palette, modeKey string) string {
-	switch strings.ToLower(strings.TrimSpace(modeKey)) {
-	case "mitm":
-		return pal.WarnTag()
-	case "transparent":
-		return pal.BadTag()
-	case "quic":
-		return pal.OKTag()
-	case "tls-rf", "migration":
-		return pal.AccentTag()
-	default:
-		return pal.MutedTag()
-	}
-}
-
-func ruleEffectiveUpstream(h Host, g proxy.SiteGroup) string {
-	upstreams := make([]string, 0, len(g.Upstreams))
-	for _, u := range g.Upstreams {
-		if s := strings.TrimSpace(u); s != "" {
-			upstreams = append(upstreams, s)
-		}
-	}
-	if len(upstreams) > 0 {
-		return strings.Join(upstreams, ", ")
-	}
-	if u := strings.TrimSpace(g.Upstream); u != "" && !strings.EqualFold(u, "DIRECT") {
-		return u
-	}
-	if pool := strings.TrimSpace(g.IPPool); pool != "" {
-		return h.T("rules.display.ip_pool_name", map[string]any{"name": pool})
-	}
-	if g.UseCFPool {
-		return h.T("rules.display.cf_ip_pool")
-	}
-	if strings.EqualFold(g.DNSMode, "system") {
-		return h.T("rules.dns_options.system")
-	}
-	return h.T("rules.display.doh_dynamic")
-}
-
 func rulePrimaryDomain(g proxy.SiteGroup) string {
 	for _, d := range g.Domains {
 		if s := strings.TrimSpace(d); s != "" {
@@ -953,33 +857,40 @@ func rulePrimaryDomain(g proxy.SiteGroup) string {
 	return ""
 }
 
-func ruleListSecondary(h Host, pal Palette, g proxy.SiteGroup) string {
-	parts := make([]string, 0, 8)
-	limit := len(g.Domains)
-	if limit > 4 {
-		limit = 4
+// ruleListLine renders one compact selectable rule row without color tags so
+// the selected-row highlight keeps readable contrast in both themes.
+func ruleListLine(h Host, g proxy.SiteGroup, layer string) string {
+	name := strings.TrimSpace(g.Name)
+	if name == "" {
+		name = h.T("common.unknown")
 	}
-	for _, d := range g.Domains[:limit] {
-		if s := strings.TrimSpace(d); s != "" {
-			parts = append(parts, pal.MutedTag()+Esc("["+s+"]")+"[-:-:-]")
+	parts := []string{name}
+	if website := strings.TrimSpace(g.Website); website != "" {
+		parts = append(parts, website)
+	}
+	parts = append(parts, ruleModeDisplay(h, effectiveRuleMode(g.Mode)))
+	if len(g.Domains) > 0 {
+		d := strings.TrimSpace(g.Domains[0])
+		if d != "" {
+			if len(g.Domains) > 1 {
+				d += fmt.Sprintf(" +%d", len(g.Domains)-1)
+			}
+			parts = append(parts, d)
 		}
 	}
-	if len(g.Domains) > 4 {
-		parts = append(parts, pal.WarnTag()+fmt.Sprintf("+%d", len(g.Domains)-4)+"[-:-:-]")
-	}
 	if proc := strings.TrimSpace(g.Process); proc != "" {
-		parts = append(parts, pal.AccentTag()+Esc(proc)+"[-:-:-]")
+		parts = append(parts, proc)
 	}
-	modeKey := strings.ToLower(strings.TrimSpace(g.Mode))
-	if modeKey == "" {
-		modeKey = strings.ToLower(effectiveRuleMode(g.Mode))
+	switch layer {
+	case "override":
+		parts = append(parts, h.T("rules.override_badge"))
+	case "user":
+		parts = append(parts, h.T("rules.custom_badge"))
 	}
-	parts = append(parts,
-		ruleModeTag(pal, modeKey)+Esc(ruleModeDisplay(h, effectiveRuleMode(g.Mode)))+"[-:-:-]",
-		OKText(pal, g.Enabled, h.T("common.enabled"), h.T("common.disabled")),
-		pal.OKTag()+Esc(ruleEffectiveUpstream(h, g))+"[-:-:-]",
-	)
-	return strings.Join(parts, "  ")
+	if !g.Enabled {
+		parts = append(parts, h.T("common.disabled"))
+	}
+	return Esc(strings.Join(parts, " | "))
 }
 
 func ruleIndexByID(groups []proxy.SiteGroup, id string) int {
@@ -992,13 +903,6 @@ func ruleIndexByID(groups []proxy.SiteGroup, id string) int {
 		}
 	}
 	return -1
-}
-
-func ruleWebsiteLabel(h Host, g proxy.SiteGroup) string {
-	if strings.TrimSpace(g.Website) != "" {
-		return g.Website
-	}
-	return h.T("rules.display.default_group") + " (" + h.T("rules.display.others") + ")"
 }
 
 func ruleModeDisplay(h Host, mode string) string {
@@ -1349,25 +1253,88 @@ func showRuleForm(h Host, st *ruleFormState) {
 	if st.isEdit {
 		title = h.T("rules.edit_rule")
 	}
-	h.ShowForm(title, []Field{
+	mode := strings.ToLower(strings.TrimSpace(st.sg.Mode))
+	fields := []Field{
 		{Key: "name", Label: h.T("rules.form.name"), Initial: st.sg.Name, Placeholder: h.T("rules.form.name_placeholder")},
 		{Key: "website", Label: h.T("rules.form.website"), Initial: st.sg.Website, Placeholder: h.T("rules.form.website_placeholder")},
 		{Key: "domains", Label: h.T("rules.form.domains"), Initial: strings.Join(st.sg.Domains, "\n"), Placeholder: h.T("rules.form.domain_placeholder"), Multiline: true},
 		{Key: "process", Label: h.T("rules.form.process"), Initial: st.sg.Process, Placeholder: h.T("rules.form.process_placeholder")},
 		{Key: "upstreams", Label: h.T("rules.form.upstreams"), Initial: strings.Join(st.sg.Upstreams, "\n"), Placeholder: h.T("rules.form.upstreams_placeholder"), Multiline: true},
-	}, func(values map[string]string) {
+	}
+	showSni := mode == "mitm" || mode == "quic" || mode == "migration" || mode == "direct" || mode == "transparent"
+	if showSni {
+		fields = append(fields, Field{Key: "sni_fake", Label: h.T("dns.sni_fake"), Initial: st.sg.SniFake, Placeholder: h.T("rules.form.placeholder_mapped")})
+	}
+	if mode == "tls-rf" {
+		fields = append(fields,
+			Field{Key: "frag_records", Label: h.T("rules.fragment.records"), Initial: strconv.Itoa(st.frag.numRecords), Placeholder: h.T("rules.fragment.records")},
+			Field{Key: "frag_segments", Label: h.T("rules.fragment.segments"), Initial: strconv.Itoa(st.frag.numSegments), Placeholder: h.T("rules.fragment.segments")},
+			Field{Key: "frag_interval", Label: h.T("rules.fragment.interval"), Initial: strconv.Itoa(st.frag.intervalMs), Placeholder: h.T("rules.fragment.interval")},
+			Field{Key: "frag_random_min", Label: h.T("rules.fragment.random_min"), Initial: strconv.Itoa(st.frag.randomMinSecs), Placeholder: h.T("rules.fragment.random_min")},
+			Field{Key: "frag_random_max", Label: h.T("rules.fragment.random_max"), Initial: strconv.Itoa(st.frag.randomMaxSecs), Placeholder: h.T("rules.fragment.random_max")},
+		)
+	}
+	if mode == "mitm" || mode == "quic" || mode == "migration" {
+		switch st.cert.mode {
+		case "allow_names":
+			fields = append(fields, Field{Key: "cert_names", Label: h.T("dns.allow_names"), Initial: strings.Join(st.cert.names, "\n"), Placeholder: h.T("rules.form.placeholder_domains"), Multiline: true})
+		case "allow_suffixes":
+			fields = append(fields, Field{Key: "cert_suffixes", Label: h.T("dns.allow_suffixes"), Initial: strings.Join(st.cert.suffixes, "\n"), Placeholder: h.T("rules.form.placeholder_suffixes"), Multiline: true})
+		case "allow_spki":
+			fields = append(fields, Field{Key: "cert_spki", Label: h.T("rules.form.allow_spki_list"), Initial: strings.Join(st.cert.spki, "\n"), Placeholder: h.T("rules.form.placeholder_spki"), Multiline: true})
+		}
+	}
+	h.ShowForm(title, fields, func(values map[string]string) {
 		st.sg.Name = values["name"]
 		st.sg.Website = values["website"]
 		st.sg.Domains = splitRuleList(values["domains"])
 		st.sg.Process = values["process"]
 		st.sg.Upstreams = splitRuleList(values["upstreams"])
+		if v, ok := values["sni_fake"]; ok {
+			st.sg.SniFake = strings.TrimSpace(v)
+		}
+		if v, err := strconv.Atoi(strings.TrimSpace(values["frag_records"])); err == nil && v > 0 {
+			st.frag.numRecords = min(v, 8)
+		}
+		if v, err := strconv.Atoi(strings.TrimSpace(values["frag_segments"])); err == nil && v > 0 {
+			st.frag.numSegments = min(v, 16)
+		}
+		if v, err := strconv.Atoi(strings.TrimSpace(values["frag_interval"])); err == nil && v >= 0 {
+			st.frag.intervalMs = min(v, 500)
+		}
+		if v, err := strconv.Atoi(strings.TrimSpace(values["frag_random_min"])); err == nil && v > 0 {
+			st.frag.randomMinSecs = min(v, 86400)
+		}
+		if v, err := strconv.Atoi(strings.TrimSpace(values["frag_random_max"])); err == nil && v > 0 {
+			st.frag.randomMaxSecs = min(v, 86400)
+		}
+		if v, ok := values["cert_names"]; ok {
+			st.cert.names = splitRuleList(v)
+		}
+		if v, ok := values["cert_suffixes"]; ok {
+			st.cert.suffixes = splitRuleList(v)
+		}
+		if v, ok := values["cert_spki"]; ok {
+			st.cert.spki = splitRuleList(v)
+		}
 		if strings.TrimSpace(st.sg.Name) == "" {
 			h.Log(h.T("rules.notifications.save_error") + ": " + h.T("rules.notifications.save_error_hint"))
 			showRuleForm(h, st)
 			return
 		}
-		showRuleModePicker(h, st)
+		showRuleAdvancedMenu(h, st)
 	})
+}
+
+func ruleModeLabelForForm(h Host, id string) string {
+	id = strings.ToLower(strings.TrimSpace(id))
+	if id == "" {
+		id = "mitm"
+	}
+	if id == "mitm" || id == "quic" {
+		return strings.ToUpper(id)
+	}
+	return ruleModeDisplay(h, effectiveRuleMode(id))
 }
 
 func showRuleModePicker(h Host, st *ruleFormState) {
@@ -1375,12 +1342,9 @@ func showRuleModePicker(h Host, st *ruleFormState) {
 	opts := make([]Option, 0, len(ruleModeIDs)+2)
 	opts = append(opts, Option{Group: h.T("rules.form.mode")})
 	for _, id := range ruleModeIDs {
-		id := id
-		label := "MITM"
+		label := strings.ToUpper(id)
 		if id != "mitm" && id != "quic" {
 			label = ruleModeDisplay(h, effectiveRuleMode(id))
-		} else {
-			label = strings.ToUpper(id)
 		}
 		opts = append(opts, Option{
 			Label:    label,
@@ -1391,11 +1355,7 @@ func showRuleModePicker(h Host, st *ruleFormState) {
 				if (id == "direct" || id == "transparent") && st.sg.SniPolicy != "" && st.sg.SniPolicy != "spoof" {
 					st.sg.SniPolicy = ""
 				}
-				showRuleBoolPicker(h, "rules.form.enable_rule", "rules.form.enable_hint", st.sg.Enabled, func(on bool) {
-					st.sg.Enabled = on
-				}, func() {
-					showRuleAdvancedMenu(h, st)
-				})
+				showRuleAdvancedMenu(h, st)
 			},
 		})
 	}
@@ -1484,7 +1444,18 @@ func showRuleAdvancedMenu(h Host, st *ruleFormState) {
 	showFrag := mode == "tls-rf"
 	back := func() { showRuleAdvancedMenu(h, st) }
 
+	formTitle := h.T("rules.create_rule")
+	if st.isEdit {
+		formTitle = h.T("rules.edit_rule")
+	}
 	opts := []Option{
+		{Group: formTitle},
+		{Label: h.T("rules.form.name") + " / " + h.T("rules.form.website"), OnSelect: func() {
+			showRuleForm(h, st)
+		}},
+		{Label: h.T("rules.form.mode"), Hint: ruleModeLabelForForm(h, st.sg.Mode), OnSelect: func() {
+			showRuleModePicker(h, st)
+		}},
 		{Group: h.T("rules.form.dns_policy")},
 		{Label: h.T("rules.form.dns_policy"), Hint: ruleDNSLabel(h, st.sg.DNSMode), OnSelect: func() {
 			showRuleDNSPicker(h, st)
@@ -1616,7 +1587,6 @@ func showRuleAdvancedMenu(h Host, st *ruleFormState) {
 		}},
 	)
 	for _, f := range ruleQUICFieldIDs {
-		f := f
 		opts = append(opts, Option{
 			Label: ruleT(h, "rules.quic_rewrite."+f),
 			Hint:  ruleBoolLabel(h, st.quic[f]),
@@ -1660,7 +1630,7 @@ func showRuleAdvancedMenu(h Host, st *ruleFormState) {
 		}},
 		Option{Label: h.T("common.cancel")},
 	)
-	h.ShowPicker(h.T("rules.form.advanced_hide"), opts)
+	h.ShowPicker(formTitle, opts)
 }
 
 func ruleBoolLabel(h Host, on bool) string {
@@ -1696,7 +1666,6 @@ func showRuleDNSPicker(h Host, st *ruleFormState) {
 	ipv6OK := ruleIPv6Available(h, st.page)
 	opts := []Option{{Group: h.T("rules.form.dns_policy")}}
 	for _, id := range ruleDNSOptionIDs {
-		id := id
 		label := ruleDNSLabel(h, id)
 		hint := ""
 		if id == "system" {
@@ -1728,7 +1697,6 @@ func showRuleSNIPicker(h Host, st *ruleFormState) {
 	back := func() { showRuleAdvancedMenu(h, st) }
 	opts := []Option{{Group: h.T("rules.form.sni_policy")}}
 	for _, id := range ruleSNIPolicyIDsForMode(st.sg.Mode) {
-		id := id
 		key := "rules.form.sni_policy_default"
 		descKey := "rules.form.sni_policy_default_desc"
 		if id != "" {
@@ -1759,7 +1727,6 @@ func showRuleECHProfilePicker(h Host, st *ruleFormState) {
 		}},
 	}
 	for _, p := range h.App().GetECHProfiles() {
-		p := p
 		hint := p.DiscoveryDomain
 		if hint == "" {
 			hint = h.T("rules.form.manual_ech")
@@ -1789,7 +1756,6 @@ func showRuleNAT64ProfilePicker(h Host, st *ruleFormState) {
 		opts = append(opts, Option{Label: h.T("proxies.no_nat64"), Disabled: true})
 	}
 	for _, p := range profiles {
-		p := p
 		opts = append(opts, Option{
 			Label:    p.Name,
 			Hint:     h.T("rules.form.prefix_label", map[string]any{"prefix": p.Prefix}),
@@ -1831,7 +1797,6 @@ func showRuleIPPoolPicker(h Host, st *ruleFormState) {
 		}},
 	}
 	for _, pool := range h.App().GetIPPools() {
-		pool := pool
 		opts = append(opts, Option{
 			Label:    pool.Name,
 			Hint:     h.T("rules.form.ip_pool_count", map[string]any{"count": ruleUniqueIPCount(pool.PreferredIPs)}),
@@ -1888,7 +1853,6 @@ func showRuleCertVerifyPicker(h Host, st *ruleFormState) {
 	back := func() { showRuleAdvancedMenu(h, st) }
 	opts := []Option{{Group: h.T("dns.cert_policy")}}
 	for _, id := range ruleCertVerifyIDs {
-		id := id
 		key, descKey := ruleCertVerifyKeys(id)
 		opts = append(opts, Option{
 			Label:    ruleT(h, key),
@@ -2180,6 +2144,9 @@ func effectiveRuleMode(mode string) string {
 }
 
 func ruleModeFilterLabel(h Host, m string) string {
+	if h == nil {
+		return m
+	}
 	switch m {
 	case "TLS-RF":
 		return h.T("rules.display.fragment")

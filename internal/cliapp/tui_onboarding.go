@@ -62,7 +62,6 @@ func newWelcomeOverlay(t *tuiApp) *welcomeOverlay {
 	w.sub = tview.NewTextView().SetTextAlign(tview.AlignCenter).SetDynamicColors(true)
 	w.langRow = tview.NewFlex().AddItem(nil, 1, 0, false)
 	for _, c := range w.choices {
-		c := c
 		b := tview.NewButton(c.label + "  " + c.sub)
 		b.SetSelectedFunc(func() {
 			w.selected = c.id
@@ -281,7 +280,6 @@ func newLanguageOverlay(t *tuiApp) *languageOverlay {
 	lo.title = tview.NewTextView().SetTextAlign(tview.AlignCenter).SetDynamicColors(true)
 	lo.row = tview.NewFlex().AddItem(nil, 1, 0, false)
 	for _, c := range lo.choices {
-		c := c
 		b := tview.NewButton(c.label + "  " + c.sub)
 		b.SetSelectedFunc(func() { lo.onPick(c.id) })
 		lo.buttons = append(lo.buttons, b)

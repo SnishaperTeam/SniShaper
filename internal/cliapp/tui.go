@@ -180,7 +180,6 @@ func (t *tuiApp) ShowPicker(title string, options []pages.Option) {
 	selectedItem := 0
 	lastGroup := ""
 	for _, opt := range options {
-		opt := opt
 		if opt.Group != "" && opt.Group != lastGroup {
 			lastGroup = opt.Group
 			list.AddItem(" "+p.WarnBold()+tview.Escape(opt.Group)+"[-:-:-]", "", 0, nil)
