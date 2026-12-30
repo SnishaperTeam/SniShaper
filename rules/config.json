@@ -3196,7 +3196,6 @@
       "cert_verify": {},
       "website": "speedtest",
       "enabled": true,
-      "upstream": "151.101.130.219",
       "nat64_enabled": false
     },
     {
@@ -4074,7 +4073,9 @@
       "name": "Roblox",
       "mode": "tls-rf",
       "domains": [
-        "roblox.com"
+        "roblox.com",
+        "rbxcdn.com",
+        "rbx.com"
       ],
       "ech_enabled": false,
       "use_cf_pool": false,
