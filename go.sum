@@ -16,6 +16,8 @@ github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzz
 github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
 github.com/SnishaperTeam/snishaper-core v0.9.21 h1:IRrFoaZHvVayglYahcj6dnhRfc/+4YZ95J9ErkQlqhg=
 github.com/SnishaperTeam/snishaper-core v0.9.21/go.mod h1:pZRp/TAp63MU6G/91lhopQ5/CicHokOnaSeHV3NaASU=
+github.com/SnishaperTeam/snishaper-core v0.9.22 h1:+pC+8kcWwnkrilVB5UyZTdxtYjbmi/HcSXhnIPoC4Os=
+github.com/SnishaperTeam/snishaper-core v0.9.22/go.mod h1:b6BaczLlnB3a8/2XjmYYzp5Yp7BzK9uaZ5rS9qXBUpc=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 h1:cDVUiFo+npB0ZASqnw4q90ylaVAbnYyx0JYqK4YcGok=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344/go.mod h1:9pIqrY6SXNL8vjRQE5Hd/OL5GyK/9MrGUWs87z/eFfk=
 github.com/admpub/fsnotify v1.7.1 h1:U99cg3Ii3jN2ah/OwlfzD7JF1St6selQzPlGtJXtLDw=

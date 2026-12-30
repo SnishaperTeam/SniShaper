@@ -17,6 +17,7 @@ import (
 	"github.com/miekg/dns"
 
 	"github.com/SnishaperTeam/snishaper-core/certmanager"
+	"github.com/SnishaperTeam/snishaper-core/cfpool"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/netiface"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
@@ -262,6 +263,7 @@ func (r *coreRuntime) start() error {
 	}
 	r.proxyServer.SetRuleManager(r.ruleManager)
 	r.proxyServer.SetSubscriptionDialer(r.subStore)
+	r.proxyServer.SetCFRefreshCallback(r.refreshCloudflareIPPool)
 	r.proxyServer.UpdateCloudflareIPPool(r.ruleManager.GetCloudflareConfig().PreferredIPs)
 	r.syncNamedIPPools()
 	r.proxyServer.SetCertGenerator(r.certManager)
@@ -355,6 +357,32 @@ func (r *coreRuntime) reloadConfig() error {
 	// nativeTUN doesn't need restart on config reload
 	r.appendLog("[core] config reloaded")
 	return nil
+}
+
+func (r *coreRuntime) refreshCloudflareIPPool() {
+	cfg := r.ruleManager.GetCloudflareConfig()
+	ips, err := cfpool.FetchCloudflareIPs(cfg.APIKey)
+	if err != nil {
+		r.appendLog("[Cloudflare] Failed to fetch preferred IPs: " + err.Error())
+		return
+	}
+	if len(ips) == 0 {
+		return
+	}
+	r.proxyServer.UpdateCloudflareIPPool(ips)
+	r.proxyServer.SetCFPoolFetchTime(time.Now())
+	r.ensureCFPoolStarted()
+	cfg.PreferredIPs = ips
+	if err := r.ruleManager.UpdateCloudflareConfig(cfg); err != nil {
+		r.appendLog("[Cloudflare] Failed to save preferred IPs: " + err.Error())
+	}
+	r.appendLog(fmt.Sprintf("[Cloudflare] Refreshed %d preferred IPs", len(ips)))
+}
+
+func (r *coreRuntime) ensureCFPoolStarted() {
+	if pool := r.proxyServer.GetCFPool(); pool != nil {
+		pool.Start()
+	}
 }
 
 // syncNamedIPPools keeps the core process's named IP pools aligned with the
