@@ -14,8 +14,6 @@ github.com/RyuaNerin/go-krypto v1.3.0 h1:smavTzSMAx8iuVlGb4pEwl9MD2qicqMzuXR2QWp
 github.com/RyuaNerin/go-krypto v1.3.0/go.mod h1:9R9TU936laAIqAmjcHo/LsaXYOZlymudOAxjaBf62UM=
 github.com/RyuaNerin/testingutil v0.1.0 h1:IYT6JL57RV3U2ml3dLHZsVtPOP6yNK7WUVdzzlpNrss=
 github.com/RyuaNerin/testingutil v0.1.0/go.mod h1:yTqj6Ta/ycHMPJHRyO12Mz3VrvTloWOsy23WOZH19AA=
-github.com/SnishaperTeam/snishaper-core v0.9.21 h1:IRrFoaZHvVayglYahcj6dnhRfc/+4YZ95J9ErkQlqhg=
-github.com/SnishaperTeam/snishaper-core v0.9.21/go.mod h1:pZRp/TAp63MU6G/91lhopQ5/CicHokOnaSeHV3NaASU=
 github.com/SnishaperTeam/snishaper-core v0.9.22 h1:+pC+8kcWwnkrilVB5UyZTdxtYjbmi/HcSXhnIPoC4Os=
 github.com/SnishaperTeam/snishaper-core v0.9.22/go.mod h1:b6BaczLlnB3a8/2XjmYYzp5Yp7BzK9uaZ5rS9qXBUpc=
 github.com/Yawning/aez v0.0.0-20211027044916-e49e68abd344 h1:cDVUiFo+npB0ZASqnw4q90ylaVAbnYyx0JYqK4YcGok=
@@ -197,10 +195,10 @@ github.com/metacubex/gopacket v1.1.20-0.20230608035415-7e2f98a3e759 h1:cjd4biTvO
 github.com/metacubex/gopacket v1.1.20-0.20230608035415-7e2f98a3e759/go.mod h1:UHOv2xu+RIgLwpXca7TLrXleEd4oR3sPatW6IF8wU88=
 github.com/metacubex/gvisor v0.0.0-20260922041103-e2cbcd6e7400 h1:r9YO+xZUWi+xQROzdYkKL2twoliSJh34vOHMVAqsaL8=
 github.com/metacubex/gvisor v0.0.0-20260922041103-e2cbcd6e7400/go.mod h1:mBJW3UXUusd8ZYO5M6mig0uScIey9iIubgdIiQAk2ug=
-github.com/metacubex/hkdf v0.1.1 h1:iyWWzn2HOHVZGYzQcw2SB6sb6vGlHFgYs8HJRgnz6Ks=
-github.com/metacubex/hkdf v0.1.1/go.mod h1:3seEfds3smgTAXqUGn+tgEJH3uXdsUjOiduG/2EtvZ4=
-github.com/metacubex/hpke v0.1.1 h1:dfnXaCD8GhWQQWYzyQ1xLUcDeGd8FGka4kxInNlPUFk=
-github.com/metacubex/hpke v0.1.1/go.mod h1:tn7bb+YtIvrEvaLTX4Yt5gJkjFZWpY1NAxO5eobJ4sU=
+github.com/metacubex/hkdf v0.1.2 h1:rpn/rSKAXYFjX4tSHjp3Bv8hu144wx4jvpMSiXaJkbk=
+github.com/metacubex/hkdf v0.1.2/go.mod h1:3seEfds3smgTAXqUGn+tgEJH3uXdsUjOiduG/2EtvZ4=
+github.com/metacubex/hpke v0.1.2 h1:7vBs/I99fMBJz7tUk2l6PL1CwsFJ43RYjGuSsyQ38rI=
+github.com/metacubex/hpke v0.1.2/go.mod h1:a4DeFTP1iiDhyKVCXbaRccck54/yvvEq7uGN1UqgYFc=
 github.com/metacubex/http v0.2.1 h1:Ff+vW1yjMiEchaubtg9y4CTq93Dlw+qQearUuE9JfFU=
 github.com/metacubex/http v0.2.1/go.mod h1:q1hgwFg2206nBPWdL9KEAM4hX7dMp6S0ETEtZjggvis=
 github.com/metacubex/jls-quic-go v0.0.0-20260727080412-732f2fc9a34d h1:OF3TUGKdHRrRMp7nb0Pa72QYwKPol9NqSy2yTcP2Sog=
@@ -215,8 +213,8 @@ github.com/metacubex/mihomo v1.19.36 h1:5HTrhw5wjyQJP2QHD/e2lM1KfPJjlOnXpr3sbbjL
 github.com/metacubex/mihomo v1.19.36/go.mod h1:8+3JZN20UyjjkKsU8/1eAPiz5zlfVxBWhfnmllE20Ac=
 github.com/metacubex/mipstack v0.0.0-20261019124225-9a80a07eaeb9 h1:/uFijgwBH3L7m/Ztfd+XpQjMmYgN74FjNTxperKhtdQ=
 github.com/metacubex/mipstack v0.0.0-20261019124225-9a80a07eaeb9/go.mod h1:+bbwALZI0pbi2auSG5A3ptdpV2DZ2eLObziXo+P7oj0=
-github.com/metacubex/mlkem v0.1.1 h1:mSLdEtUsh5Fmct5mw1vEuaj4amCu69UDlIEPBZ8XjB8=
-github.com/metacubex/mlkem v0.1.1/go.mod h1:IYjQJT5UX//B9f0GwEbwCULZSyg0nbQRo5Z1vJds45w=
+github.com/metacubex/mlkem v0.1.2 h1:wQNt9mQPxAxYN6lRARJzBcg4ARxv7U0zSbhc1Fvd+yo=
+github.com/metacubex/mlkem v0.1.2/go.mod h1:C88Ifd5vINyre+XE9f2kDTpQjt9UUZoINY5z3n7FOaw=
 github.com/metacubex/naiveproxy-go v0.0.0-20261223031852-b6ff08cb6b1f h1:fXUh1r7F5fVrORUSgWqytHOOowb4viQbTGAdvmtRyM8=
 github.com/metacubex/naiveproxy-go v0.0.0-20261223031852-b6ff08cb6b1f/go.mod h1:2zJc8nPwEa50/Lt2bGH0lYsdpxW6GrfirDq8dqk4wrQ=
 github.com/metacubex/qpack v0.6.0 h1:YqClGIMOpiRYLjV1qOs483Od08MdPgRnHjt90FuaAKw=
@@ -227,8 +225,8 @@ github.com/metacubex/randv2 v0.2.0 h1:uP38uBvV2SxYfLj53kuvAjbND4RUDfFJjwr4UigMiL
 github.com/metacubex/randv2 v0.2.0/go.mod h1:kFi2SzrQ5WuneuoLLCMkABtiBu6VRrMrWFqSPyj2cxY=
 github.com/metacubex/restls-client-go v0.1.9 h1:QmLKwVFuAjB6rL9lQNKj8CuwHqGMJjV36oskeBPEtVs=
 github.com/metacubex/restls-client-go v0.1.9/go.mod h1:BN/U52vPw7j8VTSh2vleD/MnmVKCov84mS5VcjVHH4g=
-github.com/metacubex/sha3 v0.1.0 h1:rw6V8iLp8hUrOiRufIbRIAAaIMoAjmekqcb859plrlE=
-github.com/metacubex/sha3 v0.1.0/go.mod h1:J+l6VdS2s1sK8N3XKF5Lw+SPTxC6F2OfmPtktAK0aSw=
+github.com/metacubex/sha3 v0.1.1 h1:WqFPUEyAOGAGhDyDNOvo+lrwef8EBD2fFSP87mBnnR4=
+github.com/metacubex/sha3 v0.1.1/go.mod h1:J+l6VdS2s1sK8N3XKF5Lw+SPTxC6F2OfmPtktAK0aSw=
 github.com/metacubex/sing v0.5.11 h1:V+vCoZprTG1nUN++2g+ES2nJz3SjsQWmhiOkxkqwoik=
 github.com/metacubex/sing v0.5.11/go.mod h1:ynXUNwUt4dfOFO805EWzw3ORmNWXoexziwn5XYCfsq8=
 github.com/metacubex/sing-mux v0.3.14 h1:9zVoa7TtpwUwi5Jm5f4hYpXSWP2au+om/nb9Z047TJs=
@@ -253,8 +251,8 @@ github.com/metacubex/tailscale-wireguard-go v0.0.0-20260725073821-e61ab99cede2 h
 github.com/metacubex/tailscale-wireguard-go v0.0.0-20260725073821-e61ab99cede2/go.mod h1:W00EeoPdd2jbV3+ZUa0m2b7FdKx5B1LFsXvEpy7cToQ=
 github.com/metacubex/tfo-go v0.0.0-20261223020103-e3b22b78be54 h1:q2YKMXxFNHbdlhKW1M53j/YOcDqIkzgKjNco41gtKco=
 github.com/metacubex/tfo-go v0.0.0-20261223020103-e3b22b78be54/go.mod h1:l9oLnLoEXyGZ5RVLsh7QCC5XsouTUyKk4F2nLm2DHLw=
-github.com/metacubex/tls v0.1.10 h1:m/YMX2R9clGg9BnunE975V5HxV/8M65/buSjcxXBu/Y=
-github.com/metacubex/tls v0.1.10/go.mod h1:NyaBHJZao7yEFCmH/MiYTSFCgzLHVopvRvyMZbVQEm0=
+github.com/metacubex/tls v0.1.11 h1:6GFIV2Y6iL6L0uysYwNUCbBCpyeD2RNATear0BaPTwk=
+github.com/metacubex/tls v0.1.11/go.mod h1:ZvA+07LZtc7SiVaeba2QRv0xAGUMFXCbOcS8r9jXo+Q=
 github.com/metacubex/utls v1.9.0-alpha.1 h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM=
 github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
 github.com/metacubex/wazero v1.11.0 h1:7IZIZjLzvB125S+3xWmtK8+up2ui+U69kHBUNVvDVXc=
@@ -268,8 +266,8 @@ github.com/metacubex/yamux v0.0.0-20250918083631-dd5f17c0be49/go.mod h1:MBeEa9IV
 github.com/metacubex/zerotier-go v0.0.0-20260813124750-13fa6f45da5f h1:OS35JZobxU+AUv+9EjH/ULiKwyGciSK98n1CmxitDFo=
 github.com/metacubex/zerotier-go v0.0.0-20260813124750-13fa6f45da5f/go.mod h1:8LxQupX5KaZ6lIcBMdaJ3u5xx7+OIRyq87uyyFA1Yto=
 github.com/microcosm-cc/bluemonday v1.0.1/go.mod h1:hsXNsILzKxV+sX77C5b8FSuKF00vh2OMYv+xgHpAMF4=
-github.com/miekg/dns v1.1.74 h1:L8cDl5Wp6b/17P0GWzWj1kikjJZ1iGhoqSwcxpM1Vok=
-github.com/miekg/dns v1.1.74/go.mod h1:ZUqmJcMPWPy+rZbk6jrZnjjQKlVG6rWqurbnm1tD50w=
+github.com/miekg/dns v1.1.75 h1:98vcGi96zcw4XGBGYoBBNdKutmGIvrdI22oXzI52vzA=
+github.com/miekg/dns v1.1.75/go.mod h1:ZUqmJcMPWPy+rZbk6jrZnjjQKlVG6rWqurbnm1tD50w=
 github.com/mitchellh/go-ps v1.0.0 h1:i6ampVEEF4wQFF+bkYfwYgY+F/uYJDktmvLPf7qIgjc=
 github.com/mitchellh/go-ps v1.0.0/go.mod h1:J4lOc8z8yJs6vUwklHw2XEIiT4z4C40KtWVN3nvg8Pg=
 github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
