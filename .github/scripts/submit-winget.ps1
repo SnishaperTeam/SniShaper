@@ -249,13 +249,13 @@ function Build-PrBody {
     # Standard microsoft/winget-pkgs PR template. Keep it short and factual:
     # long marketing copy and installer tables are not part of the standard
     # template and slow review. Report installer digests in the Description.
-    $kind = if ($IsNewPackage) { 'New package' } else { 'Version update' }
+    $kind = if ($IsNewPackage) { 'New package' } else { 'New version' }
     $digestList = foreach ($arch in $Archs) {
         $entry = $Installers[$arch]
         "- $arch ``$($entry.Sha256)``"
     }
     $bodyLines = [System.Collections.Generic.List[string]]::new()
-    $bodyLines.Add('<!-- PR Title Format: "New package: Publisher.Name version X.Y.Z" or "Update: Publisher.Name to X.Y.Z" -->')
+    $bodyLines.Add('<!-- PR Title Format: "New package: Publisher.Name version X.Y.Z" or "New version: Publisher.Name version X.Y.Z" -->')
     $bodyLines.Add('')
     $bodyLines.Add('## Description')
     $bodyLines.Add('<!-- Describe what this PR changes. For manifest submissions, include the package name and version. -->')
@@ -470,7 +470,7 @@ foreach ($other in $others) {
 }
 
 $manifests = Build-Manifests -Version $version -ReleaseDate $releaseDate -Installers $installers
-$prTitle = if ($isNewPackage) { "New package: $PackageId version $version" } else { "Update: $PackageId to $version" }
+$prTitle = if ($isNewPackage) { "New package: $PackageId version $version" } else { "New version: $PackageId version $version" }
 $prBody = Build-PrBody -Version $version -Installers $installers -IsNewPackage:$isNewPackage
 
 # Preflight: a dead privacy policy URL would fail review under policy 1.5.1.

@@ -2495,11 +2495,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $id = $env:WINGET_PKG_ID.ToLowerInvariant()
-          $owner = $id.Split('.')[0]
-          $path = "manifests/$($owner[0])/$($id.Replace('.','/'))"
-          $code = gh api -o $null -w '%{http_code}' "repos/microsoft/winget-pkgs/contents/$path" 2>$null
-          if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
+          # winget-pkgs keeps Publisher/Package case; only the first letter is lowercased.
+          $id = $env:WINGET_PKG_ID
+          $path = "manifests/$($id.Substring(0,1).ToLowerInvariant())/$($id.Replace('.','/'))"
+          gh api --silent "repos/microsoft/winget-pkgs/contents/$path" 2>$null
+          if ($LASTEXITCODE -eq 0) {
             Write-Host "::notice::$env:WINGET_PKG_ID exists in microsoft/winget-pkgs; using Dumplings"
             "has_package=true" >> $env:GITHUB_OUTPUT
           } else {
