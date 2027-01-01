@@ -11,18 +11,19 @@
 #   build/bin/cli/Darwin/{x64,arm64}/snishaper
 #   build/bin/gui/Windows/{x64,x86,arm64}/snishaper.exe
 #   build/bin/gui/Linux/{x64,arm64}/SniShaper
+#   build/bin/gui/Darwin/{x64,arm64}/SniShaper
 #   build/bin/android/<apk|aab>/<arch>/<buildType>/Snishaper-Android-<version>.<apk|aab>
 #
 #   Every target directory also receives the runtime seed folders config/ and
-#   rules/. The GUI is never built for Darwin (Wails desktop shell supports
-#   Windows and Linux only); x86 exists on Windows only. Android releases are
-#   universal (all ABIs); <arch> is the single debug ABI for debug builds.
+#   rules/. The GUI is a Wails WebView on Windows, Linux and macOS; x86 exists
+#   on Windows only. Android releases are universal (all ABIs); <arch> is the
+#   single debug ABI for debug builds.
 #
 # ---------------------------------------------------------------------------
-# TARGET MATRIX — 12 artifacts + 1 Android pseudo-target
+# TARGET MATRIX — 14 artifacts + 1 Android pseudo-target
 # ---------------------------------------------------------------------------
 #   CLI : Windows x64/x86/arm64, Linux x64/arm64, Darwin x64/arm64  = 7
-#   GUI : Windows x64/x86/arm64, Linux x64/arm64                    = 5
+#   GUI : Windows x64/x86/arm64, Linux x64/arm64, Darwin x64/arm64  = 7
 #   ANDROID: one universal-ABI APK (AAR + frontend bundle + signed APK),
 #           selected via --type android, outside the per-arch matrix
 #
@@ -31,7 +32,7 @@
 # ---------------------------------------------------------------------------
 #   ./build.sh                                    interactive wizard
 #   ./build.sh --help                             this help
-#   ./build.sh --all                              all 12 targets
+#   ./build.sh --all                              all 14 targets
 #   ./build.sh --type cli --all                   all 7 CLI targets
 #   ./build.sh --type android                     Snishaper-Android APK
 #   ./build.sh --type android --android-build-type debug
@@ -89,6 +90,7 @@
 #   file build/bin/cli/Linux/arm64/snishaper     -> ELF aarch64
 #   file build/bin/gui/Linux/arm64/SniShaper     -> ELF aarch64
 #   file build/bin/cli/Darwin/arm64/snishaper    -> Mach-O arm64
+#   file build/bin/gui/Darwin/arm64/SniShaper    -> Mach-O arm64
 #
 set -euo pipefail
 
@@ -310,8 +312,8 @@ archs_for_platform() {
 
 gui_platform_supported() {
     case "$1" in
-        windows|linux) return 0 ;;
-        *)             return 1 ;;
+        windows|linux|darwin) return 0 ;;
+        *)                    return 1 ;;
     esac
 }
 
@@ -607,17 +609,17 @@ target_state() {
     _t="$1"; _p="$2"; _a="$3"
 
     if ! is_valid_combo "$_t" "$_p" "$_a"; then
-        printf '%s' "skip|not part of the 12-target matrix (GUI is Windows/Linux only)"
+        printf '%s' "skip|not part of the 14-target matrix (x86 is Windows only)"
         return 0
     fi
 
     if [ "$_t" = "gui" ]; then
-        if [ "$_p" = "darwin" ]; then
-            printf '%s' "skip|GUI is not built for Darwin (Windows/Linux only)"
-            return 0
-        fi
         if [ "$HOST_OS" != "$_p" ]; then
             printf '%s' "skip|GUI needs a native $_p host (current host: $HOST_OS)"
+            return 0
+        fi
+        if [ "$_p" = "darwin" ] && [ "$HOST_ARCH" != "$_a" ]; then
+            printf '%s' "skip|Darwin GUI $_a needs a native $_a host"
             return 0
         fi
         if [ "$_p" = "linux" ] && [ "$HOST_ARCH" != "$_a" ]; then
@@ -1056,7 +1058,7 @@ build_target() {
     if [ "$_goos" = "windows" ]; then
         _bin="snishaper.exe"
     fi
-    if [ "$_type" = "gui" ] && [ "$_goos" = "linux" ]; then
+    if [ "$_type" = "gui" ] && { [ "$_goos" = "linux" ] || [ "$_goos" = "darwin" ]; }; then
         _bin="SniShaper"
     fi
     _out="${_dir}/${_bin}"
@@ -1077,7 +1079,7 @@ build_target() {
     # operator explicitly passes --cross on a local machine; --ci and
     # --strict-native clear that flag, keeping ARM64 CI jobs toolchain-free.
     _cgo=0
-    if [ "$_type" = "gui" ] && [ "$_goos" = "linux" ]; then
+    if [ "$_type" = "gui" ] && { [ "$_goos" = "linux" ] || [ "$_goos" = "darwin" ]; }; then
         _cgo=1
     fi
 

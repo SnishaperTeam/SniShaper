@@ -8,7 +8,7 @@
 
 ## 目录
 
-- [构建产物矩阵（12 个目标）](#构建产物矩阵12-个目标)
+- [构建产物矩阵（14 个目标）](#构建产物矩阵14-个目标)
 - [Windows 构建](#windows-构建)
 - [Linux 构建](#linux-构建)
 - [版本与发布渠道](#版本与发布渠道)
@@ -18,7 +18,7 @@
 
 ---
 
-## 构建产物矩阵（12 个目标）
+## 构建产物矩阵（14 个目标）
 
 | 类型 | 平台 | 架构 | 产物 |
 | --- | --- | --- | --- |
@@ -27,10 +27,11 @@
 | CLI | Darwin | `x64` / `arm64` | `build/bin/cli/Darwin/<arch>/snishaper` |
 | GUI | Windows | `x64` / `x86` / `arm64` | `build/bin/gui/Windows/<arch>/snishaper.exe` |
 | GUI | Linux | `x64` / `arm64` | `build/bin/gui/Linux/<arch>/SniShaper` |
+| GUI | Darwin | `x64` / `arm64` | `build/bin/gui/Darwin/<arch>/SniShaper` |
 
-- 7 个 CLI + 5 个 GUI = **12 个目标**；每个目标目录都附带 `config/` 与 `rules/` 种子文件。
-- GUI 不构建 Darwin（Wails 桌面端仅支持 Windows / Linux）；`x86` 仅存在于 Windows。
-- GUI 依赖 GTK/WebKit（Linux）与前端产物，**只在同平台的原生环境构建**；CLI 是纯 Go（`CGO_ENABLED=0`），可在一个运行器上交叉产出全部 7 个目标。
+- 7 个 CLI + 7 个 GUI = **14 个目标**；每个目标目录都附带 `config/` 与 `rules/` 种子文件。
+- GUI 为 Wails WebView；`x86` 仅存在于 Windows。
+- GUI 依赖 GTK/WebKit（Linux）、Cocoa/WebKit（macOS）与前端产物，**只在同平台的原生环境构建**；CLI 是纯 Go（`CGO_ENABLED=0`），可在一个运行器上交叉产出全部 7 个目标。
 
 ### 静默参数
 
@@ -55,7 +56,7 @@ Windows 端 PowerShell 对同一个命名参数只绑定一次，重复取值请
 
 ```bash
 # Linux / macOS / WSL
-./build.sh --all                                              # 全部 12 个目标
+./build.sh --all                                              # 全部 14 个目标
 ./build.sh --type cli --all                                   # 全部 7 个 CLI
 ./build.sh --platform windows --arch arm64 --type cli --type gui
 ./build.sh --ci --platform linux --arch arm64 --type cli --type gui
@@ -80,6 +81,7 @@ Windows 端 PowerShell 对同一个命名参数只绑定一次，重复取值请
 | `linux/arm64` | `ubuntu-26.04-arm` | 原生 ARM64 Linux 运行器 |
 | `linux/x64` | `ubuntu-26.04` | 原生 x64 Linux |
 | `windows/x64/x86/arm64` | `windows-latest` | Go 以 `CGO_ENABLED=0` 直接产出三个架构；GitHub 提供原生 Windows ARM64 运行器后可切换 |
+| `darwin/arm64` | `macos-26` | 原生 Apple Silicon 运行器，随 CLI 一起构建并打包 `SniShaper.app` |
 
 `--ci` / `-CI` 下脚本不会导出任何 `CC`/`CXX`，因此 ARM64 任务的日志中不会出现 `aarch64-linux-gnu-gcc` 或 `osxcross`；CI 会额外检索这两个关键字，命中即判定失败。Windows GUI 的版本资源在每次链接前按目标架构用 go-winres 现场生成（`--arch amd64/386/arm64`，命名 `rsrc_windows_<arch>.syso`），仓库不保留任何裸 syso——因此 Linux/Darwin 构建永远不会链接 Windows 资源对象。
 

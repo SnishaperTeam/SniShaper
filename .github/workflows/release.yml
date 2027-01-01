@@ -1177,12 +1177,22 @@ jobs:
             -IdentityVersion "${{ needs.check.outputs.identity_version }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build CLI (build.sh --ci)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build CLI and GUI (build.sh --ci)
         shell: bash
         run: |
           set -o pipefail
           chmod +x build.sh
-          ./build.sh --ci --platform darwin --arch "${{ matrix.arch }}" --type cli 2>&1 | tee build.log
+          ./build.sh --ci --platform darwin --arch "${{ matrix.arch }}" --type cli --type gui 2>&1 | tee build.log
           if grep -Eqi 'aarch64-linux-gnu|osxcross' build.log; then
             echo "::error::cross toolchain detected in a CI build"
             exit 1
@@ -1193,11 +1203,13 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x macos/scripts/bundle-app.sh
-          # --cli reuses the binary built above; bundle-app.sh would
-          # otherwise rebuild it via build.sh.
-          macos/scripts/bundle-app.sh --cli "$PWD/build/bin/cli/Darwin/${{ matrix.arch }}/snishaper"
+          # Reuse the binaries built above; bundle-app.sh would otherwise
+          # rebuild them via build.sh.
+          macos/scripts/bundle-app.sh \
+            --cli "$PWD/build/bin/cli/Darwin/${{ matrix.arch }}/snishaper" \
+            --gui "$PWD/build/bin/gui/Darwin/${{ matrix.arch }}/SniShaper"
           APP="build/bin/macos/SniShaper.app"
-          test -x "$APP/Contents/MacOS/SnishaperBar"
+          test -x "$APP/Contents/MacOS/SniShaper"
           test -x "$APP/Contents/Resources/bin/snishaper"
           test -f "$APP/Contents/Info.plist"
           test -f "build/bin/macos/SniShaper-macos-$(uname -m).zip"
@@ -1238,8 +1250,8 @@ jobs:
           chmod +x .github/scripts/ci/build-summary.sh
           .github/scripts/ci/build-summary.sh record \
             --project SniShaper \
-            --target "CLI darwin/${{ matrix.arch }}" \
-            --tasks "cli, SnishaperBar app bundle" \
+            --target "CLI+GUI darwin/${{ matrix.arch }}" \
+            --tasks "frontend, cli, gui, SniShaper app bundle" \
             --runner "${{ matrix.runner }}" \
             --outcome "${{ job.status }}" \
             --cache-hit "${{ steps.go.outputs.cache-hit }}" \
@@ -1972,7 +1984,7 @@ jobs:
                 '^SniShaper-macos-(x86_64|arm64)\.zip$' {
                     $a = $Matches[1]
                     $label = if ($a -eq 'x86_64') { 'Intel' } else { 'Apple Silicon' }
-                    return "macOS menu bar app ($label): SniShaper.app with SnishaperBar + headless CLI, ad-hoc signed but not notarized - first launch needs a Gatekeeper allow (see docs/macos-app.md)"
+                    return "macOS desktop app ($label): SniShaper.app with full Wails WebView UI + bundled CLI, ad-hoc signed but not notarized - first launch needs a Gatekeeper allow (see docs/macos-app.md)"
                 }
                 '^Snishaper-Android-.*\.apk$' {
                     return 'Snishaper-Android APK (universal armeabi-v7a/arm64-v8a/x86_64): install via "Install unknown apps" (sideload), no Play Store required'

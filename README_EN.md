@@ -84,7 +84,7 @@ For most users, we recommend downloading the latest stable Windows build straigh
 For the other platforms and for build instructions, see the following documents:
 
 - **[Platform_EN.md](docs/Platform_EN.md)** — per-platform quick start, CLI usage and mobile companions.
-- **[build_EN.md](docs/build_EN.md)** — build guide and the 12-target artifact matrix.
+- **[build_EN.md](docs/build_EN.md)** — build guide and the 14-target artifact matrix.
 
 ---
 
@@ -102,7 +102,7 @@ For detailed technical principles and custom rule guides, refer to the [**GitHub
 
 ## Build and Development
 
-The frontend is currently built with **Wails v3 + React 19 + MUI**, with the core developed in **Go**, supporting Windows / Linux dual-platform GUI and cross-platform CLI for a total of 12 build targets. The full build guide is in **[build_EN.md](docs/build_EN.md)**.
+The frontend is currently built with **Wails v3 + React 19 + MUI**, with the core developed in **Go**, supporting Windows / Linux / macOS GUI and cross-platform CLI for a total of 14 build targets. The full build guide is in **[build_EN.md](docs/build_EN.md)**.
 
 We will complete a native GUI implementation in an upcoming stable release, to reduce the frontend's memory footprint.
 

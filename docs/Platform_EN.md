@@ -46,7 +46,7 @@ Don't need a GUI, or working in a server / SSH environment? This repository incl
 - **No auto-update**: Suitable for long-running server deployments.
 - **Version consistency**: Shares `Package.appxmanifest` as the single version source with the GUI.
 
-For build instructions, see **[build_EN.md — Artifact Matrix](build_EN.md#artifact-matrix-12-targets)**. Artifacts are organized under `build/bin/cli/<Platform>/<Arch>/` — just run the binary to enter the TUI.
+For build instructions, see **[build_EN.md — Artifact Matrix](build_EN.md#artifact-matrix-14-targets)**. Artifacts are organized under `build/bin/cli/<Platform>/<Arch>/` — just run the binary to enter the TUI.
 
 > **Darwin / macOS CLI and GUI Notice:** The Darwin CLI currently does not have a dedicated macOS test machine for continuous real-world testing, so unexpected or currently unknown issues may occur. If you encounter any problems on Darwin / macOS, please report them promptly by opening an [Issue](https://github.com/SnishaperTeam/SniShaper/issues) or a [Pull Request](https://github.com/SnishaperTeam/SniShaper/pulls), so we can investigate and fix them.
 

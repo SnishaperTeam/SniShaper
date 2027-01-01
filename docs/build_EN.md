@@ -8,7 +8,7 @@ This project is built with **Wails v3 + React 19 + MUI**, with a **Go** backend.
 
 ## Table of Contents
 
-- [Artifact matrix (12 targets)](#artifact-matrix-12-targets)
+- [Artifact matrix (14 targets)](#artifact-matrix-14-targets)
 - [Windows Build](#windows-build)
 - [Linux Build](#linux-build)
 - [Version & Release Channel](#version--release-channel)
@@ -18,7 +18,7 @@ This project is built with **Wails v3 + React 19 + MUI**, with a **Go** backend.
 
 ---
 
-## Artifact matrix (12 targets)
+## Artifact matrix (14 targets)
 
 | Type | Platform | Arch | Output |
 | --- | --- | --- | --- |
@@ -27,8 +27,9 @@ This project is built with **Wails v3 + React 19 + MUI**, with a **Go** backend.
 | CLI | Darwin | `x64` / `arm64` | `build/bin/cli/Darwin/<arch>/snishaper` |
 | GUI | Windows | `x64` / `x86` / `arm64` | `build/bin/gui/Windows/<arch>/snishaper.exe` |
 | GUI | Linux | `x64` / `arm64` | `build/bin/gui/Linux/<arch>/SniShaper` |
+| GUI | Darwin | `x64` / `arm64` | `build/bin/gui/Darwin/<arch>/SniShaper` |
 
-7 CLI + 5 GUI = **12 targets**; every target directory also carries the `config/` and `rules/` seed folders. GUI is never built for Darwin, and `x86` exists on Windows only. The GUI needs GTK/WebKit (Linux) and the frontend build, so it only builds on a same-OS native host; the CLI is pure Go (`CGO_ENABLED=0`) and all seven targets can be emitted from one runner without any cross toolchain.
+7 CLI + 7 GUI = **14 targets**; every target directory also carries the `config/` and `rules/` seed folders. `x86` exists on Windows only. The GUI is a Wails WebView and needs GTK/WebKit (Linux), Cocoa/WebKit (macOS) and the frontend build, so it only builds on a same-OS native host; the CLI is pure Go (`CGO_ENABLED=0`) and all seven targets can be emitted from one runner without any cross toolchain.
 
 ### Flags
 
@@ -38,7 +39,7 @@ Flags (`build.sh` / `build_windows.ps1`): `--platform` / `-Platform`, `--arch` /
 
 ```bash
 # Linux / macOS / WSL
-./build.sh --all                                            # all 12 targets
+./build.sh --all                                            # all 14 targets
 ./build.sh --type cli --all                                 # all 7 CLI targets
 ./build.sh --platform windows --arch arm64 --type cli --type gui
 ./build.sh --ci --platform linux --arch arm64 --type cli --type gui
@@ -56,7 +57,7 @@ Flags (`build.sh` / `build_windows.ps1`): `--platform` / `-Platform`, `--arch` /
 
 ### CI: ARM64 is built natively
 
-The regular CI workflow (build.yml, push/PR) builds, smoke-tests, runs Go vet and tests, and runs frontend typecheck and Vitest tests - no packaging, no artifact uploads. The GUI matrix runs one (platform, arch) pair per job, so the ARM64 GUI is only compiled on native ARM runners: `linux/arm64` on `ubuntu-26.04-arm`, `linux/x64` on `ubuntu-26.04`, and `windows/x64|x86|arm64` on `windows-latest` (Go emits `windows/arm64` with `CGO_ENABLED=0`; no cross toolchain). All CLI targets built in CI are pure Go (`CGO_ENABLED=0`) and each matrix job builds the one target for its own platform/arch (Windows/Linux on windows-latest and ubuntu, Darwin/arm64 on the macOS runner), so no cross toolchain is involved. CI no longer builds or releases Darwin/x64 (Intel); that target can still be built locally on an Intel Mac. Packaging (MSIX / zip / tar.gz) happens only in the release pipeline (tag or manual dispatch). Under `--ci` the scripts never export `CC`/`CXX`, so ARM64 logs cannot contain `aarch64-linux-gnu-gcc` or `osxcross`; the CI job greps the log and fails if either appears. For the Windows GUI version resource, it is regenerated per target architecture right before linking with go-winres (`--arch amd64/386/arm64`, emitted as `rsrc_windows_<arch>.syso`); no bare `.syso` is kept in the repository, so Linux/Darwin builds never link a Windows resource object.
+The regular CI workflow (build.yml, push/PR) builds, smoke-tests, runs Go vet and tests, and runs frontend typecheck and Vitest tests - no packaging, no artifact uploads. The GUI matrix runs one (platform, arch) pair per job, so the ARM64 GUI is only compiled on native ARM runners: `linux/arm64` on `ubuntu-26.04-arm`, `linux/x64` on `ubuntu-26.04`, and `windows/x64|x86|arm64` on `windows-latest` (Go emits `windows/arm64` with `CGO_ENABLED=0`; no cross toolchain), and `darwin/arm64` in the dedicated `darwin` job on the macOS runner. All CLI targets built in CI are pure Go (`CGO_ENABLED=0`) and each matrix job builds the one target for its own platform/arch (Windows/Linux on windows-latest and ubuntu, Darwin/arm64 on the macOS runner), so no cross toolchain is involved. CI no longer builds or releases Darwin/x64 (Intel); that target can still be built locally on an Intel Mac. Packaging (MSIX / zip / tar.gz) happens only in the release pipeline (tag or manual dispatch). Under `--ci` the scripts never export `CC`/`CXX`, so ARM64 logs cannot contain `aarch64-linux-gnu-gcc` or `osxcross`; the CI job greps the log and fails if either appears. For the Windows GUI version resource, it is regenerated per target architecture right before linking with go-winres (`--arch amd64/386/arm64`, emitted as `rsrc_windows_<arch>.syso`); no bare `.syso` is kept in the repository, so Linux/Darwin builds never link a Windows resource object.
 
 ### Interactive mode
 

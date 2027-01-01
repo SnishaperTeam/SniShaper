@@ -8,7 +8,7 @@
 
 ## Содержание
 
-- [Матрица артефактов (12 целей)](#матрица-артефактов-12-целей)
+- [Матрица артефактов (14 целей)](#матрица-артефактов-14-целей)
 - [Сборка Windows](#сборка-windows)
 - [Сборка Linux](#сборка-linux)
 - [Версия и канал выпуска](#версия-и-канал-выпуска)
@@ -18,7 +18,7 @@
 
 ---
 
-## Матрица артефактов (12 целей)
+## Матрица артефактов (14 целей)
 
 | Тип | Платформа | Архитектура | Артефакт |
 | --- | --- | --- | --- |
@@ -27,8 +27,9 @@
 | CLI | Darwin | `x64` / `arm64` | `build/bin/cli/Darwin/<arch>/snishaper` |
 | GUI | Windows | `x64` / `x86` / `arm64` | `build/bin/gui/Windows/<arch>/snishaper.exe` |
 | GUI | Linux | `x64` / `arm64` | `build/bin/gui/Linux/<arch>/SniShaper` |
+| GUI | Darwin | `x64` / `arm64` | `build/bin/gui/Darwin/<arch>/SniShaper` |
 
-7 CLI + 5 GUI = **12 целей**; каждая папка цели также содержит seed-каталоги `config/` и `rules/`. GUI не собирается для Darwin, а `x86` существует только для Windows. GUI требует GTK/WebKit (Linux) и сборку фронтенда, поэтому собирается только на нативном хосте той же ОС; CLI — чистый Go (`CGO_ENABLED=0`), все семь целей можно собрать на одном раннере без кросс-тулчейна.
+7 CLI + 7 GUI = **14 целей**; каждая папка цели также содержит seed-каталоги `config/` и `rules/`. `x86` существует только для Windows. GUI — это Wails WebView, требует GTK/WebKit (Linux), Cocoa/WebKit (macOS) и сборку фронтенда, поэтому собирается только на нативном хосте той же ОС; CLI — чистый Go (`CGO_ENABLED=0`), все семь целей можно собрать на одном раннере без кросс-тулчейна.
 
 ### Флаги
 
@@ -38,7 +39,7 @@
 
 ```bash
 # Linux / macOS / WSL
-./build.sh --all                                            # все 12 целей
+./build.sh --all                                            # все 14 целей
 ./build.sh --type cli --all                                 # все 7 CLI-целей
 ./build.sh --platform windows --arch arm64 --type cli --type gui
 ./build.sh --ci --platform linux --arch arm64 --type cli --type gui

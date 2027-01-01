@@ -46,7 +46,7 @@ sudo ./SniShaper
 - **移除更新检测**：无自动更新，适合长期运行的服务器场景。
 - **版本一致**：与 GUI 版共用 `Package.appxmanifest` 作为唯一版本源。
 
-构建方式详见 **[build.md — 构建产物矩阵](build.md#构建产物矩阵12-个目标)**，产物按 `build/bin/cli/<Platform>/<Arch>/` 组织，直接运行即可进入 TUI。
+构建方式详见 **[build.md — 构建产物矩阵](build.md#构建产物矩阵14-个目标)**，产物按 `build/bin/cli/<Platform>/<Arch>/` 组织，直接运行即可进入 TUI。
 
 > **Darwin / macOS CLI及GUI 注意：** 当前 Darwin CLI 由于缺少可用于持续实机测试的 macOS 测试设备，实际使用中可能存在我们尚未预见的问题。若你在 Darwin / macOS 上发现任何异常，请及时提交 [Issue](https://github.com/SnishaperTeam/SniShaper/issues) 或 [Pull Request](https://github.com/SnishaperTeam/SniShaper/pulls)，帮助我们尽快定位和修复问题。
 

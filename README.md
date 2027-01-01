@@ -84,7 +84,7 @@
 对于其它平台的情况和构建方式，详见以下文档：
 
 - **[Platform.md](docs/Platform.md)** — 各平台快速上手、CLI 用法与移动端伴侣。
-- **[build.md](docs/build.md)** — 构建指南与 12 目标产物矩阵。
+- **[build.md](docs/build.md)** — 构建指南与 14 目标产物矩阵。
 
 ---
 
@@ -102,7 +102,7 @@
 
 ## 构建与开发
 
-本项目在目前，前端基于 **Wails v3 + React 19 + MUI** 构建，核心使用 **Go** 开发，支持 Windows / Linux 双平台 GUI 与跨平台 CLI 共 12 个构建目标。完整的构建指南详见 **[build.md](docs/build.md)**。
+本项目在目前，前端基于 **Wails v3 + React 19 + MUI** 构建，核心使用 **Go** 开发，支持 Windows / Linux / macOS GUI 与跨平台 CLI 共 14 个构建目标。完整的构建指南详见 **[build.md](docs/build.md)**。
 
 我们会在不久后的另一个稳定版本完成原生 GUI 实现，减少前端的内存占用。
 

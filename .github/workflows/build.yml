@@ -406,12 +406,22 @@ jobs:
             go-build-${{ runner.os }}-${{ matrix.arch }}-
             go-build-${{ runner.os }}-
 
-      - name: Build CLI (build.sh --ci)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build CLI and GUI (build.sh --ci)
         shell: bash
         run: |
           set -o pipefail
           chmod +x build.sh
-          ./build.sh --ci --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --type cli 2>&1 | tee build.log
+          ./build.sh --ci --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --type cli --type gui 2>&1 | tee build.log
           if grep -Eqi 'aarch64-linux-gnu|osxcross' build.log; then
             echo "::error::cross toolchain detected in a CI build"
             exit 1
@@ -428,6 +438,7 @@ jobs:
           echo "::notice::CLI (${{ matrix.platform }}/${{ matrix.arch }}) version: $V"
           if [ -z "$V" ]; then echo "::error::empty CLI version"; exit 1; fi
           "$BIN" help >/dev/null
+          file "build/bin/gui/Darwin/${{ matrix.arch }}/SniShaper"
 
       # Status contract: the menu bar app polls `snishaper status --json`
       # every 3 seconds, so the JSON shape (at minimum the "service" key)
@@ -446,11 +457,13 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x macos/scripts/bundle-app.sh
-          # --cli reuses the binary built above; bundle-app.sh would
-          # otherwise rebuild it via build.sh.
-          macos/scripts/bundle-app.sh --cli "$PWD/build/bin/cli/Darwin/${{ matrix.arch }}/snishaper"
+          # Reuse the binaries built above; bundle-app.sh would otherwise
+          # rebuild them via build.sh.
+          macos/scripts/bundle-app.sh \
+            --cli "$PWD/build/bin/cli/Darwin/${{ matrix.arch }}/snishaper" \
+            --gui "$PWD/build/bin/gui/Darwin/${{ matrix.arch }}/SniShaper"
           APP="build/bin/macos/SniShaper.app"
-          test -x "$APP/Contents/MacOS/SnishaperBar"
+          test -x "$APP/Contents/MacOS/SniShaper"
           test -x "$APP/Contents/Resources/bin/snishaper"
           test -f "$APP/Contents/Info.plist"
           test -f "build/bin/macos/SniShaper-macos-$(uname -m).zip"
@@ -473,8 +486,8 @@ jobs:
           chmod +x .github/scripts/ci/build-summary.sh
           .github/scripts/ci/build-summary.sh record \
             --project SniShaper \
-            --target "CLI darwin/${{ matrix.arch }}" \
-            --tasks "cli, SnishaperBar app bundle" \
+            --target "CLI+GUI darwin/${{ matrix.arch }}" \
+            --tasks "frontend, cli, gui, SniShaper app bundle" \
             --runner "${{ matrix.runner }}" \
             --outcome "${{ job.status }}" \
             --cache-hit "${{ steps.go.outputs.cache-hit }}" \
