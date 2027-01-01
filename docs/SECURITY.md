@@ -4,11 +4,10 @@
 
 We provide security fixes for the actively maintained release lines:
 
-| Version                                 | Supported          |
-| --------------------------------------- | ------------------ |
-| 1.31.x pre-releases (alpha / beta / rc) | ✅ (best effort)    |
-| 1.30.x (latest stable line)             | ✅                  |
-| < 1.30.x (older versions)               | ❌ (end of support) |
+| Version                     | Supported          |
+| --------------------------- | ------------------ |
+| 1.31.x (latest stable line) | ✅                  |
+| < 1.31.x (older versions)   | ❌ (end of support) |
 
 Pre-release builds ship through the alpha / beta / rc channels and may contain
 known issues. Security problems found in them are still in scope — please
