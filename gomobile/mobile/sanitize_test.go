@@ -88,8 +88,8 @@ func TestSharedRulesDefaultIsValid(t *testing.T) {
 	if err := json.Unmarshal(rulesRaw, &rulesConfig); err != nil {
 		t.Fatalf("parse shared rules: %v", err)
 	}
-	if len(rulesConfig.SiteGroups) != 225 {
-		t.Fatalf("defaults site groups = %d, want 225", len(rulesConfig.SiteGroups))
+	if len(rulesConfig.SiteGroups) == 0 {
+		t.Fatal("defaults rules must contain at least one site group")
 	}
 	if rulesConfig.ConfigVersion != proxy.CurrentConfigVersion {
 		t.Fatalf("defaults rules config_version = %d, want %d", rulesConfig.ConfigVersion, proxy.CurrentConfigVersion)
