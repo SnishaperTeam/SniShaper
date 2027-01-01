@@ -997,7 +997,10 @@
     "restart_now": "立即重启",
     "restart_later": "稍后重启",
     "restart_to_update": "重启以更新",
-    "restart_prompt_desc": "新版安装包已下载完成，是否立即重启程序以完成更新？"
+    "restart_prompt_desc": "新版安装包已下载完成，是否立即重启程序以完成更新？",
+    "sponsor": "赞助支持",
+    "sponsor_desc": "通过爱发电支持 SniShaper 的开发与维护。",
+    "sponsor_action": "前往爱发电"
   },
   "window": {
     "minimize": "最小化",

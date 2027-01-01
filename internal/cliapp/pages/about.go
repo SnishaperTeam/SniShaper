@@ -23,6 +23,7 @@ const (
 	aboutAdaptURL      = "https://github.com/SnishaperTeam/SniShaper/issues/195"
 	aboutPlanURL       = "https://github.com/SnishaperTeam/SniShaper/blob/main/todo.md"
 	aboutMatrixURL     = "https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org"
+	aboutAfdianURL     = "https://afdian.com/a/Snishaper"
 	aboutReleasesURL   = "https://github.com/SnishaperTeam/SniShaper/releases"
 	aboutContribAPIURL = "https://api.github.com/repos/SnishaperTeam/SniShaper/contributors?per_page=100"
 	aboutFallbackVer   = "1.29"
@@ -447,6 +448,7 @@ func About(host Host) *Page {
 		{titleKey: "about.site_adaptation", descKey: "about.site_adaptation_desc", actionKey: "about.participate_now", url: aboutAdaptURL},
 		{titleKey: "about.development_plan", descKey: "about.development_plan_desc", actionKey: "about.view_plan", url: aboutPlanURL},
 		{titleKey: "about.matrix", descKey: "about.matrix_desc", actionKey: "about.join_group", url: aboutMatrixURL},
+		{titleKey: "about.sponsor", descKey: "about.sponsor_desc", actionKey: "about.sponsor_action", url: aboutAfdianURL},
 	}
 
 	var assetList *tview.List

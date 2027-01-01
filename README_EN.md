@@ -56,6 +56,12 @@ Join the Matrix group **[Snishaper and FlowWeaver building](https://matrix.to/#/
 
 ---
 
+## Sponsor
+
+If SniShaper helps you, consider supporting its development and maintenance via **[Afdian](https://afdian.com/a/Snishaper)**.
+
+---
+
 ## TODO
 
 To learn about the next development plan and completed tasks, please refer to [todo.md](todo.md).

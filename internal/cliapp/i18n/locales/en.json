@@ -997,7 +997,10 @@
     "restart_now": "Restart Now",
     "restart_later": "Later",
     "restart_to_update": "Restart to Update",
-    "restart_prompt_desc": "The new package has been downloaded. Restart now to apply the update?"
+    "restart_prompt_desc": "The new package has been downloaded. Restart now to apply the update?",
+    "sponsor": "Sponsor",
+    "sponsor_desc": "Support the development and maintenance of SniShaper via Afdian.",
+    "sponsor_action": "Support on Afdian"
   },
   "window": {
     "minimize": "Minimize",

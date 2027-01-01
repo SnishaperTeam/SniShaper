@@ -56,6 +56,12 @@
 
 ---
 
+## 赞助
+
+如果 SniShaper 对你有帮助，欢迎通过 **[爱发电](https://afdian.com/a/Snishaper)** 赞助支持项目的开发与维护。
+
+---
+
 ## TODO
 
 了解下一步的开发计划及已完成的任务，请参阅[todo.md](todo.md)。

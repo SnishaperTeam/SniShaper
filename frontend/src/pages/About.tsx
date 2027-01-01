@@ -107,6 +107,7 @@ const About: React.FC = () => {
   const handleOpenAdaptation = () => OpenURL('https://github.com/SnishaperTeam/SniShaper/issues/195');
   const handleOpenDevPlan = () => OpenURL('https://github.com/SnishaperTeam/SniShaper/blob/main/todo.md');
   const handleOpenMatrix = () => OpenURL('https://matrix.to/#/!j7cXGinN6v1-6-FyjGKxAfoZrVjzQWRgrOmc3l6zxj4?via=matrix.org');
+  const handleOpenAfdian = () => OpenURL('https://afdian.com/a/Snishaper');
 
   const handleCheckUpdate = async () => {
     if (checkingUpdate) return;
@@ -213,6 +214,7 @@ const About: React.FC = () => {
     { onClick: handleOpenAdaptation, icon: <Megaphone size={24} />, title: t('about.site_adaptation'), desc: t('about.site_adaptation_desc'), action: t('about.participate_now'), color: 'primary.main', full: false },
     { onClick: handleOpenDevPlan, icon: <Map size={24} />, title: t('about.development_plan'), desc: t('about.development_plan_desc'), action: t('about.view_plan'), color: 'success.main', full: false },
     { onClick: handleOpenMatrix, icon: <Users size={24} />, title: t('about.matrix'), desc: t('about.matrix_desc'), action: t('about.join_group'), color: 'warning.main', full: true },
+    { onClick: handleOpenAfdian, icon: <Heart size={24} />, title: t('about.sponsor'), desc: t('about.sponsor_desc'), action: t('about.sponsor_action'), color: 'error.main', full: true },
   ];
 
   const infoCards = [
