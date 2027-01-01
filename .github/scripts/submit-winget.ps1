@@ -15,7 +15,10 @@ param(
     # Empty = WINGET_PRIVACY_URL env, then the canonical docs/PRIVACY.md URL.
     [string]$PrivacyUrl = '',
 
-    [switch]$DryRun
+    [switch]$DryRun,
+
+    # Refresh title/body of the existing open PR only (used after Dumplings creates it).
+    [switch]$UpdatePrBodyOnly
 )
 
 # Submits (or refreshes) the winget-pkgs manifest PR for a stable SniShaper
@@ -479,6 +482,25 @@ if (-not (Test-PolicyUrl -Url $PrivacyUrl)) {
     exit 1
 }
 Write-Host "::notice::privacy policy URL reachable: $PrivacyUrl"
+
+if ($UpdatePrBodyOnly) {
+    if (-not $reusable -or $reusable.head.repo.full_name -ne $ForkRepo) {
+        Write-Host "::error::no open PR from $ForkRepo found to refresh"
+        exit 1
+    }
+    $prNumber = $reusable.number
+    if ($reusable.title -ne $prTitle -or $reusable.body -ne $prBody) {
+        $patch = Invoke-GhApi -Method PATCH -Token $token -Path "/repos/$Upstream/pulls/$prNumber" `
+            -Body @{ title = $prTitle; body = $prBody }
+        if ($patch.Status -ne 200) {
+            Write-Host "::error::cannot update PR #$prNumber title/body (HTTP $($patch.Status))"
+            exit 1
+        }
+        Write-Host "::notice::PR #$prNumber title/body refreshed"
+    }
+    Write-Host "::notice::winget PR ready: https://github.com/$Upstream/pull/$prNumber"
+    exit 0
+}
 
 if ($DryRun) {
     Write-Host "::group::plan"

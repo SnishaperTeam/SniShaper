@@ -153,7 +153,20 @@ jobs:
           Set-Location (Join-Path $env:GITHUB_WORKSPACE 'dumplings')
           .\Core\Index.ps1 -Name $env:DUMPLINGS_TASK -Force -ThrottleLimit 1 -PassThru `
             -PatchPath .\winget-fork.patch.yaml `
-            -EnableWrite $true -EnableMessage $true -EnableSubmit $true
+            -EnableWrite $true -EnableMessage $false -EnableSubmit $true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Sync winget PR body with legacy template
+        if: steps.detect.outputs.has_package == 'true'
+        shell: pwsh
+        env:
+          WINGET_USER_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+          WINGET_PRIVACY_URL: ${{ vars.WINGET_PRIVACY_URL }}
+          FORK_REPO: dongle-china/winget-pkgs
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location (Join-Path $env:GITHUB_WORKSPACE 'snishaper')
+          & .github/scripts/submit-winget.ps1 -Tag "${{ inputs.tag }}" -ForkRepo $env:FORK_REPO -UpdatePrBodyOnly
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # ---------- Path B: new/pending package -> legacy script ----------
