@@ -182,7 +182,7 @@ jobs:
                   "value": priority_values[os.environ["PRIORITY"]],
               },
               {
-                  "field_id": int(os.environ.get("EFFORT_FIELD_ID") or "46064778"),
+                  "field_id": int(os.environ.get("EFFORT_FIELD_ID") or "46064780"),
                   "value": effort_values[os.environ["EFFORT"]],
               },
           ]
