@@ -24,10 +24,18 @@ var startCoreProcessFn = startCoreProcess
 var corePingAttempts = 75
 
 // CoreClient is an RPC client that communicates with the core process.
+//
+// 复用一条到 core 的长连接：每次调用都新建 TCP + gob RPC 客户端会在 GUI/CLI
+// 的 2 秒状态轮询下持续产生大量 gob 编译、bufio 与压缩缓冲分配，导致堆反复
+// 增长。连接出错时丢弃并在下一次调用重连。
 type CoreClient struct {
 	startMu sync.Mutex
 	tokenMu sync.Mutex
 	token   string
+
+	rpcMu   sync.Mutex
+	rpc     *rpc.Client
+	rpcAddr string
 }
 
 // attachOnly makes EnsureRunning reuse any healthy core instead of replacing a
@@ -102,6 +110,18 @@ func (c *CoreClient) invalidateToken() {
 	c.tokenMu.Lock()
 	c.token = ""
 	c.tokenMu.Unlock()
+	c.closeRPC()
+}
+
+// closeRPC drops the persistent RPC connection (if any).
+func (c *CoreClient) closeRPC() {
+	c.rpcMu.Lock()
+	if c.rpc != nil {
+		_ = c.rpc.Close()
+		c.rpc = nil
+	}
+	c.rpcAddr = ""
+	c.rpcMu.Unlock()
 }
 
 // announceToken sends the client's token announcement so the core can reject
@@ -132,14 +152,40 @@ func (c *CoreClient) dial() (*rpc.Client, error) {
 	return rpc.NewClient(conn), nil
 }
 
-// Call invokes an RPC method on the core process.
+// Call invokes an RPC method on the core process, reusing one connection.
 func (c *CoreClient) Call(method string, args any, reply any) error {
-	client, err := c.dial()
-	if err != nil {
-		return err
+	addr := coreRPCAddress()
+	c.rpcMu.Lock()
+	if c.rpc != nil && c.rpcAddr != addr {
+		_ = c.rpc.Close()
+		c.rpc = nil
 	}
-	defer client.Close()
-	return client.Call(method, args, reply)
+	if c.rpc == nil {
+		c.rpcMu.Unlock()
+		fresh, err := c.dial()
+		if err != nil {
+			return err
+		}
+		c.rpcMu.Lock()
+		if c.rpc == nil || c.rpcAddr != addr {
+			if c.rpc != nil {
+				_ = c.rpc.Close()
+			}
+			c.rpc, c.rpcAddr = fresh, addr
+			fresh = nil
+		}
+		if fresh != nil {
+			_ = fresh.Close()
+		}
+	}
+	err := c.rpc.Call(method, args, reply)
+	if err != nil {
+		_ = c.rpc.Close()
+		c.rpc = nil
+		c.rpcAddr = ""
+	}
+	c.rpcMu.Unlock()
+	return err
 }
 
 // Ping reports whether the core process is reachable and accepts our token
