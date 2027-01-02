@@ -264,7 +264,7 @@
     },
     "respect_hosts": {
       "title": "Respect System Hosts",
-      "hint": "Check the OS hosts file before resolving a domain: mapped names return the hosts address directly without DoH, blocked names are never resolved, and mapped names bypass proxy rules.",
+      "hint": "Applies only to domains that match no proxy rule: mapped names use the system hosts address and skip DoH; otherwise the DNS settings below apply. Domains matching a proxy rule are still handled by the rule.",
       "saved": "System hosts setting updated"
     },
     "no_nodes": "No DNS Nodes",
