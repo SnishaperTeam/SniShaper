@@ -58,7 +58,7 @@ func copyFileVerified(src, dst, want string) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return err
@@ -271,6 +271,10 @@ func normalizeThumbprint(s string) string {
 
 // signerThumbprint extracts the SHA-1 thumbprint of the verified leaf signing
 // certificate from the WinVerifyTrust state data.
+func pointerFromUintptr(p uintptr) unsafe.Pointer {
+	return *(*unsafe.Pointer)(unsafe.Pointer(&p))
+}
+
 func signerThumbprint(stateData uintptr) (string, error) {
 	if stateData == 0 {
 		return "", fmt.Errorf("WinVerifyTrust returned no state data")
@@ -283,11 +287,11 @@ func signerThumbprint(stateData uintptr) (string, error) {
 	if signer == 0 {
 		return "", fmt.Errorf("WTHelperGetProvSignerFromChain failed")
 	}
-	sg := (*cryptProviderSignerHeader)(unsafe.Pointer(signer))
+	sg := (*cryptProviderSignerHeader)(pointerFromUintptr(signer))
 	if sg.CsCertChain == 0 || sg.PasCertChain == 0 {
 		return "", fmt.Errorf("signer certificate chain is empty")
 	}
-	entry := (*cryptProviderCertHeader)(unsafe.Pointer(sg.PasCertChain))
+	entry := (*cryptProviderCertHeader)(pointerFromUintptr(sg.PasCertChain))
 	if entry.PCert == 0 {
 		return "", fmt.Errorf("signer leaf certificate is missing")
 	}

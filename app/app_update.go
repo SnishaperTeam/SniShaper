@@ -976,7 +976,7 @@ func (a *App) DownloadUpdateAsset(assetURL string) (DownloadResult, error) {
 	succeeded := false
 	defer func() {
 		if !succeeded {
-			os.RemoveAll(dir)
+			_ = os.RemoveAll(dir)
 		}
 	}()
 	dest := filepath.Join(dir, fileName)

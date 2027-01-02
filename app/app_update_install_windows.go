@@ -95,7 +95,7 @@ func copyFileAndHash(src, dst string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return "", err
@@ -126,16 +126,16 @@ func (a *App) launchInstaller(localPath, expectedSHA string) error {
 	privatePath := filepath.Join(dir, filepath.Base(localPath))
 	sum, err := copyFileAndHash(localPath, privatePath)
 	if err != nil {
-		os.RemoveAll(dir)
-		return fmt.Errorf("installer integrity copy failed: %v", err)
+		_ = os.RemoveAll(dir)
+		return fmt.Errorf("installer integrity copy failed: %w", err)
 	}
 	if !strings.EqualFold(sum, expected) {
-		os.RemoveAll(dir)
+		_ = os.RemoveAll(dir)
 		return fmt.Errorf("installer changed before launch (sha256 mismatch), refusing to run")
 	}
 	a.appendLog("[update] Launching installer in normal UI mode: " + privatePath)
 	if err := shellExecute("runas", privatePath, "", dir); err != nil {
-		os.RemoveAll(dir)
+		_ = os.RemoveAll(dir)
 		return err
 	}
 	return nil

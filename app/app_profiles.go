@@ -443,11 +443,11 @@ func (a *App) SwitchProfile(name string) error {
 		cleanupTmps()
 		if restoreErr := restoreProfileFiles(saved); restoreErr != nil {
 			a.appendLog("[profiles] failed to restore previous live files: " + restoreErr.Error())
-			return fmt.Errorf("%w; restore previous files: %v", cause, restoreErr)
+			return fmt.Errorf("%w; restore previous files: %w", cause, restoreErr)
 		}
 		if reloadErr := a.ruleManager.LoadConfig(); reloadErr != nil {
 			a.appendLog("[profiles] failed to reload previous configuration: " + reloadErr.Error())
-			return fmt.Errorf("%w; reload previous configuration: %v", cause, reloadErr)
+			return fmt.Errorf("%w; reload previous configuration: %w", cause, reloadErr)
 		}
 		a.appendLog(fmt.Sprintf("[profiles] switch to profile %q rolled back", name))
 		return cause

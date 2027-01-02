@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -311,7 +312,8 @@ func (a *App) fetchRemoteRules(validate func([]byte) error) ([]byte, string, err
 		return body, candidates[0].label, nil
 	} else {
 		a.appendLog(fmt.Sprintf("[rules-update] %s failed: %v", candidates[0].label, err))
-		if ie, ok := err.(*rulesIntegrityError); ok {
+		var ie *rulesIntegrityError
+		if errors.As(err, &ie) {
 			integrityErr = ie
 			integritySource = candidates[0].label
 		}
@@ -355,7 +357,8 @@ func (a *App) fetchRemoteRules(validate func([]byte) error) ([]byte, string, err
 			cancel()
 			return r.body, r.source, nil
 		}
-		if ie, ok := r.err.(*rulesIntegrityError); ok {
+		var ie *rulesIntegrityError
+		if errors.As(r.err, &ie) {
 			integrityErr = ie
 			integritySource = r.source
 		}
