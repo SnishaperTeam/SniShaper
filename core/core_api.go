@@ -20,7 +20,49 @@ import (
 	"snishaper/common"
 )
 
-const coreRPCAddr = "127.0.0.1:18933"
+// coreRPCAddrDefault is the default loopback address of the core RPC service.
+//
+// The port is fixed so that a second instance of the app (and the autostart /
+// tray helpers) can locate the already-running core instead of spawning a
+// competing one.
+//
+// Override it with SNISHAPER_CORE_RPC_ADDR to run an isolated instance
+// alongside a real one. This is not just about a busy port: EnsureRunning()
+// deliberately shuts down a core it does not recognise as its own build (see
+// ensureRunningWithElevation), so an isolated instance that shares this address
+// would tear down the user's running proxy.
+const coreRPCAddrDefault = "127.0.0.1:18933"
+
+// coreRPCAddress returns the core RPC address to bind/connect to.
+//
+// It is resolved on every call rather than cached in an init, because a
+// development launcher needs to set SNISHAPER_CORE_RPC_ADDR from main(), which
+// runs after package init. The value is read from the environment of the
+// current process; a spawned core child inherits it.
+func coreRPCAddress() string {
+	if v := strings.TrimSpace(os.Getenv("SNISHAPER_CORE_RPC_ADDR")); v != "" {
+		return v
+	}
+	return coreRPCAddrDefault
+}
+
+// coreRPCTokenPath returns the token file used to authenticate against the core
+// listening on the current RPC address.
+//
+// The default listener is a per-user singleton, but the GUI and the CLI are
+// built into different directories (build/bin/gui/... and build/bin/cli/...).
+// Keeping the token next to each executable made a CLI running from its own
+// directory read no token at all, so Ping failed and every runtime command
+// reported "service not running" even while the GUI's core was serving traffic.
+// The shared user-level file fixes that. Instances on an overridden address
+// (isolated development builds) keep an executable-local token so they do not
+// overwrite the real instance's token.
+func coreRPCTokenPath(execDir string) string {
+	if coreRPCAddress() == coreRPCAddrDefault {
+		return common.UserConfigPath("core_rpc_token")
+	}
+	return filepath.Join(execDir, "core_rpc_token")
+}
 
 const (
 	// coreRPCHandshakeTimeout bounds how long either side waits for the
@@ -286,6 +328,14 @@ func verifyHandshake(conn net.Conn) bool {
 	return tokenMatches(string(buf))
 }
 
+// GetListenPort exposes the port the core actually listens on. It can differ
+// from settings.json when the configured port was occupied at start time, so
+// clients must not compute it from their own copy of the config.
+func (s *coreService) GetListenPort(_ EmptyArgs, reply *StringReply) error {
+	reply.Value = s.runtime.currentListenPort()
+	return nil
+}
+
 // RunCoreMain starts the core RPC server. Called from main when --core flag is present.
 func RunCoreMain() error {
 	if coreTokenErr != nil {
@@ -325,18 +375,19 @@ func RunCoreMain() error {
 
 	// Bind before publishing the token: a losing instance must never overwrite
 	// or later delete the token of the instance that owns the RPC port.
-	listener, err = net.Listen("tcp", coreRPCAddr)
+	listener, err = net.Listen("tcp", coreRPCAddress())
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
 
-	// Write RPC token to the per-user config dir for the client to read.
-	// Not next to the exe: the portable install keeps the exe in a
-	// user-writable directory, where a non-elevated process could read the
-	// token and then drive the elevated core.
-	tokenPath := filepath.Join(common.UserConfigDir(), "core_rpc_token")
-	if err := os.MkdirAll(filepath.Dir(tokenPath), 0755); err != nil {
+	// Write RPC token to the shared per-user config dir for the client to read
+	// (or next to the executable for an isolated instance on an overridden
+	// RPC address). Not the exe dir by default: the portable install keeps the
+	// exe in a user-writable directory, where a non-elevated process could
+	// read the token and then drive the elevated core.
+	tokenPath := coreRPCTokenPath(runtime.execDir)
+	if err := os.MkdirAll(filepath.Dir(tokenPath), 0700); err != nil {
 		return fmt.Errorf("failed to prepare RPC token dir: %w", err)
 	}
 	if err := os.WriteFile(tokenPath, []byte(coreRPCToken), 0600); err != nil {
@@ -349,7 +400,6 @@ func RunCoreMain() error {
 			_ = os.Remove(tokenPath)
 		}
 	}()
-
 	for {
 		conn, err := listener.Accept()
 		if err != nil {

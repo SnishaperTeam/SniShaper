@@ -147,3 +147,6 @@ gomobile/go.work.sum
 *.jks
 *.keystore
 AGENTS.md
+
+# Independent native GUI repository
+/SniShaper-GUI/

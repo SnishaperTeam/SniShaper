@@ -591,6 +591,8 @@
     "gfwlist_check": "GFWList 状态检测",
     "preloaded": "已预加载 {count} 条路由规则",
     "inactive": "规则源未激活",
+    "update_list": "更新规则列表",
+    "updating": "更新中...",
     "save_apply": "应用并保存设置",
     "features": "功能说明",
     "feature_smart": "智能模式",
@@ -599,7 +601,9 @@
     "feature_priority_desc": "手动定义的【规则】页面条目拥有最高优先级。若均未命中且分流开启，则走此处的自动逻辑。",
     "notifications": {
       "saved": "分流设置已保存",
-      "saved_desc": "新的自动分流策略已经应用。"
+      "saved_desc": "新的自动分流策略已经应用。",
+      "updated": "规则源已更新",
+      "updated_desc": "当前已加载 {count} 条自动分流规则。"
     }
   },
   "network": {

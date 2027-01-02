@@ -363,6 +363,17 @@ func (a *App) startupV3() {
 		})
 	}
 
+	// GFWList cache is refreshed on startup when missing or stale; failures keep
+	// the bundled cache so auto-routing stays usable offline.
+	a.runSafeAsync("startup gfwlist update", func() {
+		select {
+		case <-time.After(autoRulesUpdateDelay):
+		case <-a.ctx.Done():
+			return
+		}
+		a.refreshGFWListIfNeeded()
+	})
+
 	a.startIPv6Monitor()
 	a.RefreshIPv6Check()
 	a.startRouteEventsPoller()

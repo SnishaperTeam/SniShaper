@@ -50,6 +50,20 @@ func listenAddress() string {
 	return rm.GetListenAddress()
 }
 
+// serviceListenPort returns the running core's port, falling back to the local
+// config when the service is unreachable. Runtime commands must use the core's
+// value: the core may have switched ports because the configured one was busy,
+// and a CLI build can live in a directory with a different settings.json than
+// the GUI that started the core.
+func serviceListenPort(c *core.CoreClient) string {
+	if c != nil {
+		if port, err := c.GetListenPort(); err == nil && port != "" {
+			return port
+		}
+	}
+	return listenPort()
+}
+
 func opStartProxy(out cmdOut) int {
 	c := opRequireService(out)
 	if c == nil {
@@ -59,7 +73,7 @@ func opStartProxy(out cmdOut) int {
 		out("启动代理失败: " + err.Error())
 		return 1
 	}
-	out(fmt.Sprintf("代理已启动 (HTTP/SOCKS5 混合端口 %s)", net.JoinHostPort(listenAddress(), listenPort())))
+	out(fmt.Sprintf("代理已启动 (HTTP/SOCKS5 混合端口 %s)", net.JoinHostPort(listenAddress(), serviceListenPort(c))))
 	return 0
 }
 
@@ -84,6 +98,24 @@ func opStopProxy(out cmdOut) int {
 	}
 	out("代理已停止")
 	return 0
+}
+
+// disableManagedSystemProxy turns off the system proxy only when it points at
+// the given local port, so a proxy the user configured elsewhere is untouched.
+func disableManagedSystemProxy(out cmdOut, port string) error {
+	status := sysproxy.GetSystemProxyStatus()
+	if !status.Enabled {
+		return nil
+	}
+	if !strings.EqualFold(strings.TrimSpace(status.Server), "127.0.0.1:"+port) {
+		return nil
+	}
+	if err := sysproxy.DisableSystemProxy(); err != nil {
+		out("关闭系统代理失败: " + err.Error())
+		return err
+	}
+	out("已关闭指向本服务的系统代理")
+	return nil
 }
 
 func opEnableSysProxy(out cmdOut) int {
@@ -182,7 +214,7 @@ func opStatus(args []string, out cmdOut) int {
 		return 0
 	}
 	out(fmt.Sprintf("代理: %s", map[bool]string{true: "开", false: "关"}[c.IsProxyRunning()]))
-	out(fmt.Sprintf("混合端口 (HTTP/SOCKS5): %s", net.JoinHostPort(listenAddress(), listenPort())))
+	out(fmt.Sprintf("混合端口 (HTTP/SOCKS5): %s", net.JoinHostPort(listenAddress(), serviceListenPort(c))))
 	out("模式: " + c.GetProxyMode())
 	ts := c.GetTUNStatus()
 	out(fmt.Sprintf("TUN: %s (%s)", map[bool]string{true: "开", false: "关"}[ts.Running], ts.Message))

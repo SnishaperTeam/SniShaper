@@ -85,6 +85,9 @@ func (a *App) GetProxyDiagnostics() ProxyDiagnostics {
 	c := core.NewCoreClient()
 	diag.ServiceRunning = c.Ping()
 	if diag.ServiceRunning {
+		if port := a.GetRunningListenPort(); port != 0 {
+			diag.ListenPort = port
+		}
 		var info core.CoreInfoReply
 		if err := c.Call("Core.GetInfo", core.EmptyArgs{}, &info); err == nil {
 			diag.CorePID = info.PID
@@ -135,7 +138,10 @@ func (a *App) ProxySelfCheck() ProxySelfCheckResult {
 		Detail: map[bool]string{true: "核心服务可达", false: "服务未运行，请先执行 snishaper start"}[serviceUp],
 	})
 
-	httpPort := a.GetListenPort()
+	httpPort := a.GetRunningListenPort()
+	if httpPort == 0 {
+		httpPort = a.GetListenPort()
+	}
 	httpAddr := a.localProxyServer(httpPort)
 	listening := false
 	if ok, detail, elapsed := dialCheck(httpAddr, 2*time.Second); ok {

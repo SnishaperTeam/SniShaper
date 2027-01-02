@@ -43,5 +43,5 @@
     "api_key": ""
   },
   "migration_enabled": true,
-  "respect_system_hosts": false
+  "respect_system_hosts": true
 }

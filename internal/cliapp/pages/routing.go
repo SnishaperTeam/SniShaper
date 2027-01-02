@@ -57,6 +57,7 @@ func Routing(host Host) *Page {
 	var stagedDirty bool
 	var stagedVersion uint64
 	var saving bool
+	var gfwBusy bool
 
 	currentPalette := func() Palette {
 		mu.Lock()
@@ -219,8 +220,41 @@ func Routing(host Host) *Page {
 		}()
 	})
 
+	runRefreshGFW := func(h Host) {
+		if h == nil {
+			return
+		}
+		a := h.App()
+		if a == nil {
+			return
+		}
+		mu.Lock()
+		if gfwBusy {
+			mu.Unlock()
+			return
+		}
+		gfwBusy = true
+		mu.Unlock()
+		h.Refresh()
+		go func() {
+			_, err := a.RefreshGFWList()
+			st := a.GetAutoRoutingStatus()
+			mu.Lock()
+			gfwBusy = false
+			mu.Unlock()
+			if err != nil {
+				h.Log(h.T("common.failed") + ": " + err.Error())
+			} else {
+				h.Log(h.T("routing.notifications.updated") + " " +
+					h.T("routing.notifications.updated_desc", map[string]any{"count": st.DomainCount}))
+			}
+			h.Refresh()
+		}()
+	}
+
 	actions := []Action{
 		{Label: label(host, "connections.copy_detail"), Width: 24, Run: func(h Host) { copySelected(h) }},
+		{Label: label(host, "routing.update_list"), Width: 24, Run: runRefreshGFW},
 	}
 	bar, buttons := NewActionBar(host, actions)
 
@@ -275,6 +309,7 @@ func Routing(host Host) *Page {
 		}
 		mode := stagedMode
 		busy := saving
+		gfwRefreshing := gfwBusy
 		mu.Unlock()
 
 		flowTitle := " " + h.T("routing.traffic_flow") + " "
@@ -298,6 +333,7 @@ func Routing(host Host) *Page {
 		sig.WriteString(mode)
 		sig.WriteString("|")
 		fmt.Fprintf(&sig, "busy:%t|", busy)
+		fmt.Fprintf(&sig, "gfwbusy:%t|", gfwRefreshing)
 		sig.WriteString(flowTitle)
 		sig.WriteString("|")
 		sig.WriteString(strategyTitle)
@@ -320,11 +356,16 @@ func Routing(host Host) *Page {
 		if busy {
 			saveLabel = h.T("common.saving")
 		}
+		updateGFWLabel := h.T("routing.update_list")
+		if gfwRefreshing {
+			updateGFWLabel = h.T("routing.updating")
+		}
 		labels := []string{
 			h.T("routing.modes.off"),
 			h.T("routing.modes.smart"),
 			saveLabel,
 			h.T("connections.copy_detail"),
+			updateGFWLabel,
 		}
 		sigStr := sig.String()
 		isEmpty := len(snap) == 0
@@ -347,6 +388,9 @@ func Routing(host Host) *Page {
 					if len(buttons) > 0 {
 						SetButtonLabel(buttons[0], labels[3])
 					}
+					if len(buttons) > 1 {
+						SetButtonLabel(buttons[1], labels[4])
+					}
 					selectedStyle := tcell.StyleDefault.Background(p.Accent).Foreground(p.AccentText).Bold(true)
 					unselectedNormal := tcell.StyleDefault.Background(p.Bar).Foreground(p.Muted)
 					unselectedActive := tcell.StyleDefault.Background(p.Border).Foreground(p.Text).Bold(true)
@@ -362,6 +406,9 @@ func Routing(host Host) *Page {
 					SetButtonTheme(saveBtn, p, !busy)
 					if len(buttons) > 0 {
 						SetButtonTheme(buttons[0], p, !isEmpty)
+					}
+					if len(buttons) > 1 {
+						SetButtonTheme(buttons[1], p, !gfwRefreshing)
 					}
 
 					mu.Lock()

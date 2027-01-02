@@ -591,6 +591,8 @@
     "gfwlist_check": "GFWList Status",
     "preloaded": "Preloaded {count} routing rules",
     "inactive": "Rule source inactive",
+    "update_list": "Update Rules",
+    "updating": "Updating...",
     "save_apply": "Save & Apply",
     "features": "Features",
     "feature_smart": "Smart Mode",
@@ -599,7 +601,9 @@
     "feature_priority_desc": "Manually defined 'Rules' have the highest priority. Auto routing applies if no rules match.",
     "notifications": {
       "saved": "Routing settings saved",
-      "saved_desc": "New auto routing policy has been applied."
+      "saved_desc": "New auto routing policy has been applied.",
+      "updated": "Rule source updated",
+      "updated_desc": "Currently loaded {count} auto routing rules."
     }
   },
   "network": {

@@ -55,6 +55,8 @@ func newApp(refreshPools bool) *App {
 	if err != nil {
 		log.Printf("[warn] Failed to load config at init: %v", err)
 	}
+	ensureRespectSystemHostsDefault(ruleManager, settingsPath)
+	ensureTUNDefaults(ruleManager, settingsPath)
 
 	// Attach the subscription store only after the shipped rules are loaded:
 	// the manager snapshots them so the built-in entry can restore them.
@@ -113,6 +115,66 @@ func newApp(refreshPools bool) *App {
 	ruleManager.InitAutoRouter(a.proxyServer.GetDoHResolver())
 
 	return a
+}
+
+// ensureRespectSystemHostsDefault enables the system-hosts setting when the
+// settings file has no explicit value. The core library serializes the flag as
+// a plain bool, so an absent key and an explicit false look the same after
+// loading; checking the raw JSON lets first-run and upgraded configs default
+// to enabled while preserving a user's explicit opt-out.
+func ensureRespectSystemHostsDefault(rm *proxy.RuleManager, settingsPath string) {
+	if rm == nil {
+		return
+	}
+	data, err := os.ReadFile(settingsPath)
+	if err == nil {
+		var raw map[string]json.RawMessage
+		if json.Unmarshal(data, &raw) == nil {
+			if _, ok := raw["respect_system_hosts"]; ok {
+				return
+			}
+		}
+	}
+	if err := rm.SetRespectSystemHosts(true); err != nil {
+		log.Printf("[warn] Failed to enable default respect_system_hosts: %v", err)
+	}
+}
+
+// ensureTUNDefaults fills TUN routing/DNS defaults when older configs omitted
+// them. AutoRoute must be on for TUN to take over system traffic; without it
+// the adapter starts but no route is added, so TUN looks identical to off.
+func ensureTUNDefaults(rm *proxy.RuleManager, settingsPath string) {
+	if rm == nil {
+		return
+	}
+	cfg := rm.GetTUNConfig()
+	changed := false
+	hasAutoRoute, hasDNSHijack := false, false
+	if data, err := os.ReadFile(settingsPath); err == nil {
+		var raw map[string]json.RawMessage
+		if json.Unmarshal(data, &raw) == nil {
+			if tunRaw, ok := raw["tun"]; ok {
+				var tun map[string]json.RawMessage
+				if json.Unmarshal(tunRaw, &tun) == nil {
+					_, hasAutoRoute = tun["auto_route"]
+					_, hasDNSHijack = tun["dns_hijack"]
+				}
+			}
+		}
+	}
+	if !hasAutoRoute {
+		cfg.AutoRoute = true
+		changed = true
+	}
+	if !hasDNSHijack {
+		cfg.DNSHijack = true
+		changed = true
+	}
+	if changed {
+		if err := rm.UpdateTUNConfig(cfg); err != nil {
+			log.Printf("[warn] Failed to apply TUN defaults: %v", err)
+		}
+	}
 }
 
 // syncCoreListenAddr copies the port chosen by the core process (which may
@@ -298,6 +360,25 @@ func (a *App) GetListenPort() int {
 		return 8080
 	}
 	return port
+}
+
+// GetRunningListenPort returns the port the core is actually serving on, or 0
+// when the core is unreachable. Diagnostics must use this rather than the local
+// settings copy: the core can fall back to another port when the configured one
+// was occupied, and a CLI process may have a different settings.json anyway.
+func (a *App) GetRunningListenPort() int {
+	if a.core == nil {
+		return 0
+	}
+	port, err := a.core.GetListenPort()
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(port))
+	if err != nil || n < 1 || n > 65535 {
+		return 0
+	}
+	return n
 }
 
 func (a *App) restartProxy() error {

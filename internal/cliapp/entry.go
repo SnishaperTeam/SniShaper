@@ -74,6 +74,13 @@ func Run(args []string, headless bool) int {
 		return 0
 	}
 
+	// One-shot commands and the TUI attach to a healthy core instead of
+	// replacing it. The GUI hosts its core from its own build directory; letting
+	// a CLI command run EnsureRunning would shut that core down, drop the GUI's
+	// session and switch the core to the CLI's config directory. The --serve
+	// service is excluded: it is the owner of the core it starts.
+	core.SetAttachOnly(true)
+
 	filtered := make([]string, 0, len(args))
 	for _, arg := range args {
 		if !guiOnlyFirstArgs[arg] && arg != "--cli" {

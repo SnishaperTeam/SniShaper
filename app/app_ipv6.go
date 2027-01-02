@@ -3,16 +3,16 @@ package app
 import (
 	"fmt"
 	"net"
+	"strings"
 	"time"
 )
 
-// checkIPv6Available reports whether any up interface carries a usable IPv6
-// address beyond link-local/loopback. ULA (fc00::/7) addresses count: many
-// ISPs and routers (NAT66 / NPTv6 / NAT64 deployments) provide IPv6
-// connectivity through ULA prefixes, so an interface with only ULA is still
-// an IPv6-enabled network — it must not be reported as IPv4-only. Whether
-// global addresses are actually reachable is a runtime concern handled by the
-// dialer (orderIPsByDNSMode), not by this capability check.
+// checkIPv6Available reports whether any up interface carries a real global
+// unicast IPv6 address suitable for outbound IPv6 connectivity. Link-local,
+// loopback, multicast, ULA (fc00::/7), Teredo (2001:0000::/32) and 6to4
+// (2002::/16) are ignored, and common virtual tunnel adapters are skipped:
+// Windows commonly keeps a Teredo pseudo-interface address even when the
+// machine has no working native IPv6.
 func (a *App) checkIPv6Available() bool {
 	ifaces, err := net.Interfaces()
 	if err != nil {
@@ -20,6 +20,9 @@ func (a *App) checkIPv6Available() bool {
 	}
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagUp == 0 {
+			continue
+		}
+		if isVirtualTunnelInterface(iface) {
 			continue
 		}
 		addrs, err := iface.Addrs()
@@ -31,8 +34,7 @@ func (a *App) checkIPv6Available() bool {
 			if !ok {
 				continue
 			}
-			ip := ipnet.IP
-			if ip.To4() == nil && !ip.IsLinkLocalUnicast() && !ip.IsLoopback() && !ip.IsUnspecified() {
+			if isUsableGlobalIPv6(ipnet.IP) {
 				return true
 			}
 		}
@@ -70,4 +72,48 @@ func (a *App) startIPv6Monitor() {
 			}
 		}
 	})
+}
+
+// isUsableGlobalIPv6 reports whether ip is a real global unicast IPv6 address
+// suitable for outbound IPv6 connectivity. Link-local, loopback, multicast,
+// ULA (fc00::/7), Teredo (2001:0000::/32) and 6to4 (2002::/16) are excluded:
+// Windows commonly keeps a Teredo pseudo-interface address even without
+// working native IPv6, which must not be treated as IPv6 availability.
+func isUsableGlobalIPv6(ip net.IP) bool {
+	if ip == nil || ip.To4() != nil {
+		return false
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() {
+		return false
+	}
+	// ULA is a real IPv6 network too; accept it alongside global unicast.
+	isULA := len(ip.To16()) == 16 && ip.To16()[0]&0xfe == 0xfc
+	if !ip.IsGlobalUnicast() && !isULA {
+		return false
+	}
+	v6 := ip.To16()
+	if len(v6) != 16 {
+		return false
+	}
+	// Teredo 2001:0000::/32
+	if v6[0] == 0x20 && v6[1] == 0x01 && v6[2] == 0x00 && v6[3] == 0x00 {
+		return false
+	}
+	// 6to4 2002::/16
+	if v6[0] == 0x20 && v6[1] == 0x02 {
+		return false
+	}
+	return true
+}
+
+// isVirtualTunnelInterface filters common Windows/virtual tunnel adapters
+// that may carry a synthetic IPv6 address without usable IPv6 egress.
+func isVirtualTunnelInterface(iface net.Interface) bool {
+	name := strings.ToLower(iface.Name)
+	for _, key := range []string{"teredo", "isatap", "6to4", "pseudo-interface", "loopback"} {
+		if strings.Contains(name, key) {
+			return true
+		}
+	}
+	return false
 }

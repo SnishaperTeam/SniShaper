@@ -622,9 +622,10 @@ func (r *coreRuntime) startTUN() (err error) {
 	return nil
 }
 
-// verifyTUNDataPlane 通过 TUN 接口发送 DNS 查询（绑定 TUN 自身地址作为源），
-// 验证 gvisor 数据面是否正常。查询会被 gvisor 劫持并由 Handler 返回 fake-ip 响应。
+// verifyTUNDataPlane 通过 TUN 接口发送 DNS 查询，验证 gvisor 数据面是否正常。
+// 查询会被 gvisor 劫持并由 Handler 返回 fake-ip 响应。
 func verifyTUNDataPlane(tunIP string, timeout time.Duration) error {
+	_ = tunIP // 由系统按路由选择 TUN 接口源地址，避免绑定未配置的网关地址失败
 	msg := new(dns.Msg)
 	msg.Id = dns.Id()
 	msg.RecursionDesired = true
@@ -634,11 +635,7 @@ func verifyTUNDataPlane(tunIP string, timeout time.Duration) error {
 		return err
 	}
 
-	laddr, err := net.ResolveUDPAddr("udp4", net.JoinHostPort(tunIP, "0"))
-	if err != nil {
-		return err
-	}
-	conn, err := net.DialUDP("udp4", laddr, &net.UDPAddr{IP: net.ParseIP("1.1.1.1"), Port: 53})
+	conn, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.ParseIP("1.1.1.1"), Port: 53})
 	if err != nil {
 		return err
 	}

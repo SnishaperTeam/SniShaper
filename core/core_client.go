@@ -10,9 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
-
-	"snishaper/common"
 
 	"github.com/SnishaperTeam/snishaper-core/proxy"
 )
@@ -31,20 +30,63 @@ type CoreClient struct {
 	token   string
 }
 
+// attachOnly makes EnsureRunning reuse any healthy core instead of replacing a
+// core hosted by another SniShaper binary. The GUI wants the latter (its own
+// core must run its own build and config directory), but the CLI is a separate
+// binary in a separate directory by design: replacing the GUI's core from a CLI
+// command would drop the GUI's session and switch the core to the CLI's config.
+var attachOnly atomic.Bool
+
+// SetAttachOnly switches EnsureRunning to attach-only mode. It is meant to be
+// called once at process start, before any CoreClient work.
+func SetAttachOnly(enabled bool) { attachOnly.Store(enabled) }
+
 // NewCoreClient creates a new core RPC client.
 func NewCoreClient() *CoreClient {
 	return &CoreClient{}
 }
 
 func (c *CoreClient) loadTokenFromDisk() string {
-	// Must match the core's token location: per-user config dir, not the
-	// (possibly user-writable) exe dir.
-	tokenPath := filepath.Join(common.UserConfigDir(), "core_rpc_token")
-	data, err := os.ReadFile(tokenPath)
+	execPath, err := os.Executable()
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(data))
+	execDir := filepath.Dir(execPath)
+
+	paths := []string{coreRPCTokenPath(execDir), filepath.Join(execDir, "core_rpc_token")}
+
+	// Read the shared per-user token first (new cores) and the executable-local
+	// token second (isolated instances and older cores laid out next to their
+	// own executable). Pick the newest existing file; do not make an RPC here
+	// because this runs while tokenMu is held and every RPC dials back into
+	// readToken, which would deadlock.
+	return latestToken(paths...)
+}
+
+// latestToken returns the contents of the most recently written token file.
+//
+// The shared file is authoritative, but a mixed-version layout is possible: an
+// older core only writes the executable-local file, while an older CLI only
+// reads it. Picking the newest file lets whichever core is actually running win
+// without requiring both binaries to be upgraded at exactly the same time.
+func latestToken(paths ...string) string {
+	token := ""
+	var newest time.Time
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil || info.IsDir() {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		if token == "" || info.ModTime().After(newest) {
+			token = strings.TrimSpace(string(data))
+			newest = info.ModTime()
+		}
+	}
+	return token
 }
 
 func (c *CoreClient) readToken() string {
@@ -79,7 +121,7 @@ func announceToken(conn net.Conn, token string) error {
 }
 
 func (c *CoreClient) dial() (*rpc.Client, error) {
-	conn, err := net.DialTimeout("tcp", coreRPCAddr, 400*time.Millisecond)
+	conn, err := net.DialTimeout("tcp", coreRPCAddress(), 400*time.Millisecond)
 	if err != nil {
 		return nil, err
 	}
@@ -120,6 +162,9 @@ func (c *CoreClient) ensureRunningWithElevation(requireElevated bool) error {
 	wasProxyRunning := false
 	var pong BoolReply
 	if err := c.Call("Core.Ping", AuthArgs{Token: c.readToken()}, &pong); err == nil && pong.Value {
+		if attachOnly.Load() {
+			return nil
+		}
 		wasLogCaptureEnabled = c.IsLogCaptureEnabled()
 		wasProxyRunning = c.IsProxyRunning()
 		execPath, pathErr := os.Executable()
@@ -392,6 +437,14 @@ func (c *CoreClient) GetProxyMode() string {
 	var reply StringReply
 	_ = c.Call("Core.GetProxyMode", EmptyArgs{}, &reply)
 	return reply.Value
+}
+
+// GetListenPort returns the port the core actually listens on. It can differ
+// from the configured port when that one was occupied at proxy start time.
+func (c *CoreClient) GetListenPort() (string, error) {
+	var reply StringReply
+	err := c.Call("Core.GetListenPort", EmptyArgs{}, &reply)
+	return reply.Value, err
 }
 
 func sameExecutable(left, right string) bool {

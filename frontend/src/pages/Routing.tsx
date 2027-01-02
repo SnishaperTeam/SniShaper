@@ -11,6 +11,7 @@ import {
   GetAutoRoutingConfig,
   UpdateAutoRoutingConfig,
   GetAutoRoutingStatus,
+  RefreshGFWList,
   EventsOn
 } from '../api/bindings';
 import { toast } from '../lib/toast';
@@ -34,6 +35,7 @@ const Routing: React.FC = () => {
   const [flows, setFlows] = useState<FlowEntry[]>([]);
   const [config, setConfig] = useState<any>({ mode: '' });
   const [status, setStatus] = useState<any>({ enabled: false, domain_count: 0 });
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     const loadData = async () => {
       const cfg = await GetAutoRoutingConfig();
@@ -76,6 +78,21 @@ const Routing: React.FC = () => {
   const handleSave = async () => {
     await UpdateAutoRoutingConfig(config);
     toast.success(t('routing.notifications.saved'), t('routing.notifications.saved_desc'));
+  };
+
+  const handleRefreshGFWList = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await RefreshGFWList();
+      const s = await GetAutoRoutingStatus();
+      setStatus(s);
+      toast.success(t('routing.notifications.updated'), t('routing.notifications.updated_desc', { count: s?.domain_count || 0 }));
+    } catch (e: any) {
+      toast.error(t('common.failed'), String(e));
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -160,13 +177,23 @@ const Routing: React.FC = () => {
                     </Box>
                 </Box>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: 1, borderColor: 'divider', pt: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderTop: 1, borderColor: 'divider', pt: 2 }}>
                     <Box sx={{ minWidth: 0 }}>
                         <Typography variant="body2" sx={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('routing.gfwlist_check')}</Typography>
                         <Typography variant="caption" sx={{ fontSize: '0.6875rem', color: 'text.secondary', display: 'block', mt: 0.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {status.enabled ? t('routing.preloaded', { count: status.domain_count }) : t('routing.inactive')}
                         </Typography>
                     </Box>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => void handleRefreshGFWList()}
+                        disabled={refreshing}
+                        startIcon={<RefreshCcw size={14} />}
+                        sx={{ flexShrink: 0, textTransform: 'none' }}
+                    >
+                        {refreshing ? t('routing.updating') : t('routing.update_list')}
+                    </Button>
                 </Box>
                 <Button
                     onClick={handleSave}

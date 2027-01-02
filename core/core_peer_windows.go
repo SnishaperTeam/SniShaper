@@ -34,20 +34,20 @@ var (
 	iphlpapiDLL             = syscall.NewLazyDLL("iphlpapi.dll")
 	getExtendedTcpTableProc = iphlpapiDLL.NewProc("GetExtendedTcpTable")
 
-	rpcListenPort = func() uint16 {
-		_, port, err := net.SplitHostPort(coreRPCAddr)
-		if err != nil {
-			return 0
-		}
-		value, err := strconv.Atoi(port)
-		if err != nil || value < 1 || value > 65535 {
-			return 0
-		}
-		return uint16(value)
-	}()
-
 	peerRejectLog sync.Once
 )
+
+func rpcListenPort() uint16 {
+	_, port, err := net.SplitHostPort(coreRPCAddress())
+	if err != nil {
+		return 0
+	}
+	value, err := strconv.Atoi(port)
+	if err != nil || value < 1 || value > 65535 {
+		return 0
+	}
+	return uint16(value)
+}
 
 func tcpOwnerTable() ([]mibTCPRowOwnerPid, error) {
 	var size uint32
@@ -124,7 +124,8 @@ func peerProcessAllowed(conn net.Conn) bool {
 	if !ok || remote == nil {
 		return rejectPeer("non-TCP remote address %v", conn.RemoteAddr())
 	}
-	if rpcListenPort == 0 {
+	port := rpcListenPort()
+	if port == 0 {
 		return rejectPeer("invalid rpc listen port (remote=%v)", remote)
 	}
 	remoteIP, ok := ipv4ToNetUint32(remote.IP)
@@ -153,7 +154,7 @@ func peerProcessAllowed(conn net.Conn) bool {
 			continue
 		}
 		if hostToNetShort(row.LocalPort) == clientPort &&
-			hostToNetShort(row.RemotePort) == rpcListenPort &&
+			hostToNetShort(row.RemotePort) == port &&
 			row.OwningPid != 0 {
 			pid = row.OwningPid
 			break
