@@ -76,7 +76,7 @@
     {
       "id": "sg-1771319670672-10",
       "name": "api.github.com",
-      "mode": "mitm",
+      "mode": "tls-rf",
       "sni_fake": "api-github-com.mapped",
       "domains": [
         "api.github.com",
@@ -94,7 +94,15 @@
       "website": "github",
       "enabled": true,
       "upstream": "106.55.101.131",
-      "nat64_enabled": false
+      "nat64_enabled": false,
+      "frag": {
+        "num_records": 1,
+        "num_segments": 4,
+        "interval_ms": 50,
+        "mod_minor_ver": false,
+        "oob": false,
+        "oob_ex": false
+      }
     },
     {
       "id": "sg-1771319670672-11",
@@ -410,7 +418,7 @@
     {
       "id": "sg-1771319670672-25",
       "name": "central.github.com",
-      "mode": "mitm",
+      "mode": "tls-rf",
       "sni_fake": "centr.map",
       "domains": [
         "central.github.com",
@@ -430,7 +438,15 @@
       "website": "github",
       "enabled": true,
       "upstream": "106.55.101.131",
-      "nat64_enabled": false
+      "nat64_enabled": false,
+      "frag": {
+        "num_records": 1,
+        "num_segments": 4,
+        "interval_ms": 50,
+        "mod_minor_ver": false,
+        "oob": false,
+        "oob_ex": false
+      }
     },
     {
       "id": "sg-1771319670672-27",
@@ -1929,7 +1945,7 @@
     {
       "id": "sg-manual-alive-github",
       "name": "alive.github.com",
-      "mode": "mitm",
+      "mode": "tls-rf",
       "sni_fake": "alive-github-com.mapped",
       "domains": [
         "alive.github.com"
@@ -1946,7 +1962,15 @@
       "website": "github",
       "enabled": true,
       "upstream": "106.55.101.131",
-      "nat64_enabled": false
+      "nat64_enabled": false,
+      "frag": {
+        "num_records": 1,
+        "num_segments": 4,
+        "interval_ms": 50,
+        "mod_minor_ver": false,
+        "oob": false,
+        "oob_ex": false
+      }
     },
     {
       "id": "sg-manual-platform-twitter",
@@ -4356,7 +4380,7 @@
     {
       "id": "sg-github-support",
       "name": "support.github.com",
-      "mode": "mitm",
+      "mode": "tls-rf",
       "domains": [
         "support.github.com",
         "resources.github.com"
@@ -4366,13 +4390,21 @@
       "cert_verify": {},
       "website": "github",
       "enabled": true,
-      "upstream": "185.199.108.133",
-      "nat64_enabled": false
+      "upstream": "106.55.101.131",
+      "nat64_enabled": false,
+      "frag": {
+        "num_records": 1,
+        "num_segments": 4,
+        "interval_ms": 50,
+        "mod_minor_ver": false,
+        "oob": false,
+        "oob_ex": false
+      }
     },
     {
       "id": "sg-github-objects-origin",
       "name": "objects-origin.githubusercontent.com",
-      "mode": "mitm",
+      "mode": "tls-rf",
       "domains": [
         "objects-origin.githubusercontent.com"
       ],
@@ -4381,8 +4413,16 @@
       "cert_verify": {},
       "website": "github",
       "enabled": true,
-      "upstream": "140.82.113.22",
-      "nat64_enabled": false
+      "upstream": "106.55.101.131",
+      "nat64_enabled": false,
+      "frag": {
+        "num_records": 1,
+        "num_segments": 4,
+        "interval_ms": 50,
+        "mod_minor_ver": false,
+        "oob": false,
+        "oob_ex": false
+      }
     }
   ],
   "upstreams": [],
