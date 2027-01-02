@@ -190,7 +190,7 @@ if size := int64(f.UncompressedSize64); size < 0 || total+size > maxBytes {
 if !ed25519.Verify(pub, body, sig) { return fmt.Errorf("manifest signature verification failed") }
 ```
 
-签名覆盖 `manifest.json` 的原始字节，签名文件 `manifest.json.sig`（base64 文本或裸 64 字节）。公钥是 `updater.json` 中 base64 的 32 字节 raw Ed25519 公钥。**强制要求**：`public_key` 非空时必须同时下载并验证 `.sig`，否则拒绝更新；为空时只记 WARNING（开发调试用）。验签在启动安装包之前完成；清单内容不用于挑选更新包（更新包由主程序下载并通过 `-sha256` 固定），签名失败即终止安装。包自身再做 SHA-256 校验；`verify_authenticode=true` 时额外用 `WinVerifyTrust(WTD_UI_NONE)` 校验 setup.exe 的 Authenticode 签名（启用全链吊销检查）。
+签名覆盖 `manifest.json` 的原始字节，签名文件 `manifest.json.sig`（base64 文本或裸 64 字节）。公钥是 `updater.json` 中 base64 的 32 字节 raw Ed25519 公钥。**强制要求**：`public_key` 非空时必须同时下载并验证 `.sig`，否则拒绝更新；为空时只记 WARNING（开发调试用）。验签在启动安装包之前完成；验签通过后还会解析清单，要求 `-sha256` 与清单 `package.sha256` 或 `installer.sha256` 之一匹配（忽略大小写与 `sha256:` 前缀），不匹配即终止。包被一次性复制到私有工作目录并边复制边做 SHA-256 校验，后续解压/安装只使用该私有副本。`verify_authenticode=true` 时必须配置 `signer_thumbprint`，额外用 `WinVerifyTrust(WTD_UI_NONE)` 校验 setup.exe 的 Authenticode 签名（启用全链吊销检查），并比对叶签名证书的 SHA-1 指纹。
 
 ### 4.5 自我占用处理（`updater/main.go`）
 
@@ -231,6 +231,7 @@ func maybeRelocate(cfg Config, cfgPath, baseDir string, l *Logger) (bool, error)
 | `installer_pattern` / `installer_name` | 定位安装包；清单里的 `installer.name` 优先 |
 | `process_names` | 需关闭的进程名，默认 `snishaper.exe` |
 | `verify_authenticode` | CI 未给 setup.exe 做 Authenticode 签名时保持 `false` |
+| `signer_thumbprint` | `verify_authenticode=true` 时必填：期望签名叶证书的 SHA-1 指纹（可带空格/冒号，大小写不敏感） |
 | `restart_after_install` | 默认 `false`；Inno `[Run]` 的 postinstall 已提供启动勾选，避免重复启动 |
 | `max_extract_bytes` | zip 解压上限，默认 1 GiB |
 

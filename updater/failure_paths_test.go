@@ -54,6 +54,9 @@ func TestProcessTargetAllowedRequiresFullPath(t *testing.T) {
 	if processTargetAllowed("snishaper.exe", "", names, "") {
 		t.Fatal("empty image path must never authorize termination")
 	}
+	if processTargetAllowed("snishaper.exe", `C:\Program Files\Snishaper\snishaper.exe`, names, "") {
+		t.Fatal("empty install dir must never authorize termination")
+	}
 	if !processTargetAllowed("snishaper.exe", `C:\Program Files\Snishaper\snishaper.exe`, names, `C:\Program Files\Snishaper`) {
 		t.Fatal("owned process inside install dir should be a target")
 	}

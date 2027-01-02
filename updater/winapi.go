@@ -15,24 +15,24 @@ import (
 )
 
 const (
-	th32csSnapProcess            = 0x00000002
+	th32csSnapProcess              = 0x00000002
 	processQueryLimitedInformation = 0x1000
-	processTerminate              = 0x0001
-	wmClose                       = 0x0010
-	mbOK                          = 0x00000000
-	mbOKCancel                    = 0x00000001
-	mbIconWarning                 = 0x00000030
-	mbIconError                   = 0x00000010
-	mbIconInformation             = 0x00000040
-	idOK                          = 1
-	swShowNormal                  = 1
-	seeMaskNoCloseProcess         = 0x00000040
-	seeMaskNoAsync                = 0x00000100
-	waitInfinite                  = 0xFFFFFFFF
-	errorCancelled                = 1223
-	moveFileReplaceExisting       = 0x00000001
-	moveFileDelayUntilReboot      = 0x00000004
-	invalidHandleValue            = ^uintptr(0)
+	processTerminate               = 0x0001
+	wmClose                        = 0x0010
+	mbOK                           = 0x00000000
+	mbOKCancel                     = 0x00000001
+	mbIconWarning                  = 0x00000030
+	mbIconError                    = 0x00000010
+	mbIconInformation              = 0x00000040
+	idOK                           = 1
+	swShowNormal                   = 1
+	seeMaskNoCloseProcess          = 0x00000040
+	seeMaskNoAsync                 = 0x00000100
+	waitInfinite                   = 0xFFFFFFFF
+	errorCancelled                 = 1223
+	moveFileReplaceExisting        = 0x00000001
+	moveFileDelayUntilReboot       = 0x00000004
+	invalidHandleValue             = ^uintptr(0)
 )
 
 var (
@@ -40,25 +40,30 @@ var (
 	modUser32   = syscall.NewLazyDLL("user32.dll")
 	modShell32  = syscall.NewLazyDLL("shell32.dll")
 	modWintrust = syscall.NewLazyDLL("wintrust.dll")
+	modCrypt32  = syscall.NewLazyDLL("crypt32.dll")
 
-	procCreateToolhelp32Snapshot     = modKernel32.NewProc("CreateToolhelp32Snapshot")
-	procProcess32FirstW              = modKernel32.NewProc("Process32FirstW")
-	procProcess32NextW               = modKernel32.NewProc("Process32NextW")
-	procOpenProcess                  = modKernel32.NewProc("OpenProcess")
-	procCloseHandle                  = modKernel32.NewProc("CloseHandle")
-	procQueryFullProcessImageNameW   = modKernel32.NewProc("QueryFullProcessImageNameW")
-	procTerminateProcess             = modKernel32.NewProc("TerminateProcess")
-	procWaitForSingleObject          = modKernel32.NewProc("WaitForSingleObject")
-	procGetExitCodeProcess           = modKernel32.NewProc("GetExitCodeProcess")
-	procMoveFileExW                  = modKernel32.NewProc("MoveFileExW")
+	procCreateToolhelp32Snapshot   = modKernel32.NewProc("CreateToolhelp32Snapshot")
+	procProcess32FirstW            = modKernel32.NewProc("Process32FirstW")
+	procProcess32NextW             = modKernel32.NewProc("Process32NextW")
+	procOpenProcess                = modKernel32.NewProc("OpenProcess")
+	procCloseHandle                = modKernel32.NewProc("CloseHandle")
+	procQueryFullProcessImageNameW = modKernel32.NewProc("QueryFullProcessImageNameW")
+	procTerminateProcess           = modKernel32.NewProc("TerminateProcess")
+	procWaitForSingleObject        = modKernel32.NewProc("WaitForSingleObject")
+	procGetExitCodeProcess         = modKernel32.NewProc("GetExitCodeProcess")
+	procMoveFileExW                = modKernel32.NewProc("MoveFileExW")
 
-	procMessageBoxW                = modUser32.NewProc("MessageBoxW")
-	procEnumWindows                = modUser32.NewProc("EnumWindows")
-	procGetWindowThreadProcessId   = modUser32.NewProc("GetWindowThreadProcessId")
-	procPostMessageW               = modUser32.NewProc("PostMessageW")
+	procMessageBoxW              = modUser32.NewProc("MessageBoxW")
+	procEnumWindows              = modUser32.NewProc("EnumWindows")
+	procGetWindowThreadProcessId = modUser32.NewProc("GetWindowThreadProcessId")
+	procPostMessageW             = modUser32.NewProc("PostMessageW")
 
 	procShellExecuteExW = modShell32.NewProc("ShellExecuteExW")
 	procWinVerifyTrust  = modWintrust.NewProc("WinVerifyTrust")
+
+	procWTHelperProvDataFromStateData  = modWintrust.NewProc("WTHelperProvDataFromStateData")
+	procWTHelperGetProvSignerFromChain = modWintrust.NewProc("WTHelperGetProvSignerFromChain")
+	procCertGetCertContextProperty     = modCrypt32.NewProc("CertGetCertificateContextProperty")
 )
 
 type processEntry32W struct {
@@ -123,7 +128,7 @@ func showInfo(text string) {
 
 func pathWithin(path, dir string) bool {
 	if strings.TrimSpace(dir) == "" {
-		return true
+		return false
 	}
 	p := strings.ToLower(filepath.Clean(path))
 	d := strings.ToLower(filepath.Clean(dir))

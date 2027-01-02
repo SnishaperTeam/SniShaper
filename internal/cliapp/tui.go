@@ -1037,7 +1037,7 @@ func (t *tuiApp) run() error {
 	t.tv.SetRoot(t.pages, true).EnableMouse(true)
 	if addr := os.Getenv("SNISHAPER_TUI_CONTROL"); addr != "" {
 		if bound, err := t.startControl(addr); err == nil {
-			t.emit(t.Msg("control_started", map[string]any{"addr": bound}))
+			t.emit(t.Msg("control_started", map[string]any{"addr": bound + " token=" + t.controlToken()}))
 		} else {
 			t.emit(t.Msg("control_failed", map[string]any{"err": err.Error()}))
 		}
@@ -1341,7 +1341,7 @@ func (t *tuiApp) execCommand(cmdline string) {
 		if bound, err := t.startControl(addr); err != nil {
 			t.emit(t.Msg("control_failed", map[string]any{"err": err.Error()}))
 		} else {
-			t.emit(t.Msg("control_started", map[string]any{"addr": bound}))
+			t.emit(t.Msg("control_started", map[string]any{"addr": bound + " token=" + t.controlToken()}))
 		}
 		return
 	case "help", "h", "?", "帮助", "目录", "catalog":

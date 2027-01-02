@@ -306,6 +306,31 @@ func RunCoreMain() error {
 	}
 	defer runtime.shutdown()
 
+	server := rpc.NewServer()
+	var (
+		stopOnce sync.Once
+		listener net.Listener
+	)
+	stopFn := func() {
+		stopOnce.Do(func() {
+			if listener != nil {
+				_ = listener.Close()
+			}
+		})
+	}
+
+	if err := server.RegisterName("Core", &coreService{runtime: runtime, stop: stopFn}); err != nil {
+		return err
+	}
+
+	// Bind before publishing the token: a losing instance must never overwrite
+	// or later delete the token of the instance that owns the RPC port.
+	listener, err = net.Listen("tcp", coreRPCAddr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+
 	// Write RPC token to the per-user config dir for the client to read.
 	// Not next to the exe: the portable install keeps the exe in a
 	// user-writable directory, where a non-elevated process could read the
@@ -324,29 +349,6 @@ func RunCoreMain() error {
 			_ = os.Remove(tokenPath)
 		}
 	}()
-
-	server := rpc.NewServer()
-	var (
-		stopOnce sync.Once
-		listener net.Listener
-	)
-	stopFn := func() {
-		stopOnce.Do(func() {
-			if listener != nil {
-				_ = listener.Close()
-			}
-		})
-	}
-
-	if err := server.RegisterName("Core", &coreService{runtime: runtime, stop: stopFn}); err != nil {
-		return err
-	}
-
-	listener, err = net.Listen("tcp", coreRPCAddr)
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
 
 	for {
 		conn, err := listener.Accept()

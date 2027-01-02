@@ -2078,7 +2078,7 @@ func openSettingsPoolURLForm(h Host, st *settingsPageState, pool proxy.IPPoolCon
 			for i := range pools {
 				if pools[i].Name == pool.Name {
 					pools[i].URL = u
-					pools[i].AutoUpdate = u != "" || pools[i].AutoUpdate
+					pools[i].AutoUpdate = u != ""
 				}
 			}
 			if err := h.App().UpdateIPPools(pools); err != nil {

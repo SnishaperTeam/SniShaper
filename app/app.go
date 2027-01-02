@@ -423,6 +423,15 @@ func (a *App) startRouteEventsPoller() {
 			case <-ticker.C:
 			}
 			if a.core == nil || !a.hasUI() {
+				// No UI to deliver events to: back off too, and leave events
+				// buffered instead of draining them for a missing consumer.
+				if interval < 4*time.Second {
+					interval *= 2
+					if interval > 4*time.Second {
+						interval = 4 * time.Second
+					}
+					ticker.Reset(interval)
+				}
 				continue
 			}
 			events := a.core.GetRouteEvents()

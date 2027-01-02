@@ -105,7 +105,8 @@ func newApp(refreshPools bool) *App {
 	for _, pc := range ruleManager.GetIPPoolsConfig() {
 		a.proxyServer.UpdateIPPool(pc.Name, pc.PreferredIPs)
 		if pc.AutoUpdate && refreshPools {
-			go a.RefreshIPPool(pc.Name)
+			name := pc.Name
+			a.runSafeAsync("ip pool refresh", func() { a.RefreshIPPool(name) })
 		}
 	}
 
@@ -226,11 +227,22 @@ func (a *App) StopProxy() error {
 		if a.core.GetTUNStatus().Running {
 			_ = a.core.StopTUN()
 		}
+		var sysErr error
+		status := a.GetSystemProxyStatus()
+		if status.Enabled && a.isManagedSystemProxy(status) {
+			a.appendLog("[info] Disabling system proxy synchronously as proxy core is stopping...")
+			if err := a.applySystemProxySync(false, 0, true); err != nil {
+				sysErr = err
+			}
+		}
 		err := a.core.StopProxy()
 		cfpool.SetFetchProxy("")
 		a.UpdateTrayMenu()
 		a.emitFrontendState()
-		return err
+		if err != nil {
+			return err
+		}
+		return sysErr
 	}
 
 	a.appendLog("[action] StopProxy called")
@@ -870,23 +882,105 @@ func (a *App) GetCoreRecentLogs(limit int) string {
 }
 
 func (a *App) GetRecentLogs(limit int) string {
-	if a.core != nil {
-		if logs := a.core.GetRecentLogs(limit); strings.TrimSpace(logs) != "" {
-			return logs
-		}
+	lines := a.combinedRecentLogLines(limit)
+	if len(lines) == 0 {
+		return ""
 	}
+	return strings.Join(lines, "\n")
+}
+
+func splitLogLines(text string) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+func logLineTimestamp(line string) (time.Time, bool) {
+	const layout = "2006/01/02 15:04:05.000000"
+	if len(line) < len(layout) {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(layout, line[:len(layout)])
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
+func (a *App) combinedRecentLogLines(limit int) []string {
 	if limit <= 0 {
 		limit = 200
 	}
 	if limit > 2000 {
 		limit = 2000
 	}
-
-	if lines := a.logWriter().Snapshot(limit); len(lines) > 0 {
-		return strings.Join(lines, "\n")
+	appLines := append([]string(nil), a.logWriter().Snapshot(limit)...)
+	var coreLines []string
+	if a.core != nil {
+		coreLines = splitLogLines(a.core.GetRecentLogs(limit))
 	}
+	if len(appLines) == 0 && len(coreLines) == 0 {
+		return nil
+	}
+	merged := mergeLogLines(appLines, coreLines)
+	if len(merged) > limit {
+		merged = merged[len(merged)-limit:]
+	}
+	return merged
+}
 
-	return ""
+func mergeLogLines(appLines, coreLines []string) []string {
+	if len(appLines) == 0 {
+		return coreLines
+	}
+	if len(coreLines) == 0 {
+		return appLines
+	}
+	appTimes := make([]time.Time, len(appLines))
+	coreTimes := make([]time.Time, len(coreLines))
+	for i, line := range appLines {
+		t, ok := logLineTimestamp(line)
+		if !ok {
+			out := make([]string, 0, len(coreLines)+len(appLines))
+			out = append(out, coreLines...)
+			out = append(out, appLines...)
+			return out
+		}
+		appTimes[i] = t
+	}
+	for i, line := range coreLines {
+		t, ok := logLineTimestamp(line)
+		if !ok {
+			out := make([]string, 0, len(coreLines)+len(appLines))
+			out = append(out, coreLines...)
+			out = append(out, appLines...)
+			return out
+		}
+		coreTimes[i] = t
+	}
+	merged := make([]string, 0, len(appLines)+len(coreLines))
+	i, j := 0, 0
+	for i < len(appLines) && j < len(coreLines) {
+		if coreTimes[j].Before(appTimes[i]) {
+			merged = append(merged, coreLines[j])
+			j++
+		} else {
+			merged = append(merged, appLines[i])
+			i++
+		}
+	}
+	merged = append(merged, appLines[i:]...)
+	merged = append(merged, coreLines[j:]...)
+	return merged
 }
 
 func (a *App) ClearLogs() error {
@@ -980,12 +1074,26 @@ func (a *App) CleanOldLogs() (int, error) {
 }
 
 func tailFileLines(path string, maxLines int) string {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
-	if len(data) > 2*1024*1024 {
-		data = data[len(data)-2*1024*1024:]
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return ""
+	}
+	const maxTail = 2 * 1024 * 1024
+	offset := int64(0)
+	if info.Size() > maxTail {
+		offset = info.Size() - maxTail
+	}
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return ""
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return ""
 	}
 	lines := strings.Split(string(data), "\n")
 	if len(lines) > maxLines {
@@ -1194,7 +1302,7 @@ func (a *App) UpdateCloudflareConfig(cfg proxy.CloudflareConfig) error {
 		}
 		if cfg.AutoUpdate && !oldCfg.AutoUpdate {
 			a.appendLog("[Cloudflare] Auto update enabled, triggering fetch...")
-			go a.RefreshCloudflareIPPool()
+			a.runSafeAsync("cloudflare ip refresh", func() { a.RefreshCloudflareIPPool() })
 		}
 		a.UpdateTrayMenu()
 	}
@@ -1217,12 +1325,23 @@ func (a *App) RefreshCloudflareIPPool() {
 	if len(ips) > 0 {
 		log.Printf("[Cloudflare] Successfully fetched %d preferred IPs", len(ips))
 		a.appendLog(fmt.Sprintf("[success] 成功获取 %d 个 Cloudflare 优选 IP", len(ips)))
+		if a.ShouldQuit() {
+			return
+		}
 
 		a.proxyServer.UpdateCloudflareIPPool(ips)
 		a.proxyServer.SetCFPoolFetchTime(time.Now())
 		a.ensureCFPoolRunning()
-		cfg.PreferredIPs = ips
-		_ = a.ruleManager.UpdateCloudflareConfig(cfg)
+		if err := a.ruleManager.LoadConfig(); err != nil {
+			a.appendLog("[warn] Cloudflare: failed to reload config before saving preferred IPs: " + err.Error())
+			return
+		}
+		current := a.ruleManager.GetCloudflareConfig()
+		current.PreferredIPs = ips
+		if err := a.ruleManager.UpdateCloudflareConfig(current); err != nil {
+			a.appendLog("[warn] Cloudflare: failed to save preferred IPs: " + err.Error())
+			return
+		}
 		if a.core != nil {
 			a.core.ReloadIfRunning()
 		}
@@ -1241,11 +1360,22 @@ func (a *App) ForceFetchCloudflareIPs() error {
 	if len(ips) > 0 {
 		log.Printf("[Cloudflare] Successfully fetched %d preferred IPs", len(ips))
 		a.appendLog(fmt.Sprintf("[success] 成功获取 %d 个 Cloudflare 优选 IP", len(ips)))
+		if a.ShouldQuit() {
+			return nil
+		}
 		a.proxyServer.UpdateCloudflareIPPool(ips)
 		a.proxyServer.SetCFPoolFetchTime(time.Now())
 		a.ensureCFPoolRunning()
-		cfg.PreferredIPs = ips
-		_ = a.ruleManager.UpdateCloudflareConfig(cfg)
+		if err := a.ruleManager.LoadConfig(); err != nil {
+			a.appendLog("[warn] Cloudflare: failed to reload config before saving preferred IPs: " + err.Error())
+			return err
+		}
+		current := a.ruleManager.GetCloudflareConfig()
+		current.PreferredIPs = ips
+		if err := a.ruleManager.UpdateCloudflareConfig(current); err != nil {
+			a.appendLog("[warn] Cloudflare: failed to save preferred IPs: " + err.Error())
+			return err
+		}
 		if a.core != nil {
 			a.core.ReloadIfRunning()
 		}
@@ -1309,7 +1439,8 @@ func (a *App) UpdateIPPools(pools []proxy.IPPoolConfig) error {
 	for _, pc := range a.ruleManager.GetIPPoolsConfig() {
 		a.proxyServer.UpdateIPPool(pc.Name, pc.PreferredIPs)
 		if pc.AutoUpdate && !oldAutoUpdate[pc.Name] {
-			go a.RefreshIPPool(pc.Name)
+			name := pc.Name
+			a.runSafeAsync("ip pool refresh", func() { a.RefreshIPPool(name) })
 		}
 	}
 	if a.core != nil {
@@ -1381,10 +1512,28 @@ func (a *App) fetchIPPool(name string, force bool) error {
 	}
 
 	a.appendLog(fmt.Sprintf("[success] IP pool %s: fetched %d preferred IPs", name, len(ips)))
+	if a.ShouldQuit() {
+		return nil
+	}
+	if err := a.ruleManager.LoadConfig(); err != nil {
+		a.appendLog(fmt.Sprintf("[warn] IP pool %s: failed to reload config before saving: %s", name, err.Error()))
+		return err
+	}
+	var current *proxy.IPPoolConfig
+	for _, pc := range a.ruleManager.GetIPPoolsConfig() {
+		if pc.Name == name {
+			c := pc
+			current = &c
+			break
+		}
+	}
+	if current == nil {
+		return fmt.Errorf("IP pool %q no longer exists", name)
+	}
+	current.PreferredIPs = ips
 	a.proxyServer.UpdateIPPool(name, ips)
 	a.proxyServer.SetIPPoolFetchTime(name, time.Now())
-	cfg.PreferredIPs = ips
-	if err := a.saveIPPoolConfig(*cfg); err != nil {
+	if err := a.saveIPPoolConfig(*current); err != nil {
 		return err
 	}
 	if a.core != nil {

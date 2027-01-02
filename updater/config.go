@@ -25,6 +25,7 @@ type Config struct {
 	AppID              string   `json:"app_id"`
 	InstallDir         string   `json:"install_dir"`
 	VerifyAuthenticode bool     `json:"verify_authenticode"`
+	SignerThumbprint   string   `json:"signer_thumbprint"`
 	// AllowUnsignedManifest is the explicit, per-config opt-out for unsigned
 	// development builds. It defaults to false so a release config with an
 	// empty public_key fails closed instead of silently skipping signature
@@ -85,6 +86,9 @@ func (c Config) validate() error {
 		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(c.ManifestURL)), "https://") {
 			return fmt.Errorf("manifest_url must use https when public_key is set")
 		}
+	}
+	if c.VerifyAuthenticode && strings.TrimSpace(c.SignerThumbprint) == "" {
+		return fmt.Errorf("signer_thumbprint is required when verify_authenticode is enabled")
 	}
 	return nil
 }

@@ -27,16 +27,17 @@ func (a *App) installUpdateAsset(localPath, expectedSHA string) error {
 	}
 }
 
-// prepareLinuxUpdateStage creates a fresh applier staging directory. The
-// downloader writes the archive to os.TempDir()/snishaper-update, so reusing
-// that name here would delete the archive before it is extracted.
+// prepareLinuxUpdateStage creates a fresh private applier staging directory.
+// A unique os.MkdirTemp base (0700) prevents another local user from
+// predicting and tampering with the staged payload.
 func prepareLinuxUpdateStage() (string, string, error) {
-	base := filepath.Join(os.TempDir(), "snishaper-apply")
-	stage := filepath.Join(base, "stage")
-	if err := os.RemoveAll(base); err != nil {
+	base, err := os.MkdirTemp("", "snishaper-apply-")
+	if err != nil {
 		return "", "", err
 	}
-	if err := os.MkdirAll(stage, 0755); err != nil {
+	stage := filepath.Join(base, "stage")
+	if err := os.MkdirAll(stage, 0700); err != nil {
+		os.RemoveAll(base)
 		return "", "", err
 	}
 	return base, stage, nil
@@ -182,6 +183,8 @@ func extractTarGz(src, dest string) error {
 			return fmt.Errorf("archive path escapes destination: %s", hdr.Name)
 		}
 		switch hdr.Typeflag {
+		case tar.TypeSymlink, tar.TypeLink:
+			return fmt.Errorf("archive link entry rejected: %s", hdr.Name)
 		case tar.TypeDir:
 			if err := os.MkdirAll(target, 0755); err != nil {
 				return err

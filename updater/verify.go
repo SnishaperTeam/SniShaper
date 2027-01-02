@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,6 +43,41 @@ func verifyFileSHA256(path, want string) error {
 	}
 	if !strings.EqualFold(got, want) {
 		return fmt.Errorf("sha256 mismatch for %s: got %s, want %s", path, got, want)
+	}
+	return nil
+}
+
+// copyFileVerified copies src to dst once while hashing the copied bytes, then
+// compares the digest against want. Callers use dst instead of reopening src.
+func copyFileVerified(src, dst, want string) error {
+	want = strings.TrimSpace(strings.TrimPrefix(strings.ToLower(want), "sha256:"))
+	if want == "" {
+		return fmt.Errorf("missing expected sha256 for %s", src)
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	_, copyErr := io.Copy(io.MultiWriter(out, h), in)
+	closeErr := out.Close()
+	if copyErr != nil {
+		_ = os.Remove(dst)
+		return copyErr
+	}
+	if closeErr != nil {
+		_ = os.Remove(dst)
+		return closeErr
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	if !strings.EqualFold(got, want) {
+		_ = os.Remove(dst)
+		return fmt.Errorf("sha256 mismatch for %s: got %s, want %s", src, got, want)
 	}
 	return nil
 }
@@ -101,10 +137,45 @@ func httpReadLimited(client *http.Client, url string, limit int64) ([]byte, erro
 	return body, nil
 }
 
+type signedManifest struct {
+	Package struct {
+		SHA256 string `json:"sha256"`
+	} `json:"package"`
+	Installer struct {
+		SHA256 string `json:"sha256"`
+	} `json:"installer"`
+}
+
+func normalizeManifestDigest(d string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(d)), "sha256:")
+}
+
+func verifyManifestDigest(manifestBytes []byte, expected string) error {
+	expected = normalizeManifestDigest(expected)
+	if expected == "" {
+		return fmt.Errorf("missing expected package sha256 for manifest binding")
+	}
+	var m signedManifest
+	if err := json.Unmarshal(manifestBytes, &m); err != nil {
+		return fmt.Errorf("parse signed manifest: %w", err)
+	}
+	pkg := normalizeManifestDigest(m.Package.SHA256)
+	inst := normalizeManifestDigest(m.Installer.SHA256)
+	if pkg == "" && inst == "" {
+		return fmt.Errorf("signed manifest has no package.sha256 or installer.sha256")
+	}
+	if expected != pkg && expected != inst {
+		return fmt.Errorf("package sha256 does not match signed manifest (got %s, manifest package %s, installer %s)", expected, pkg, inst)
+	}
+	return nil
+}
+
 // verifySignedManifest gates installation on the signed release manifest.
 // A config without a public key fails closed unless it explicitly opts into
-// unsigned development operation with allow_unsigned_manifest.
-func verifySignedManifest(cfg Config, l *Logger) error {
+// unsigned development operation with allow_unsigned_manifest. When an
+// expected package sha256 is supplied, the verified manifest must bind it via
+// package.sha256 or installer.sha256.
+func verifySignedManifest(cfg Config, l *Logger, expectedSHA ...string) error {
 	if strings.TrimSpace(cfg.PublicKey) == "" {
 		if !cfg.AllowUnsignedManifest {
 			return fmt.Errorf("public_key is empty and allow_unsigned_manifest is not enabled: refusing to install an unsigned update")
@@ -129,6 +200,12 @@ func verifySignedManifest(cfg Config, l *Logger) error {
 		return err
 	}
 	l.Logf("manifest Ed25519 signature verified")
+	if len(expectedSHA) > 0 {
+		if err := verifyManifestDigest(manifest, expectedSHA[0]); err != nil {
+			return err
+		}
+		l.Logf("manifest package digest matches verified package sha256")
+	}
 	return nil
 }
 
@@ -173,7 +250,62 @@ var wintrustActionGenericVerifyV2 = wintrustGUID{
 	Data4: [8]byte{0x8c, 0xc2, 0x00, 0xc0, 0x4f, 0xc2, 0x95, 0xee},
 }
 
-func verifyAuthenticode(path string) error {
+type cryptProviderSignerHeader struct {
+	CbStruct      uint32
+	SftVerifyAsOf struct{ Low, High uint32 }
+	CsCertChain   uint32
+	DwReserved    uint32
+	PasCertChain  uintptr
+}
+
+type cryptProviderCertHeader struct {
+	CbStruct uint32
+	PCert    uintptr
+}
+
+func normalizeThumbprint(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	r := strings.NewReplacer(" ", "", ":", "", "-", "")
+	return r.Replace(s)
+}
+
+// signerThumbprint extracts the SHA-1 thumbprint of the verified leaf signing
+// certificate from the WinVerifyTrust state data.
+func signerThumbprint(stateData uintptr) (string, error) {
+	if stateData == 0 {
+		return "", fmt.Errorf("WinVerifyTrust returned no state data")
+	}
+	provData, _, _ := procWTHelperProvDataFromStateData.Call(stateData)
+	if provData == 0 {
+		return "", fmt.Errorf("WTHelperProvDataFromStateData failed")
+	}
+	signer, _, _ := procWTHelperGetProvSignerFromChain.Call(provData, 0, 0, 0)
+	if signer == 0 {
+		return "", fmt.Errorf("WTHelperGetProvSignerFromChain failed")
+	}
+	sg := (*cryptProviderSignerHeader)(unsafe.Pointer(signer))
+	if sg.CsCertChain == 0 || sg.PasCertChain == 0 {
+		return "", fmt.Errorf("signer certificate chain is empty")
+	}
+	entry := (*cryptProviderCertHeader)(unsafe.Pointer(sg.PasCertChain))
+	if entry.PCert == 0 {
+		return "", fmt.Errorf("signer leaf certificate is missing")
+	}
+	const certSHA1HashPropID = 3
+	var size uint32
+	r, _, _ := procCertGetCertContextProperty.Call(entry.PCert, certSHA1HashPropID, 0, uintptr(unsafe.Pointer(&size)))
+	if r == 0 || size == 0 {
+		return "", fmt.Errorf("CertGetCertificateContextProperty size query failed")
+	}
+	buf := make([]byte, size)
+	r, _, _ = procCertGetCertContextProperty.Call(entry.PCert, certSHA1HashPropID, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
+	if r == 0 || size == 0 || int(size) > len(buf) {
+		return "", fmt.Errorf("CertGetCertificateContextProperty failed")
+	}
+	return hex.EncodeToString(buf[:size]), nil
+}
+
+func verifyAuthenticode(path string, expectedThumbprint ...string) error {
 	fp, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return err
@@ -190,11 +322,31 @@ func verifyAuthenticode(path string) error {
 	wd.StateAction = 1
 	action := wintrustActionGenericVerifyV2
 	r, _, callErr := procWinVerifyTrust.Call(0, uintptr(unsafe.Pointer(&action)), uintptr(unsafe.Pointer(&wd)))
-	wd.StateAction = 0
-	_, _, _ = procWinVerifyTrust.Call(0, uintptr(unsafe.Pointer(&action)), uintptr(unsafe.Pointer(&wd)))
 	runtime.KeepAlive(fp)
+	runtime.KeepAlive(&fi)
+	closeState := func() {
+		wd.StateAction = 0
+		_, _, _ = procWinVerifyTrust.Call(0, uintptr(unsafe.Pointer(&action)), uintptr(unsafe.Pointer(&wd)))
+	}
 	if r != 0 {
+		closeState()
 		return fmt.Errorf("WinVerifyTrust failed for %s: 0x%08X (%v)", path, uint32(r), callErr)
+	}
+	var verifyErr error
+	var gotThumbprint string
+	if len(expectedThumbprint) > 0 && strings.TrimSpace(expectedThumbprint[0]) != "" {
+		gotThumbprint, verifyErr = signerThumbprint(wd.StateData)
+		if verifyErr == nil {
+			want := normalizeThumbprint(expectedThumbprint[0])
+			if gotThumbprint != want {
+				verifyErr = fmt.Errorf("signer thumbprint mismatch for %s: got %s, want %s", path, gotThumbprint, want)
+			}
+		}
+	}
+	closeState()
+	runtime.KeepAlive(&wd)
+	if verifyErr != nil {
+		return verifyErr
 	}
 	return nil
 }

@@ -59,16 +59,20 @@ func (a *App) UpdateRules() RulesUpdateResult {
 	return a.syncRemoteRules()
 }
 
-func (a *App) syncRemoteRules() RulesUpdateResult {
-	body, source, err := a.fetchRemoteRules()
-	if err != nil {
-		a.appendLog("[rules-update] fetch failed: " + err.Error())
-		return RulesUpdateResult{Error: err.Error()}
-	}
+type rulesIntegrityError struct {
+	expected string
+	got      string
+}
 
+func (e *rulesIntegrityError) Error() string {
+	return fmt.Sprintf("rules integrity check failed: expected blob sha %s, got %s", e.expected, e.got)
+}
+
+func (a *App) syncRemoteRules() RulesUpdateResult {
 	// 校验下载内容与官方 GitHub API 报告的 git blob SHA 一致，
 	// 防止被篡改的镜像注入规则。SNISHAPER_ALLOW_UNVERIFIED_RULES=1
 	// 是给离线环境留的显式逃生舱。
+	var validate func([]byte) error
 	if rulesIntegrityBypassEnabled() {
 		a.appendLog("[rules-update] WARNING: integrity verification bypassed via SNISHAPER_ALLOW_UNVERIFIED_RULES")
 	} else {
@@ -76,13 +80,20 @@ func (a *App) syncRemoteRules() RulesUpdateResult {
 		if shaErr != nil {
 			msg := "rules integrity check unavailable (official GitHub API): " + shaErr.Error()
 			a.appendLog("[rules-update] " + msg)
-			return RulesUpdateResult{Error: msg, Source: source}
+			return RulesUpdateResult{Error: msg}
 		}
-		if got := rulesBlobSHA(body); !strings.EqualFold(got, expectedSHA) {
-			msg := fmt.Sprintf("rules integrity check failed: expected blob sha %s, got %s", expectedSHA, got)
-			a.appendLog("[rules-update] " + msg)
-			return RulesUpdateResult{Error: msg, Source: source}
+		validate = func(body []byte) error {
+			if got := rulesBlobSHA(body); !strings.EqualFold(got, expectedSHA) {
+				return &rulesIntegrityError{expected: expectedSHA, got: got}
+			}
+			return nil
 		}
+	}
+
+	body, source, err := a.fetchRemoteRules(validate)
+	if err != nil {
+		a.appendLog("[rules-update] fetch failed: " + err.Error())
+		return RulesUpdateResult{Error: err.Error(), Source: source}
 	}
 
 	sum256 := sha256.Sum256(body)
@@ -284,7 +295,8 @@ func (a *App) rulesFetchCandidates() []rulesFetchCandidate {
 
 // fetchRemoteRules tries the configured download source first and only then
 // races the remaining mirrors, so the choice made in Settings is honoured.
-func (a *App) fetchRemoteRules() ([]byte, string, error) {
+// Every candidate must pass validate before it can be returned.
+func (a *App) fetchRemoteRules(validate func([]byte) error) ([]byte, string, error) {
 	candidates := a.rulesFetchCandidates()
 	if len(candidates) == 0 {
 		return nil, "", fmt.Errorf("no download source available")
@@ -293,14 +305,23 @@ func (a *App) fetchRemoteRules() ([]byte, string, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	if body, err := fetchRulesFile(ctx, candidates[0].client, candidates[0].url); err == nil {
+	var integrityErr error
+	var integritySource string
+	if body, err := fetchRulesFile(ctx, candidates[0].client, candidates[0].url, validate); err == nil {
 		return body, candidates[0].label, nil
 	} else {
 		a.appendLog(fmt.Sprintf("[rules-update] %s failed: %v", candidates[0].label, err))
+		if ie, ok := err.(*rulesIntegrityError); ok {
+			integrityErr = ie
+			integritySource = candidates[0].label
+		}
 	}
 
 	rest := candidates[1:]
 	if len(rest) == 0 {
+		if integrityErr != nil {
+			return nil, integritySource, integrityErr
+		}
 		return nil, "", fmt.Errorf("no reachable download source")
 	}
 
@@ -316,7 +337,7 @@ func (a *App) fetchRemoteRules() ([]byte, string, error) {
 		wg.Add(1)
 		go func(c rulesFetchCandidate) {
 			defer wg.Done()
-			body, err := fetchRulesFile(ctx, c.client, c.url)
+			body, err := fetchRulesFile(ctx, c.client, c.url, validate)
 			select {
 			case <-ctx.Done():
 			case results <- outcome{body: body, source: c.label, err: err}:
@@ -334,7 +355,14 @@ func (a *App) fetchRemoteRules() ([]byte, string, error) {
 			cancel()
 			return r.body, r.source, nil
 		}
+		if ie, ok := r.err.(*rulesIntegrityError); ok {
+			integrityErr = ie
+			integritySource = r.source
+		}
 		lastErr = r.err
+	}
+	if integrityErr != nil {
+		return nil, integritySource, integrityErr
 	}
 	if lastErr == nil {
 		lastErr = fmt.Errorf("no reachable download source")
@@ -342,7 +370,7 @@ func (a *App) fetchRemoteRules() ([]byte, string, error) {
 	return nil, "", lastErr
 }
 
-func fetchRulesFile(ctx context.Context, client *http.Client, target string) ([]byte, error) {
+func fetchRulesFile(ctx context.Context, client *http.Client, target string, validate func([]byte) error) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
@@ -372,6 +400,11 @@ func fetchRulesFile(ctx context.Context, client *http.Client, target string) ([]
 	}
 	if len(probe.SiteGroups) == 0 {
 		return nil, fmt.Errorf("rules file carries no site groups")
+	}
+	if validate != nil {
+		if err := validate(body); err != nil {
+			return nil, err
+		}
 	}
 	return body, nil
 }

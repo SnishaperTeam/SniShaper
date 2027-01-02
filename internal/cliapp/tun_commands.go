@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/SnishaperTeam/snishaper-core/proxy"
 	"snishaper/core"
 	"snishaper/pkg/sysproxy"
-	"github.com/SnishaperTeam/snishaper-core/proxy"
 )
 
 // TUN commands mirror the current app level TUN flow one to one:
@@ -119,6 +119,10 @@ func tunStart(out cmdOut) int {
 		}
 		if err := markTunRestorePending(); err != nil {
 			out("记录系统代理恢复状态失败: " + err.Error())
+			if re := a.EnableSystemProxy(); re != nil {
+				out("还原系统代理失败: " + re.Error() + "，可手动执行: snishaper sysproxy on")
+			}
+			return 1
 		}
 	}
 

@@ -11,6 +11,7 @@
   "install_dir": "",
   "local_version": "auto",
   "verify_authenticode": false,
+  "signer_thumbprint": "",
   "allow_unsigned_manifest": false,
   "restart_after_install": false,
   "http_timeout_minutes": 30,

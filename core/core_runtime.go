@@ -369,13 +369,23 @@ func (r *coreRuntime) refreshCloudflareIPPool() {
 	if len(ips) == 0 {
 		return
 	}
+	r.mu.Lock()
+	if err := r.ruleManager.LoadConfig(); err != nil {
+		r.mu.Unlock()
+		r.appendLog("[Cloudflare] Failed to reload config before saving preferred IPs: " + err.Error())
+		return
+	}
+	current := r.ruleManager.GetCloudflareConfig()
+	current.PreferredIPs = ips
+	if err := r.ruleManager.UpdateCloudflareConfig(current); err != nil {
+		r.mu.Unlock()
+		r.appendLog("[Cloudflare] Failed to save preferred IPs: " + err.Error())
+		return
+	}
 	r.proxyServer.UpdateCloudflareIPPool(ips)
 	r.proxyServer.SetCFPoolFetchTime(time.Now())
 	r.ensureCFPoolStarted()
-	cfg.PreferredIPs = ips
-	if err := r.ruleManager.UpdateCloudflareConfig(cfg); err != nil {
-		r.appendLog("[Cloudflare] Failed to save preferred IPs: " + err.Error())
-	}
+	r.mu.Unlock()
 	r.appendLog(fmt.Sprintf("[Cloudflare] Refreshed %d preferred IPs", len(ips)))
 }
 

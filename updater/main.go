@@ -217,7 +217,7 @@ func scheduleUpdaterSelfUpdate(stage, baseDir string, l *Logger) error {
 func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string, l *Logger) error {
 	// Fail closed before any installer work: a configured public key must
 	// be backed by a valid manifest signature.
-	if err := verifySignedManifest(cfg, l); err != nil {
+	if err := verifySignedManifest(cfg, l, o.sha256); err != nil {
 		return fmt.Errorf("%w: manifest signature: %v", errIntegrity, err)
 	}
 	if o.resume == "" {
@@ -241,17 +241,18 @@ func execute(o options, state *ResumeState, cfg Config, cfgPath, baseDir string,
 	}
 	l.Logf("work directory: %s", workDir)
 
-	if err := verifyFileSHA256(o.packagePath, o.sha256); err != nil {
+	verifiedPackage := filepath.Join(workDir, "package"+strings.ToLower(filepath.Ext(o.packagePath)))
+	if err := copyFileVerified(o.packagePath, verifiedPackage, o.sha256); err != nil {
 		return fmt.Errorf("%w: %v", errIntegrity, err)
 	}
 	l.Logf("package sha256 verified")
 
 	var postErrs []error
-	setupPath := o.packagePath
+	setupPath := verifiedPackage
 	portableRoot := ""
-	if !strings.EqualFold(filepath.Ext(o.packagePath), ".exe") {
+	if !strings.EqualFold(filepath.Ext(verifiedPackage), ".exe") {
 		stage := filepath.Join(workDir, "stage")
-		if err := extractZip(o.packagePath, stage, cfg.MaxExtractBytes, 10000); err != nil {
+		if err := extractZip(verifiedPackage, stage, cfg.MaxExtractBytes, 10000); err != nil {
 			return fmt.Errorf("%w: %v", errExtract, err)
 		}
 		setupPath, err = findInstaller(stage, cfg)
@@ -397,8 +398,11 @@ func cleanupStaleWorkDirs(baseDir, currentWorkDir string, l *Logger) {
 
 // runInstallerFlow 是带安装器（Advanced Installer）的安装路径。
 func runInstallerFlow(cfg Config, setupPath string, installed installedInfo, l *Logger) error {
+	if strings.TrimSpace(installed.Dir) == "" {
+		return fmt.Errorf("%w: install directory is unknown; refusing to close processes", errConfig)
+	}
 	if cfg.VerifyAuthenticode {
-		if err := verifyAuthenticode(setupPath); err != nil {
+		if err := verifyAuthenticode(setupPath, cfg.SignerThumbprint); err != nil {
 			return fmt.Errorf("%w: %v", errIntegrity, err)
 		}
 		l.Logf("installer Authenticode signature verified")
@@ -463,7 +467,7 @@ func findPayloadRoot(root string) string {
 // installPortable 与主程序 Linux 自更新同款流程：结束应用进程后把已
 // 通过整包 sha256 校验的负载原样覆盖到应用目录，再重新拉起主程序。
 func installPortable(cfg Config, payloadRoot, baseDir string, l *Logger) error {
-	if err := closeProcesses(cfg, "", l); err != nil {
+	if err := closeProcesses(cfg, baseDir, l); err != nil {
 		return err
 	}
 	if err := overlayTree(payloadRoot, baseDir, l); err != nil {

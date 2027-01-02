@@ -1,6 +1,9 @@
 package cliapp
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,11 +21,12 @@ import (
 const defaultControlAddr = "127.0.0.1:39991"
 
 type controlServer struct {
-	t    *tuiApp
-	ln   net.Listener
-	srv  *http.Server
-	mu   sync.Mutex
-	addr string
+	t     *tuiApp
+	ln    net.Listener
+	srv   *http.Server
+	mu    sync.Mutex
+	addr  string
+	token string
 }
 
 type controlTool struct {
@@ -62,6 +66,18 @@ func (t *tuiApp) controlAddr() string {
 	return cs.addr
 }
 
+func (t *tuiApp) controlToken() string {
+	t.controlMu.Lock()
+	cs := t.control
+	t.controlMu.Unlock()
+	if cs == nil {
+		return ""
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	return cs.token
+}
+
 func (t *tuiApp) startControl(addr string) (string, error) {
 	fallback := false
 	if addr == "" || addr == "1" {
@@ -70,6 +86,14 @@ func (t *tuiApp) startControl(addr string) (string, error) {
 	}
 	if !strings.HasPrefix(addr, "127.0.0.1:") && !strings.HasPrefix(addr, "localhost:") {
 		return "", fmt.Errorf("control channel is loopback only")
+	}
+	token := os.Getenv("SNISHAPER_TUI_CONTROL_TOKEN")
+	if token == "" {
+		raw := make([]byte, 16)
+		if _, err := rand.Read(raw); err != nil {
+			return "", err
+		}
+		token = hex.EncodeToString(raw)
 	}
 	t.stopControl()
 	ln, err := net.Listen("tcp", addr)
@@ -81,7 +105,7 @@ func (t *tuiApp) startControl(addr string) (string, error) {
 		return "", err
 	}
 	bound := ln.Addr().String()
-	cs := &controlServer{t: t, ln: ln, addr: bound}
+	cs := &controlServer{t: t, ln: ln, addr: bound, token: token}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", cs.handleHealth)
 	mux.HandleFunc("/mcp", cs.handleMCP)
@@ -120,8 +144,8 @@ func (cs *controlServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cs *controlServer) checkToken(w http.ResponseWriter, r *http.Request) bool {
-	want := os.Getenv("SNISHAPER_TUI_CONTROL_TOKEN")
-	if want == "" || r.Header.Get("X-Control-Token") == want {
+	got := r.Header.Get("X-Control-Token")
+	if cs.token != "" && subtle.ConstantTimeCompare([]byte(got), []byte(cs.token)) == 1 {
 		return true
 	}
 	http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -582,7 +606,7 @@ func (t *tuiApp) debugControlAction() string {
 		if err != nil {
 			return err.Error()
 		}
-		return addr
+		return addr + " token=" + t.controlToken()
 	}
 	t.stopControl()
 	return t.Msg("debug_done_control_stopped")

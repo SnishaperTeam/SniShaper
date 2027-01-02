@@ -29,9 +29,9 @@ import (
 	"strings"
 	"time"
 
-	"snishaper/common"
 	corelog "github.com/SnishaperTeam/snishaper-core/log"
 	"github.com/SnishaperTeam/snishaper-core/proxy"
+	"snishaper/common"
 )
 
 // ProfileInfo describes one stored profile.
@@ -133,6 +133,63 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return os.Rename(tmp, dst)
+}
+
+func writeTempFile(dst string, data []byte) (string, error) {
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.tmp")
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", err
+	}
+	if err := f.Chmod(0644); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return "", err
+	}
+	return name, nil
+}
+
+type savedProfileFile struct {
+	path    string
+	data    []byte
+	existed bool
+}
+
+func restoreProfileFiles(files []savedProfileFile) error {
+	var errs []string
+	for _, f := range files {
+		if !f.existed {
+			if err := os.Remove(f.path); err != nil && !os.IsNotExist(err) {
+				errs = append(errs, err.Error())
+			}
+			continue
+		}
+		tmp, err := writeTempFile(f.path, f.data)
+		if err != nil {
+			errs = append(errs, err.Error())
+			continue
+		}
+		if err := os.Rename(tmp, f.path); err != nil {
+			_ = os.Remove(tmp)
+			errs = append(errs, err.Error())
+		}
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%s", strings.Join(errs, "; "))
+	}
+	return nil
 }
 
 // snapshotLiveInto copies the current live settings and rules into dir.
@@ -337,17 +394,74 @@ func (a *App) SwitchProfile(name string) error {
 		}
 	}
 
-	for _, f := range []struct{ src, dst string }{
+	files := []struct{ src, dst string }{
 		{filepath.Join(dir, "settings.json"), a.settingsPath},
 		{filepath.Join(dir, "rules.json"), a.rulesPath},
-	} {
-		if err := copyFile(f.src, f.dst); err != nil {
+	}
+	targets := make([][]byte, len(files))
+	for i, f := range files {
+		data, err := os.ReadFile(f.src)
+		if err != nil {
 			return fmt.Errorf("apply profile file %s: %w", f.src, err)
+		}
+		if !json.Valid(data) {
+			return fmt.Errorf("apply profile file %s: invalid JSON", f.src)
+		}
+		targets[i] = data
+	}
+
+	saved := make([]savedProfileFile, len(files))
+	for i, f := range files {
+		data, err := os.ReadFile(f.dst)
+		if err == nil {
+			saved[i] = savedProfileFile{path: f.dst, data: data, existed: true}
+		} else if os.IsNotExist(err) {
+			saved[i] = savedProfileFile{path: f.dst}
+		} else {
+			return fmt.Errorf("read live profile file %s: %w", f.dst, err)
 		}
 	}
 
+	tmps := make([]string, len(files))
+	cleanupTmps := func() {
+		for _, tmp := range tmps {
+			if tmp != "" {
+				_ = os.Remove(tmp)
+			}
+		}
+	}
+	for i, f := range files {
+		tmp, err := writeTempFile(f.dst, targets[i])
+		if err != nil {
+			cleanupTmps()
+			return fmt.Errorf("apply profile file %s: %w", f.src, err)
+		}
+		tmps[i] = tmp
+	}
+
+	rollback := func(cause error) error {
+		cleanupTmps()
+		if restoreErr := restoreProfileFiles(saved); restoreErr != nil {
+			a.appendLog("[profiles] failed to restore previous live files: " + restoreErr.Error())
+			return fmt.Errorf("%w; restore previous files: %v", cause, restoreErr)
+		}
+		if reloadErr := a.ruleManager.LoadConfig(); reloadErr != nil {
+			a.appendLog("[profiles] failed to reload previous configuration: " + reloadErr.Error())
+			return fmt.Errorf("%w; reload previous configuration: %v", cause, reloadErr)
+		}
+		a.appendLog(fmt.Sprintf("[profiles] switch to profile %q rolled back", name))
+		return cause
+	}
+
+	for i, f := range files {
+		if err := os.Rename(tmps[i], f.dst); err != nil {
+			return rollback(fmt.Errorf("apply profile file %s: %w", f.src, err))
+		}
+		tmps[i] = ""
+	}
+
 	if err := a.ruleManager.LoadConfig(); err != nil {
-		return fmt.Errorf("reload configuration: %w", err)
+		return rollback(fmt.Errorf("reload configuration: %w", err))
 	}
 	if port := a.ruleManager.GetListenPort(); port != "" {
 		_ = a.proxyServer.SetListenAddr(net.JoinHostPort(a.GetListenAddress(), port))

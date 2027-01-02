@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldAlert, Download, FolderOpen, RefreshCcw, Monitor, Anchor,
   Cpu, Globe, BellRing, Activity, Bolt, Delete,
@@ -306,6 +306,19 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     }
   }, [onCacheUpdate, loadPoolStats]);
 
+  // Serialize pool mutations against a fresh backend snapshot so stale local
+  // state never wipes backend-fetched preferred_ips.
+  const poolUpdateQueue = useRef<Promise<void>>(Promise.resolve());
+  const updateIPPoolsFromLatest = (mutate: (latest: any[]) => any[]) => {
+    const run = poolUpdateQueue.current.then(async () => {
+      const pools = await GetIPPools();
+      const latest = Array.isArray(pools) ? pools : [];
+      await UpdateIPPools(mutate(latest));
+    });
+    poolUpdateQueue.current = run.catch(() => {});
+    return run;
+  };
+
   const handleAddPool = async () => {
     const name = newPoolName.trim().toLowerCase();
     const ips = uniqueIPEntries(newPoolIPs.split(/\r?\n/));
@@ -325,7 +338,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     }
     try {
       // auto_update 让后端在启动/池过期时自动按订阅链接刷新（issue #239）
-      await UpdateIPPools([...ipPools, { name, preferred_ips: ips, auto_update: Boolean(url), api_key: '', url }]);
+      await updateIPPoolsFromLatest((latest) => [...latest, { name, preferred_ips: ips, auto_update: Boolean(url), api_key: '', url }]);
       setNewPoolName('');
       setNewPoolIPs('');
       setNewPoolURL('');
@@ -373,14 +386,18 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
     const selected = selectedIPs[pool.name] || [];
     if (selected.length === 0) return;
     const selectedAddresses = new Set(selected.map((entry: any) => ipEntryAddress(entry)));
-    const all = pool.preferred_ips || [];
-    const remaining = all.filter((entry: any) => !selectedAddresses.has(ipEntryAddress(entry)));
-    const removedCount = all.length - remaining.length;
-    const updated = remaining.length === 0
-      ? ipPools.filter((p: any) => p.name !== pool.name)
-      : ipPools.map((p: any) => (p.name === pool.name ? { ...p, preferred_ips: remaining } : p));
+    let removedCount = 0;
     try {
-      await UpdateIPPools(updated);
+      await updateIPPoolsFromLatest((latest) => {
+        const target = latest.find((p: any) => p.name === pool.name);
+        if (!target) return latest;
+        const all = target.preferred_ips || [];
+        const remaining = all.filter((entry: any) => !selectedAddresses.has(ipEntryAddress(entry)));
+        removedCount = all.length - remaining.length;
+        return remaining.length === 0
+          ? latest.filter((p: any) => p.name !== pool.name)
+          : latest.map((p: any) => (p.name === pool.name ? { ...p, preferred_ips: remaining } : p));
+      });
       toast.success(t('settings.ip_pools.delete_selected_done', { name: pool.name, count: removedCount }));
       setSelectedIPs((prev) => ({ ...prev, [pool.name]: [] }));
       await reloadIPPools();
@@ -393,11 +410,10 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
   const handlePoolURLChange = async (pool: any, url: string) => {
     const trimmed = url.trim();
     if (trimmed === String(pool.url || '')) return;
-    const updated = ipPools.map((p: any) => (
-      p.name === pool.name ? { ...p, url: trimmed, auto_update: Boolean(trimmed) || Boolean(p.auto_update) } : p
-    ));
     try {
-      await UpdateIPPools(updated);
+      await updateIPPoolsFromLatest((latest) => latest.map((p: any) => (
+        p.name === pool.name ? { ...p, url: trimmed, auto_update: Boolean(trimmed) } : p
+      )));
       toast.success(t('settings.ip_pools.url_saved', { name: pool.name }));
       if (trimmed) {
         try { await ForceFetchIPPoolIPs(pool.name); } catch (err: any) { toast.error(t('common.failed'), String(err)); }
@@ -410,7 +426,7 @@ const Settings: React.FC<SettingsProps> = ({ cache, onCacheUpdate, currentThemeI
 
   const handleRemovePool = async (name: string) => {
     try {
-      await UpdateIPPools(ipPools.filter((p: any) => p.name !== name));
+      await updateIPPoolsFromLatest((latest) => latest.filter((p: any) => p.name !== name));
       toast.success(t('settings.ip_pools.removed', { name }));
       await reloadIPPools();
     } catch (err: any) {

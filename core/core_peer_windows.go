@@ -17,6 +17,7 @@ import (
 const (
 	afInet               = 2
 	tcpTableOwnerPidAll  = 5
+	tcpStateEstablished  = 5
 	errorInsufficientBuf = 122
 )
 
@@ -103,21 +104,54 @@ func processImagePath(pid uint32) (string, error) {
 	return windows.UTF16ToString(buf[:size]), nil
 }
 
+func rejectPeer(format string, args ...interface{}) bool {
+	peerRejectLog.Do(func() {
+		log.Printf("[core] rpc peer rejected: "+format, args...)
+	})
+	return false
+}
+
+func ipv4ToNetUint32(ip net.IP) (uint32, bool) {
+	v4 := ip.To4()
+	if v4 == nil {
+		return 0, false
+	}
+	return uint32(v4[0]) | uint32(v4[1])<<8 | uint32(v4[2])<<16 | uint32(v4[3])<<24, true
+}
+
 func peerProcessAllowed(conn net.Conn) bool {
 	remote, ok := conn.RemoteAddr().(*net.TCPAddr)
-	if !ok {
-		return true
+	if !ok || remote == nil {
+		return rejectPeer("non-TCP remote address %v", conn.RemoteAddr())
 	}
 	if rpcListenPort == 0 {
-		return true
+		return rejectPeer("invalid rpc listen port (remote=%v)", remote)
+	}
+	remoteIP, ok := ipv4ToNetUint32(remote.IP)
+	if !ok {
+		return rejectPeer("non-IPv4 remote address %v", remote)
+	}
+	local, ok := conn.LocalAddr().(*net.TCPAddr)
+	if !ok || local == nil {
+		return rejectPeer("non-TCP local address %v (remote=%v)", conn.LocalAddr(), remote)
+	}
+	localIP, ok := ipv4ToNetUint32(local.IP)
+	if !ok {
+		return rejectPeer("non-IPv4 local address %v (remote=%v)", local, remote)
 	}
 	rows, err := tcpOwnerTable()
 	if err != nil {
-		return true
+		return rejectPeer("tcp owner table unavailable: %v (remote=%v)", err, remote)
 	}
 	clientPort := uint16(remote.Port)
 	var pid uint32
 	for _, row := range rows {
+		if row.State != tcpStateEstablished {
+			continue
+		}
+		if row.LocalAddr != remoteIP || row.RemoteAddr != localIP {
+			continue
+		}
 		if hostToNetShort(row.LocalPort) == clientPort &&
 			hostToNetShort(row.RemotePort) == rpcListenPort &&
 			row.OwningPid != 0 {
@@ -126,21 +160,18 @@ func peerProcessAllowed(conn net.Conn) bool {
 		}
 	}
 	if pid == 0 {
-		return true
+		return rejectPeer("no established TCP owner matched (remote=%v)", remote)
 	}
 	image, err := processImagePath(pid)
 	if err != nil {
-		return true
+		return rejectPeer("pid=%d image lookup failed: %v (remote=%v)", pid, err, remote)
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return true
+		return rejectPeer("pid=%d self executable lookup failed: %v (remote=%v)", pid, err, remote)
 	}
 	if sameExecutable(image, self) {
 		return true
 	}
-	peerRejectLog.Do(func() {
-		log.Printf("[core] rpc peer rejected: pid=%d image=%q is not this executable", pid, image)
-	})
-	return false
+	return rejectPeer("pid=%d image=%q is not this executable (remote=%v)", pid, image, remote)
 }

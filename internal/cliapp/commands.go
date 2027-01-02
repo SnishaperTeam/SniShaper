@@ -9,13 +9,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/SnishaperTeam/snishaper-core/certmanager"
+	corelog "github.com/SnishaperTeam/snishaper-core/log"
+	"github.com/SnishaperTeam/snishaper-core/proxy"
 	"snishaper/app"
 	"snishaper/common"
 	"snishaper/core"
-	"github.com/SnishaperTeam/snishaper-core/certmanager"
 	"snishaper/pkg/sysproxy"
-	corelog "github.com/SnishaperTeam/snishaper-core/log"
-	"github.com/SnishaperTeam/snishaper-core/proxy"
 )
 
 type cmdOut func(string)
@@ -68,6 +68,16 @@ func opStopProxy(out cmdOut) int {
 	if c == nil {
 		return 1
 	}
+	a := configApp(out)
+	if a == nil {
+		return 1
+	}
+	if a.IsManagedSystemProxy() {
+		if err := a.DisableSystemProxy(); err != nil {
+			out("关闭系统代理失败: " + err.Error())
+			return 1
+		}
+	}
 	if err := c.StopProxy(); err != nil {
 		out("停止代理失败: " + err.Error())
 		return 1
@@ -77,26 +87,19 @@ func opStopProxy(out cmdOut) int {
 }
 
 func opEnableSysProxy(out cmdOut) int {
-	c := opRequireService(out)
-	if c == nil {
+	a := configApp(out)
+	if a == nil {
 		return 1
 	}
-	if !c.IsProxyRunning() {
-		if err := c.StartProxy(); err != nil {
-			out("自动启动代理失败: " + err.Error())
-			return 1
-		}
-	}
-	httpPort := listenPort()
-	port, err := strconv.Atoi(httpPort)
-	if err != nil || port < 1 {
-		port = 8080
-	}
-	server := net.JoinHostPort(common.LocalProxyHost(listenAddress()), strconv.Itoa(port))
-	if err := sysproxy.SetSystemProxy(true, server); err != nil {
+	if err := a.EnableSystemProxy(); err != nil {
 		out("开启系统代理失败: " + err.Error())
 		return 1
 	}
+	port := a.GetListenPort()
+	if port < 1 {
+		port = 8080
+	}
+	server := net.JoinHostPort(common.LocalProxyHost(listenAddress()), strconv.Itoa(port))
 	out(fmt.Sprintf("系统代理已开启 (%s)", server))
 	return 0
 }
@@ -125,7 +128,7 @@ func opDisableSysProxy(out cmdOut) int {
 	if a == nil {
 		return 1
 	}
-	return disableSysProxyIfManaged(a.IsManagedSystemProxy(), sysproxy.DisableSystemProxy, out)
+	return disableSysProxyIfManaged(a.IsManagedSystemProxy(), a.DisableSystemProxy, out)
 }
 
 // statusJSON 是 `snishaper status --json` 的输出结构，也是 macOS 菜单栏

@@ -3,6 +3,7 @@
 package common
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -60,7 +61,7 @@ func ConfigProxyMarker(execDir string) string {
 func portableConfigDir(execDir, sub string) (string, bool) {
 	xdgDir := filepath.Join(UserConfigDir(), sub)
 	localDir := filepath.Join(execDir, sub)
-	if _, err := os.Stat(xdgDir); err != nil {
+	if _, err := os.Lstat(xdgDir); err != nil {
 		// 全新解压（无 XDG 旧数据）：直接使用便携式目录。
 		return localDir, true
 	}
@@ -77,37 +78,127 @@ func portableConfigDir(execDir, sub string) (string, bool) {
 	return xdgDir, false
 }
 
+// ensureSafeDir creates path (including missing parents) while refusing any
+// symlink or non-directory component at or below the first existing ancestor.
+func ensureSafeDir(path string) error {
+	clean := filepath.Clean(path)
+	var missing []string
+	cur := clean
+	for {
+		info, err := os.Lstat(cur)
+		if err == nil {
+			if info.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("refusing symlink destination component: %s", cur)
+			}
+			if !info.IsDir() {
+				return fmt.Errorf("destination component is not a directory: %s", cur)
+			}
+			break
+		}
+		if !os.IsNotExist(err) {
+			return err
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return err
+		}
+		missing = append(missing, cur)
+		cur = parent
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		if err := os.Mkdir(missing[i], 0755); err != nil && !os.IsExist(err) {
+			return err
+		}
+		info, err := os.Lstat(missing[i])
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink destination component: %s", missing[i])
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("destination component is not a directory: %s", missing[i])
+		}
+	}
+	return nil
+}
+
+// writeFileViaTemp writes data to a temp file in dst's directory and renames
+// it over dst. Rename replaces a symlink at dst instead of following it.
+func writeFileViaTemp(dst string, data []byte, perm os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".snishaper-tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, dst); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
 // copyDirContents 把 src 的全部内容复制到 dst（已存在的文件被覆盖）。
 // 返回 src 下本次成功复制、可被安全清理的条目路径。任一文件失败即中止并
 // 返回错误，此时 dst 只可能多出部分已复制文件，src 完整无损，下次迁移可安全重试。
 func copyDirContents(src, dst string) ([]string, error) {
+	srcInfo, err := os.Lstat(src)
+	if err != nil {
+		return nil, err
+	}
+	if srcInfo.Mode()&os.ModeSymlink != 0 || !srcInfo.IsDir() {
+		return nil, fmt.Errorf("refusing insecure source directory: %s", src)
+	}
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dst, 0755); err != nil {
+	if err := ensureSafeDir(dst); err != nil {
 		return nil, err
 	}
 	copied := make([]string, 0, len(entries))
 	for _, e := range entries {
 		s := filepath.Join(src, e.Name())
 		d := filepath.Join(dst, e.Name())
-		if e.IsDir() {
+		info, err := os.Lstat(s)
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("refusing symlink source entry: %s", s)
+		}
+		if info.IsDir() {
 			if _, err := copyDirContents(s, d); err != nil {
 				return nil, err
 			}
 			copied = append(copied, s)
 			continue
 		}
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("refusing non-regular source entry: %s", s)
+		}
 		data, err := os.ReadFile(s)
 		if err != nil {
 			return nil, err
 		}
-		info, err := os.Stat(s)
-		if err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(d, data, info.Mode().Perm()); err != nil {
+		if err := writeFileViaTemp(d, data, info.Mode().Perm()); err != nil {
 			return nil, err
 		}
 		copied = append(copied, s)

@@ -102,20 +102,6 @@ const App: React.FC = () => {
   const activeTheme = availableThemes.find((th) => th.id === themeId)?.theme || defaultTheme;
 
   useEffect(() => {
-    void import('./pages/Dashboard');
-    void import('./pages/Proxies');
-    void import('./pages/SubscriptionProfiles');
-    void import('./pages/Rules');
-    void import('./pages/Routing');
-    void import('./pages/DNS');
-    void import('./pages/Evolution');
-    void import('./pages/Logs');
-    void import('./pages/Connections');
-    void import('./pages/Settings');
-    void import('./pages/About');
-  }, []);
-
-  useEffect(() => {
     const fastLoad = async () => {
       try {
         const [language, port, address, closeToTray, autoStart, autoStartMethod,

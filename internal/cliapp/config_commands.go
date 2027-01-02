@@ -8,9 +8,9 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/SnishaperTeam/snishaper-core/proxy"
 	"snishaper/app"
 	"snishaper/core"
-	"github.com/SnishaperTeam/snishaper-core/proxy"
 )
 
 // configApp builds an App that only loads settings and rules. Commands that
@@ -747,27 +747,34 @@ func opUpdate(args []string, out cmdOut) int {
 			return 1
 		}
 		out("已下载: " + result.LocalPath)
-		out("安装: snishaper update install")
+		out("安装: snishaper update install \"" + result.LocalPath + "\"")
 		return 0
 	case "install":
 		path := argAt(args, 1)
 		if path == "" {
 			path = a.GetPendingUpdate()
 		}
-		if path == "" {
-			asset, ok := resolveUpdateAsset(out, a, "")
-			if !ok {
+		if path != "" {
+			out("开始安装，进程可能被替换并重启")
+			if err := a.InstallLocalUpdateFile(path); err != nil {
+				out("安装失败: " + err.Error())
 				return 1
 			}
-			out("正在下载: " + asset.Name)
-			result, err := a.DownloadUpdateAsset(asset.DownloadURL)
-			if err != nil {
-				out("下载失败: " + err.Error())
-				return 1
-			}
-			path = result.LocalPath
-			out("已下载: " + path)
+			out("安装完成")
+			return 0
 		}
+		asset, ok := resolveUpdateAsset(out, a, "")
+		if !ok {
+			return 1
+		}
+		out("正在下载: " + asset.Name)
+		result, err := a.DownloadUpdateAsset(asset.DownloadURL)
+		if err != nil {
+			out("下载失败: " + err.Error())
+			return 1
+		}
+		path = result.LocalPath
+		out("已下载: " + path)
 		out("开始安装，进程可能被替换并重启")
 		if err := a.InstallUpdateAsset(path); err != nil {
 			out("安装失败: " + err.Error())

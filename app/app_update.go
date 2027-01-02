@@ -969,10 +969,16 @@ func (a *App) DownloadUpdateAsset(assetURL string) (DownloadResult, error) {
 		cancel()
 	}()
 
-	dir := filepath.Join(os.TempDir(), "snishaper-update")
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	dir, err := os.MkdirTemp("", "snishaper-update-")
+	if err != nil {
 		return DownloadResult{}, err
 	}
+	succeeded := false
+	defer func() {
+		if !succeeded {
+			os.RemoveAll(dir)
+		}
+	}()
 	dest := filepath.Join(dir, fileName)
 	urls := buildDownloadURLs(assetURL, a.downloadSourceEntries(sourcePurposeRelease))
 	var lastErr error
@@ -1006,6 +1012,7 @@ func (a *App) DownloadUpdateAsset(assetURL string) (DownloadResult, error) {
 			continue
 		}
 		a.setPendingUpdateVerified(dest, expectedSHA)
+		succeeded = true
 		return DownloadResult{LocalPath: dest, Size: fileSize(dest)}, nil
 	}
 	return DownloadResult{}, lastErr
@@ -1251,6 +1258,52 @@ func (a *App) setPendingUpdateVerified(path, expectedSHA string) {
 	defer a.pendingUpdateMu.Unlock()
 	a.pendingUpdatePath = path
 	a.pendingUpdateSHA = expectedSHA
+}
+
+func normalizeUpdateDigest(d string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(d)), "sha256:")
+}
+
+// InstallLocalUpdateFile verifies a CLI-supplied local update file against the
+// official GitHub Releases API digest (never mirrors) for the same asset name,
+// then records it as the pending verified update and installs it.
+func (a *App) InstallLocalUpdateFile(localPath string) error {
+	base := filepath.Base(localPath)
+	if base == "" || base == "." || base == string(filepath.Separator) {
+		return fmt.Errorf("invalid update file path: %s", localPath)
+	}
+	releases, err := fetchReleasesFromURL(githubAPIBase + "/releases?per_page=100")
+	if err != nil {
+		return fmt.Errorf("cannot resolve official update asset %s: %w", base, err)
+	}
+	var expected string
+	for _, rel := range releases {
+		for _, asset := range rel.Assets {
+			if asset.Name != base {
+				continue
+			}
+			expected = normalizeUpdateDigest(asset.Digest)
+			if expected == "" {
+				return fmt.Errorf("official GitHub API did not provide a digest for %s", base)
+			}
+			break
+		}
+		if expected != "" {
+			break
+		}
+	}
+	if expected == "" {
+		return fmt.Errorf("asset not found on official GitHub releases: %s", base)
+	}
+	sum, err := fileSHA256Hex(localPath)
+	if err != nil {
+		return fmt.Errorf("cannot hash %s: %w", localPath, err)
+	}
+	if !strings.EqualFold(sum, expected) {
+		return fmt.Errorf("update file %s does not match official digest: expected sha256 %s, got %s", base, expected, sum)
+	}
+	a.setPendingUpdateVerified(localPath, expected)
+	return a.InstallUpdateAsset(localPath)
 }
 
 func (a *App) InstallUpdateAsset(localPath string) error {

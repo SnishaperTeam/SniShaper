@@ -502,7 +502,10 @@ func Dashboard(host Host) *Page {
 		p := pal
 		payload := noticesData
 		loading := noticesLoad
-		readIDs := noticesRead
+		readIDs := make(map[string]bool, len(noticesRead))
+		for id, read := range noticesRead {
+			readIDs[id] = read
+		}
 		historyOpen := showHistory
 		selIdx := noticeSelIdx
 		mu.RUnlock()

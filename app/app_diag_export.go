@@ -134,7 +134,7 @@ func (a *App) PreviewDiagnosticsExport() DiagnosticExportPreview {
 				item.Size = info.Size()
 			}
 		case "logs.txt":
-			item.Size = int64(len(strings.Join(a.logWriter().Snapshot(500), "\n")))
+			item.Size = int64(len(strings.Join(a.combinedRecentLogLines(500), "\n")))
 		case "diagnostics.json":
 			item.Size = 2048 // snapshot marshals to roughly this size
 		}
@@ -161,11 +161,11 @@ func (a *App) ExportDiagnostics() (string, error) {
 	settingsPath, rulesPath := a.diagnosticConfigPaths()
 
 	type diagPackage struct {
-		GeneratedAt  string             `json:"generated_at"`
-		Version      string             `json:"version"`
-		Diagnostics  ProxyDiagnostics   `json:"diagnostics"`
-		SelfCheck    ProxySelfCheckResult `json:"self_check"`
-		Files        []DiagnosticExportFile `json:"files"`
+		GeneratedAt string                 `json:"generated_at"`
+		Version     string                 `json:"version"`
+		Diagnostics ProxyDiagnostics       `json:"diagnostics"`
+		SelfCheck   ProxySelfCheckResult   `json:"self_check"`
+		Files       []DiagnosticExportFile `json:"files"`
 	}
 
 	files := a.PreviewDiagnosticsExport().Files
@@ -181,7 +181,7 @@ func (a *App) ExportDiagnostics() (string, error) {
 		return "", fmt.Errorf("marshal diagnostics: %w", err)
 	}
 
-	logBytes := []byte(redactSensitiveText(strings.Join(a.logWriter().Snapshot(500), "\n")))
+	logBytes := []byte(redactSensitiveText(strings.Join(a.combinedRecentLogLines(500), "\n")))
 
 	settingsBytes := []byte("(settings file not found)")
 	if raw, err := os.ReadFile(settingsPath); err == nil {
