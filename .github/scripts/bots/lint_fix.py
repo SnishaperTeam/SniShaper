@@ -2,9 +2,8 @@ import json
 import os
 import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
+
+from llm import chat_completion
 
 BEGIN = "<<<SNISHAPER_LINT_FIX_BEGIN>>>"
 END = "<<<SNISHAPER_LINT_FIX_END>>>"
@@ -34,34 +33,6 @@ def fail(message):
 
 def notify(message):
     print("lint_fix: " + str(message), file=sys.stderr)
-
-
-def fetch(url, payload, api_key):
-    data = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=data,
-        headers={
-            "Authorization": "Bearer " + api_key,
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(request, timeout=180) as response:
-                raw = response.read().decode("utf-8", "replace")
-            result = json.loads(raw)
-            message = result["choices"][0]["message"]
-            text = message.get("content") or message.get("reasoning_content") or ""
-            if text.strip():
-                return text
-            fail("LLM returned empty content")
-        except (urllib.error.URLError, KeyError, IndexError, TypeError, ValueError) as exc:
-            notify("attempt %d/3 failed: %s" % (attempt + 1, exc))
-            if attempt < 2:
-                time.sleep(2 ** attempt)
-    fail("LLM request failed after 3 attempts")
 
 
 def extract(text):
@@ -209,7 +180,7 @@ def main():
             "max_tokens": 32000,
         }
         try:
-            candidate = extract(fetch(base.rstrip("/") + "/chat/completions", payload, api_key))
+            candidate = extract(chat_completion(base, payload, api_key, "lint_fix", timeout=180))
         except SystemExit:
             candidate = None
         if candidate is None or candidate == source:

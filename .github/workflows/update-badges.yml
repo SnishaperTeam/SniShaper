@@ -1,4 +1,4 @@
-name: update-coverage-badges
+name: update-badges
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
       - 'go.mod'
       - 'go.sum'
       - 'frontend/package-lock.json'
-      - '.github/workflows/update-coverage-badges.yml'
+      - '.github/workflows/update-badges.yml'
   schedule:
     - cron: "42 3 * * 1"
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-coverage-badges
+  group: update-badges
   cancel-in-progress: true
 
 jobs:
@@ -62,6 +62,46 @@ jobs:
           git_commit_gpgsign: true
           git_committer_name: ${{ env.RELEASE_BOT_NAME }}
           git_committer_email: ${{ env.RELEASE_BOT_EMAIL }}
+
+      - name: Update minimum Go version badge
+        shell: bash
+        run: |
+          set -euo pipefail
+          min_go="$(sed -nE 's/^go[[:space:]]+([0-9]+\.[0-9]+).*$/\1/p' go.mod | head -n1)"
+          if [[ -z "$min_go" ]]; then
+            echo "::error::Unable to determine minimum Go version from go.mod"
+            exit 1
+          fi
+          export MIN_GO="$min_go"
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          minimum = os.environ["MIN_GO"]
+          readmes = {
+              "README.md": {
+                  "badge": r"https://img.shields.io/badge/Go(?:最低版本|版本)-[0-9]+\.[0-9]+(?:%2B|\+)-00ADD8",
+                  "badge_new": f"https://img.shields.io/badge/Go最低版本-{minimum}%2B-00ADD8",
+              },
+              "README_EN.md": {
+                  "badge": r"https://img.shields.io/badge/Go-[0-9]+\.[0-9]+(?:%2B|\+)-00ADD8",
+                  "badge_new": f"https://img.shields.io/badge/Go-{minimum}%2B-00ADD8",
+              },
+              "README_RU.md": {
+                  "badge": r"https://img.shields.io/badge/Go-[0-9]+\.[0-9]+(?:%2B|\+)-00ADD8",
+                  "badge_new": f"https://img.shields.io/badge/Go-{minimum}%2B-00ADD8",
+              },
+          }
+
+          for filename, config in readmes.items():
+              path = Path(filename)
+              text = path.read_text(encoding="utf-8")
+              updated, count = re.subn(config["badge"], config["badge_new"], text, count=1)
+              if count != 1:
+                  raise SystemExit(f"Go version badge not found in {filename}")
+              path.write_text(updated, encoding="utf-8")
+          PY
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -151,9 +191,10 @@ jobs:
           set -euo pipefail
           git config user.name "$RELEASE_BOT_NAME"
           git config user.email "$RELEASE_BOT_EMAIL"
+          echo "::notice::committing as $RELEASE_BOT_NAME <$RELEASE_BOT_EMAIL> (gpg=$SIGNING_READY)"
           git add README.md README_EN.md README_RU.md
           if git diff --cached --quiet; then
             exit 0
           fi
-          git commit -m "docs: sync test coverage badges [skip ci]"
+          git commit -m "docs: sync README badges [skip ci]"
           git push

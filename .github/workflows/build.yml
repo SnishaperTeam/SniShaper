@@ -6,7 +6,7 @@ name: build
 #
 #   push(main)                                -> build only
 #   pull_request(opened/synchronize/reopened) -> build + bots (CI always
-#                                                runs; cla.yml posts a
+#                                                runs; pr-policy.yml posts a
 #                                                contributor-guidelines
 #                                                hint and gates merging)
 #   workflow_dispatch (manual)                -> build only
